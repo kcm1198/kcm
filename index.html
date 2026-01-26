@@ -209,83 +209,48 @@
 
 
 /* =========================
-   Mobile-only (본문 최대) + 오버레이 패널
-   - 기본: 본문(바른성경)만 전체폭
-   - 하단 버튼: 구조/목록/본문(닫기)
+   Mobile-only diet layout
+   - 기본: 본문(바른성경) 화면 최대
+   - 하단 탭으로 '구조/목록/본문' 전환
    ========================= */
 @media (max-width: 900px){
+  /* 상단바 제거(본문 최대화) */
   header.topbar{display:none !important;}
+
+  /* splitter(드래그 막대) 전부 제거 */
   .splitter{display:none !important;}
 
+  /* 레이아웃: 패널을 하나씩 전체화면으로 */
   html, body{height:100%; overflow:hidden;}
   body{margin:0;}
-
   main#main{
     position:fixed;
     left:0; right:0; top:0; bottom:56px;
     display:block !important;
     height:auto !important;
-    overflow:hidden;
   }
-
-  /* 본문(항상 표시) */
-  #pContent{
+  main#main > section.panel{
     position:absolute;
     inset:0;
-    display:block !important;
+    display:none;
+    height:100%;
+    width:100%;
+    margin:0;
   }
-  #pContent .content{
+
+  /* 활성 패널 */
+  body.mv-tree #pTree{display:block !important;}
+  body.mv-list #pList{display:block !important;}
+  body.mv-content #pContent{display:block !important;}
+
+  /* 패널 내부 스크롤 */
+  #pTree .tree, #pList .list, #pContent .content{
     height:100%;
     overflow:auto;
     -webkit-overflow-scrolling:touch;
-    padding:10px 12px;
-  }
-  .emptyHint{
-    color:rgba(0,0,0,.6);
-    font-size:14px;
-    line-height:1.55;
-    padding:12px;
-    border:1px dashed rgba(0,0,0,.15);
-    border-radius:12px;
-    background:#fff;
   }
 
-  /* 구조/목록: 좌측에서 슬라이드 오버레이 */
-  #pTree, #pList{
-    position:fixed;
-    top:0;
-    bottom:56px;
-    left:0;
-    width:92vw;
-    max-width:420px;
-    background:var(--card);
-    z-index:10001;
-    transform:translateX(-110%);
-    transition:transform .18s ease;
-    box-shadow: 0 12px 28px rgba(0,0,0,.20);
-    display:block !important; /* 숨김은 transform으로 */
-  }
-
-  body.showTree #pTree{ transform:translateX(0); }
-  body.showList #pList{ transform:translateX(0); }
-
-  /* 오버레이 배경 */
-  .mOverlay{
-    position:fixed;
-    inset:0;
-    background:rgba(0,0,0,.35);
-    z-index:10000;
-    display:none;
-  }
-  body.showTree .mOverlay,
-  body.showList .mOverlay{ display:block; }
-
-  /* 패널 내부 스크롤 */
-  #pTree .tree, #pList .list{
-    height:calc(100% - 44px);
-    overflow:auto;
-    -webkit-overflow-scrolling:touch;
-  }
+  /* 패널 제목은 작게(공간 절약) */
   #pTree > h3, #pList > h3{
     margin:0;
     padding:10px 12px;
@@ -297,7 +262,11 @@
     z-index:5;
   }
 
-  /* 하단 네비 */
+  /* 본문은 제목줄 없이 최대 */
+  #pContent{background:var(--card);}
+  #pContent .content{padding:8px 10px;}
+
+  /* 하단 탭바 */
   .mNav{
     position:fixed;
     left:0; right:0; bottom:0;
@@ -305,24 +274,21 @@
     display:flex;
     background:#111827;
     border-top:1px solid rgba(255,255,255,.10);
-    z-index:10002;
+    z-index:9999;
   }
   .mNav button{
     flex:1;
     border:0;
     background:transparent;
-    color:rgba(255,255,255,.85);
+    color:rgba(255,255,255,.80);
     font-weight:800;
     font-size:13px;
     letter-spacing:.2px;
   }
   .mNav button:active{filter:brightness(1.08)}
-  body.showTree .mNav button[data-tab="tree"],
-  body.showList .mNav button[data-tab="list"]{
-    color:#fff;
-    background:rgba(255,255,255,.08);
-  }
-  body:not(.showTree):not(.showList) .mNav button[data-tab="content"]{
+  body.mv-tree .mNav button[data-tab="tree"],
+  body.mv-list .mNav button[data-tab="list"],
+  body.mv-content .mNav button[data-tab="content"]{
     color:#fff;
     background:rgba(255,255,255,.08);
   }
@@ -330,7 +296,7 @@
 
 </style>
 </head>
-<body>
+<body class="mv-content">
 <header class="topbar">
   <div class="brand">성경의미분석 개론 <span class="meta" id="meta"></span></div>
 
@@ -384,13 +350,12 @@
   <div class="splitter" id="split2" title="드래그하여 폭 조절"></div>
 
   <section class="panel" id="pContent">
-    <div class="content" id="content"><div class="emptyHint">본문(바른성경) 화면입니다.<br/>아래에서 <b>구조</b> 또는 <b>목록</b>을 열어 항목을 선택하면 본문이 표시됩니다.</div></div>
+    <div class="content" id="content"></div>
   </section>
 
   <div class="splitter rightEdge" id="split3" title="드래그하여 폭 조절"></div>
 </main>
 
-<div class="mOverlay" id="mOverlay" aria-hidden="true"></div>
 <nav class="mNav" id="mNav" aria-label="모바일 탭">
   <button type="button" data-tab="tree">구조</button>
   <button type="button" data-tab="list">목록</button>
@@ -400,55 +365,29 @@
 
 <script>
 
-/* Mobile overlay tabs: 본문 기본, 구조/목록은 오버레이로 열기 */
+/* Mobile tabs: default '본문' to maximize right panel */
 (function(){
   const isMobile = () => window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
-
-  function closeOverlays(){
-    document.body.classList.remove("showTree","showList");
+  function setTab(tab){
+    document.body.classList.remove("mv-tree","mv-list","mv-content");
+    document.body.classList.add(tab === "tree" ? "mv-tree" : tab === "list" ? "mv-list" : "mv-content");
+    try{ localStorage.setItem("mv_tab", tab); }catch(e){}
   }
-  function openTree(){
-    document.body.classList.remove("showList");
-    document.body.classList.toggle("showTree");
-  }
-  function openList(){
-    document.body.classList.remove("showTree");
-    document.body.classList.toggle("showList");
-  }
-
   function init(){
-    if(!isMobile()) return;
+    if(!isMobile()){ document.body.classList.remove('mv-tree','mv-list','mv-content'); return; }
+    let saved = "content";
+    try{ saved = localStorage.getItem("mv_tab") || "content"; }catch(e){}
+    setTab(saved);
 
     const nav = document.getElementById("mNav");
-    const overlay = document.getElementById("mOverlay");
-
     if(nav){
       nav.addEventListener("click", (e)=>{
         const btn = e.target && e.target.closest("button[data-tab]");
         if(!btn) return;
-        const tab = btn.getAttribute("data-tab");
-        if(tab === "tree") openTree();
-        else if(tab === "list") openList();
-        else closeOverlays();
+        setTab(btn.getAttribute("data-tab"));
       }, {passive:true});
     }
-
-    if(overlay){
-      overlay.addEventListener("click", closeOverlays, {passive:true});
-    }
-
-    // 구조/목록에서 항목 클릭하면 자동으로 오버레이 닫기(본문 보기)
-    document.addEventListener("click", (e)=>{
-      if(!isMobile()) return;
-      const inTree = e.target && e.target.closest && e.target.closest("#pTree");
-      const inList = e.target && e.target.closest && e.target.closest("#pList");
-      if(inTree || inList){
-        // 클릭 후 본문으로 돌아가도록 약간 지연
-        setTimeout(closeOverlays, 60);
-      }
-    }, true);
   }
-
   document.addEventListener("DOMContentLoaded", init);
 })();
 

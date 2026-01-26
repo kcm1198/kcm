@@ -1,43 +1,35 @@
-const CACHE = "kcm-pwa-v1";
+/* 간단 오프라인 캐시용 Service Worker */
+const CACHE_NAME = "kcm-biblemeaning-v1";
 const ASSETS = [
-  "/kcm/",
-  "/kcm/index.html",
-  "/kcm/manifest.webmanifest",
-  "/kcm/sw.js",
-  "/kcm/icons/icon-192.png",
-  "/kcm/icons/icon-512.png"
+  "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
 ];
 
-// 설치 시 캐시
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
-// 활성화 시 오래된 캐시 정리
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.map(k => (k !== CACHE ? caches.delete(k) : null)))
-    )
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-// 네트워크 우선(실패 시 캐시) — 업데이트 반영이 쉬움
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy));
-        return res;
-      })
-      .catch(() => caches.match(req).then((r) => r || caches.match("/kcm/")))
+    caches.match(req).then((cached) => cached || fetch(req).then((resp) => {
+      const respClone = resp.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(req, respClone));
+      return resp;
+    }).catch(() => caches.match("./index.html")))
   );
 });

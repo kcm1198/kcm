@@ -17,37 +17,43 @@
     --w-tree:220px; --w-list:260px; --split:10px; --bible-font:16px;
   }
   
-  /* 모바일 레이아웃 변수 */
-  body.mobile-mode {
-    --w-tree: 25%;
-    --w-list: 25%;
-    --split: 0px;
-  }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   
-  /* 모바일 모드: header 조건부 숨김, main 전체 화면 */
-  body.mobile-mode header.topbar {
-    transition: transform 0.3s ease, opacity 0.3s ease;
+  /* 모바일 모드: 고정 레이아웃 - 최우선 적용 */
+  body.mobile-mode main,
+  body[data-mode="mobile"] main {
+    display: grid !important;
+    grid-template-columns: 1fr 0px 1fr 0px 2fr !important;
+    grid-template-rows: 1fr !important;
+    gap: 2px !important;
+    padding: 0 !important;
+    height: 100vh !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
   }
-  body.mobile-mode.header-hidden header.topbar {
-    transform: translateY(-100%);
-    opacity: 0;
-    pointer-events: none;
+  body.mobile-mode .splitter,
+  body[data-mode="mobile"] .splitter {
+    display: none !important;
+    width: 0 !important;
   }
-  body.mobile-mode main {
-    height: 100vh;
-    padding: 0;
-    gap: 0;
-    transition: height 0.3s ease;
+  body.mobile-mode .panel,
+  body[data-mode="mobile"] .panel {
+    border-radius: 0 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
   }
-  body.mobile-mode.header-hidden main {
-    height: 100vh;
+  body.mobile-mode header.topbar,
+  body[data-mode="mobile"] header.topbar {
+    display: none !important;
   }
-  body.mobile-mode:not(.header-hidden) main {
-    height: calc(100vh - 144px);
+  body.mobile-mode .verseDrawer,
+  body[data-mode="mobile"] .verseDrawer {
+    display: none !important;
   }
-  body.mobile-mode .splitter {
-    display: none;
+  body.mobile-mode #tickerPopup,
+  body[data-mode="mobile"] #tickerPopup {
+    display: none !important;
   }
   
   header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
@@ -67,16 +73,6 @@
     padding:10px;
     height:calc(100vh - 56px);
     box-sizing:border-box;
-  }
-  /* 모바일 모드: 패널 레이아웃 최적화 */
-  body.mobile-mode main {
-    padding: 0;
-    gap: 2px;
-    overflow: hidden;
-  }
-  body.mobile-mode .panel {
-    border-radius: 0;
-    min-width: 0;
   }
   .panel{background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
   .panel h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;align-items:center}
@@ -405,13 +401,19 @@
     const ua = navigator.userAgent.toLowerCase();
     const isMobileUA = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(ua);
     const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    const isSmallScreen = window.innerWidth <= 1024 || window.innerHeight <= 768;
-    return (isMobileUA || isTouchDevice) && isSmallScreen;
+    const isSmallScreen = window.innerWidth <= 768; // 더 넓은 범위
+    
+    // 디버깅
+    console.log('Mobile Detection:', {isMobileUA, isTouchDevice, isSmallScreen, width: window.innerWidth});
+    
+    return isMobileUA || isTouchDevice || isSmallScreen;
   };
 
   // 모바일 모드 활성화
   const enableMobileMode = () => {
+    console.log('Enabling mobile mode');
     document.body.classList.add('mobile-mode');
+    document.body.setAttribute('data-mode', 'mobile'); // 추가 디버깅용
     localStorage.setItem('mobileMode', 'true');
     const btn = document.getElementById('mobileToggle');
     const icon = document.getElementById('toggleIcon');
@@ -423,7 +425,9 @@
 
   // 데스크톱 모드 활성화
   const disableMobileMode = () => {
+    console.log('Disabling mobile mode');
     document.body.classList.remove('mobile-mode');
+    document.body.setAttribute('data-mode', 'desktop'); // 추가 디버깅용
     localStorage.setItem('mobileMode', 'false');
     const btn = document.getElementById('mobileToggle');
     const icon = document.getElementById('toggleIcon');
@@ -435,8 +439,12 @@
 
   // 초기화: localStorage 확인 또는 자동 감지
   const savedMode = localStorage.getItem('mobileMode');
+  console.log('Saved mode:', savedMode);
+  
   if (savedMode === 'true' || (savedMode === null && isMobileDevice())) {
     enableMobileMode();
+  } else if (savedMode === 'false') {
+    disableMobileMode();
   }
 
   // 토글 버튼 이벤트
@@ -453,41 +461,10 @@
     });
   }
 
-  // 윈도우 리사이즈 핸들 (우측 하단 탭) 및 상단바 자동 토글
+  // 윈도우 리사이즈 핸들 (우측 하단 탭으로 줌 토글)
   const resizeHandle = document.getElementById('resizeHandle');
   if (resizeHandle) {
-    let lastScrollTop = 0;
     let currentZoom = 1.0;
-    
-    // 상단바 토글 함수
-    const updateHeaderVisibility = () => {
-      if (!document.body.classList.contains('mobile-mode')) return;
-      
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const windowHeight = window.innerHeight;
-      
-      // 화면이 작으면 (600px 이하) 상단바 숨김
-      if (windowHeight < 600 || scrollTop > lastScrollTop) {
-        document.body.classList.add('header-hidden');
-      } else {
-        document.body.classList.remove('header-hidden');
-      }
-      
-      lastScrollTop = scrollTop;
-    };
-    
-    // 초기 체크
-    updateHeaderVisibility();
-    
-    // 스크롤 이벤트
-    let scrollTimeout;
-    window.addEventListener('scroll', () => {
-      if (scrollTimeout) clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(updateHeaderVisibility, 50);
-    });
-    
-    // 리사이즈 이벤트
-    window.addEventListener('resize', updateHeaderVisibility);
     
     // 리사이즈 핸들 탭 - 줌 토글 (100% ↔ 80%)
     const toggleZoom = () => {
@@ -503,17 +480,15 @@
       }
       
       viewportMeta.setAttribute('content', 
-        `width=device-width, initial-scale=${currentZoom}, maximum-scale=${currentZoom}, user-scalable=no, viewport-fit=cover`
+        `width=device-width, initial-scale=${currentZoom}, viewport-fit=cover`
       );
-      
-      updateHeaderVisibility();
     };
 
     resizeHandle.addEventListener('click', toggleZoom);
     resizeHandle.addEventListener('touchend', (e) => {
       e.preventDefault();
       toggleZoom();
-    });
+    }, {passive: false});
   }
 
   // 화면 방향 변경 감지 (모바일)

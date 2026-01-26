@@ -1,4 +1,4 @@
-const CACHE = "kcm-pwa-mobile-v1c";
+const CACHE = "kcm-pwa-mobile-v1d";
 const ASSETS = [
   "/kcm/",
   "/kcm/index.html",

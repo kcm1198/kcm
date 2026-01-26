@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<title>성경분석 모바일뷰</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  
+  body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #000;
+  }
+  
+  /* 상단 드롭바 */
+  #topBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 40px;
+    background: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    z-index: 1000;
+    transition: transform 0.3s ease;
+  }
+  
+  #topBar.hidden {
+    transform: translateY(-100%);
+  }
+  
+  #topBar .title {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  
+  #topBar select {
+    background: #2a2a2a;
+    color: #fff;
+    border: 1px solid #3a3a3a;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    outline: none;
+  }
+  
+  #topBar input {
+    flex: 1;
+    max-width: 200px;
+    background: #2a2a2a;
+    color: #fff;
+    border: 1px solid #3a3a3a;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    outline: none;
+  }
+  
+  #topBar button {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  
+  /* 메인 컨테이너 */
+  #mainContainer {
+    position: fixed;
+    width: 100%;
+    display: flex;
+    gap: 0;
+    background: #000;
+    transition: top 0.3s ease, height 0.3s ease;
+  }
+  
+  #mainContainer.barVisible {
+    top: 40px;
+    height: calc(100vh - 40px);
+  }
+  
+  #mainContainer.barHidden {
+    top: 0;
+    height: 100vh;
+  }
+  
+  /* 3개 패널 1:1:2 비율 고정 */
+  .panel {
+    height: 100%;
+    overflow: auto;
+    background: #fff;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  #panel1 { 
+    width: 25%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+  }
+  
+  #panel2 { 
+    width: 25%;
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    color: #fff;
+  }
+  
+  #panel3 { 
+    width: 50%;
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    color: #fff;
+  }
+  
+  /* 패널 헤더 */
+  .panel-header {
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.1);
+    font-weight: 600;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  /* 패널 내용 */
+  .panel-content {
+    padding: 8px;
+  }
+  
+  .tree-item, .list-item {
+    padding: 8px;
+    margin: 4px 0;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: background 0.2s;
+  }
+  
+  .tree-item:hover, .list-item:hover {
+    background: rgba(255, 255, 255, 0.25);
+  }
+  
+  .tree-item.active, .list-item.active {
+    background: rgba(255, 255, 255, 0.35);
+    font-weight: 600;
+  }
+  
+  .content-box {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 10px;
+    margin: 8px 0;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  
+  /* 우측 하단 리사이즈 핸들 */
+  #resizeHandle {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: 50px;
+    height: 50px;
+    background: rgba(0, 0, 0, 0.7);
+    border-top-left-radius: 50px;
+    cursor: nwse-resize;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+  }
+  
+  #resizeHandle::before {
+    content: '⇲';
+    color: #fff;
+    font-size: 24px;
+    margin-top: 10px;
+    margin-left: 10px;
+  }
+  
+  #resizeHandle:active {
+    background: rgba(0, 0, 0, 0.9);
+  }
+  
+  /* 리사이즈 인디케이터 */
+  #resizeIndicator {
+    position: fixed;
+    bottom: 60px;
+    right: 10px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    z-index: 2001;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  
+  #resizeIndicator.show {
+    opacity: 1;
+  }
+  
+  /* 스크롤바 */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.1);
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<!-- 상단 드롭바 -->
+<div id="topBar">
+  <div class="title">📖 성경분석</div>
+  <select id="viewSelector">
+    <option value="all" selected>전체뷰</option>
+    <option value="tree">트리</option>
+    <option value="list">목록</option>
+    <option value="content">본문</option>
+  </select>
+  <input type="text" id="searchInput" placeholder="검색" />
+  <button id="searchBtn">검색</button>
+</div>
+
+<!-- 메인 컨테이너 -->
+<div id="mainContainer" class="barVisible">
+  <!-- 패널 1: 연역 구조 -->
+  <div id="panel1" class="panel">
+    <div class="panel-header">연역 구조</div>
+    <div class="panel-content" id="treeContent">
+      <div class="tree-item active">1. 창조와 타락</div>
+      <div class="tree-item" style="padding-left: 20px;">1.1 천지창조</div>
+      <div class="tree-item" style="padding-left: 20px;">1.2 인간의 타락</div>
+      <div class="tree-item">2. 족장 시대</div>
+      <div class="tree-item" style="padding-left: 20px;">2.1 아브라함</div>
+      <div class="tree-item" style="padding-left: 20px;">2.2 이삭</div>
+      <div class="tree-item" style="padding-left: 20px;">2.3 야곱</div>
+      <div class="tree-item">3. 출애굽과 광야</div>
+      <div class="tree-item">4. 왕국 시대</div>
+      <div class="tree-item">5. 예언자 시대</div>
+      <div class="tree-item">6. 포로와 귀환</div>
+      <div class="tree-item">7. 예수 그리스도</div>
+      <div class="tree-item">8. 초대 교회</div>
+    </div>
+  </div>
+  
+  <!-- 패널 2: 목록 -->
+  <div id="panel2" class="panel">
+    <div class="panel-header">목록</div>
+    <div class="panel-content" id="listContent">
+      <div class="list-item active">
+        <div style="font-weight: 600;">창세기 1:1-2:3</div>
+        <div style="font-size: 11px; opacity: 0.8;">천지창조</div>
+      </div>
+      <div class="list-item">
+        <div style="font-weight: 600;">창세기 2:4-25</div>
+        <div style="font-size: 11px; opacity: 0.8;">에덴동산</div>
+      </div>
+      <div class="list-item">
+        <div style="font-weight: 600;">창세기 3:1-24</div>
+        <div style="font-size: 11px; opacity: 0.8;">인간의 타락</div>
+      </div>
+      <div class="list-item">
+        <div style="font-weight: 600;">창세기 4:1-26</div>
+        <div style="font-size: 11px; opacity: 0.8;">가인과 아벨</div>
+      </div>
+      <div class="list-item">
+        <div style="font-weight: 600;">창세기 6:1-8:22</div>
+        <div style="font-size: 11px; opacity: 0.8;">노아의 홍수</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 패널 3: 본문 -->
+  <div id="panel3" class="panel">
+    <div class="panel-header">본문 내용</div>
+    <div class="panel-content" id="contentPanel">
+      <div class="content-box">
+        <div style="font-weight: 600; margin-bottom: 6px;">창세기 1:1-2:3 천지창조</div>
+        <div style="margin-bottom: 8px;">
+          하나님께서 6일 동안 만물을 창조하시고 7일째 안식하심으로 창조 질서를 완성하셨다.
+        </div>
+        <div style="opacity: 0.9;">
+          • 첫째 날: 빛과 어둠의 분리<br/>
+          • 둘째 날: 궁창(하늘)의 창조<br/>
+          • 셋째 날: 땅과 바다의 분리, 식물 창조<br/>
+          • 넷째 날: 해와 달, 별들의 창조<br/>
+          • 다섯째 날: 물고기와 새의 창조<br/>
+          • 여섯째 날: 육지 동물과 인간 창조<br/>
+          • 일곱째 날: 안식일의 제정
+        </div>
+      </div>
+      
+      <div class="content-box">
+        <div style="font-weight: 600; margin-bottom: 6px;">📖 바른성경 본문</div>
+        <div style="line-height: 1.7;">
+          <b>1:1</b> 처음에 하나님께서 천지를 창조하셨다.<br/>
+          <b>1:2</b> 땅은 형체가 없고 비어 있었으며, 어둠이 깊은 곳 위에 있었고...<br/>
+          <b>1:3</b> 하나님께서 말씀하시기를 "빛이 있으라." 하시니, 빛이 생겼다.<br/>
+          <b>1:4</b> 하나님께서 그 빛을 보시니 좋았다...
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 우측 하단 리사이즈 핸들 -->
+<div id="resizeHandle"></div>
+<div id="resizeIndicator"></div>
+
+<script>
+// 요소 선택
+const topBar = document.getElementById('topBar');
+const mainContainer = document.getElementById('mainContainer');
+const resizeHandle = document.getElementById('resizeHandle');
+const resizeIndicator = document.getElementById('resizeIndicator');
+const viewSelector = document.getElementById('viewSelector');
+
+// 상태 변수
+let isResizing = false;
+let startX = 0;
+let startY = 0;
+let startWidth = 0;
+let startHeight = 0;
+let isBarVisible = true;
+const minSize = 400;
+const maxWidth = window.screen.width;
+const maxHeight = window.screen.height;
+
+// 창 크기 조절 함수
+function resizeWindow(newWidth, newHeight) {
+  newWidth = Math.max(minSize, Math.min(maxWidth, newWidth));
+  newHeight = Math.max(minSize, Math.min(maxHeight, newHeight));
+  
+  window.resizeTo(newWidth, newHeight);
+  
+  // 창 크기에 따라 상단바 토글
+  const threshold = 600; // 600px 이하면 상단바 숨김
+  if (newWidth < threshold || newHeight < threshold) {
+    hideTopBar();
+  } else {
+    showTopBar();
+  }
+}
+
+// 터치 시작
+resizeHandle.addEventListener('touchstart', (e) => {
+  isResizing = true;
+  startX = e.touches[0].screenX;
+  startY = e.touches[0].screenY;
+  startWidth = window.outerWidth;
+  startHeight = window.outerHeight;
+  resizeHandle.style.background = 'rgba(0, 0, 0, 0.9)';
+  resizeIndicator.textContent = `${startWidth} × ${startHeight}`;
+  resizeIndicator.classList.add('show');
+  e.preventDefault();
+});
+
+// 터치 이동
+document.addEventListener('touchmove', (e) => {
+  if (!isResizing) return;
+  
+  const currentX = e.touches[0].screenX;
+  const currentY = e.touches[0].screenY;
+  const deltaX = currentX - startX;
+  const deltaY = currentY - startY;
+  
+  const newWidth = startWidth + deltaX;
+  const newHeight = startHeight + deltaY;
+  
+  resizeIndicator.textContent = `${Math.round(newWidth)} × ${Math.round(newHeight)}`;
+  resizeWindow(newWidth, newHeight);
+}, { passive: false });
+
+// 터치 종료
+document.addEventListener('touchend', (e) => {
+  if (!isResizing) return;
+  isResizing = false;
+  resizeHandle.style.background = 'rgba(0, 0, 0, 0.7)';
+  resizeIndicator.classList.remove('show');
+});
+
+// 마우스 이벤트
+resizeHandle.addEventListener('mousedown', (e) => {
+  isResizing = true;
+  startX = e.screenX;
+  startY = e.screenY;
+  startWidth = window.outerWidth;
+  startHeight = window.outerHeight;
+  resizeHandle.style.background = 'rgba(0, 0, 0, 0.9)';
+  resizeIndicator.textContent = `${startWidth} × ${startHeight}`;
+  resizeIndicator.classList.add('show');
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isResizing) return;
+  
+  const deltaX = e.screenX - startX;
+  const deltaY = e.screenY - startY;
+  
+  const newWidth = startWidth + deltaX;
+  const newHeight = startHeight + deltaY;
+  
+  resizeIndicator.textContent = `${Math.round(newWidth)} × ${Math.round(newHeight)}`;
+  resizeWindow(newWidth, newHeight);
+});
+
+document.addEventListener('mouseup', (e) => {
+  if (!isResizing) return;
+  isResizing = false;
+  resizeHandle.style.background = 'rgba(0, 0, 0, 0.7)';
+  resizeIndicator.classList.remove('show');
+});
+
+// 상단바 제어
+function hideTopBar() {
+  topBar.classList.add('hidden');
+  mainContainer.classList.remove('barVisible');
+  mainContainer.classList.add('barHidden');
+  isBarVisible = false;
+}
+
+function showTopBar() {
+  topBar.classList.remove('hidden');
+  mainContainer.classList.remove('barHidden');
+  mainContainer.classList.add('barVisible');
+  isBarVisible = true;
+}
+
+// 뷰 선택
+viewSelector.addEventListener('change', (e) => {
+  const panels = [
+    document.getElementById('panel1'),
+    document.getElementById('panel2'),
+    document.getElementById('panel3')
+  ];
+  
+  switch(e.target.value) {
+    case 'tree':
+      panels[0].style.display = 'block';
+      panels[0].style.width = '100%';
+      panels[1].style.display = 'none';
+      panels[2].style.display = 'none';
+      break;
+    case 'list':
+      panels[0].style.display = 'none';
+      panels[1].style.display = 'block';
+      panels[1].style.width = '100%';
+      panels[2].style.display = 'none';
+      break;
+    case 'content':
+      panels[0].style.display = 'none';
+      panels[1].style.display = 'none';
+      panels[2].style.display = 'block';
+      panels[2].style.width = '100%';
+      break;
+    case 'all':
+    default:
+      panels[0].style.display = 'block';
+      panels[0].style.width = '25%';
+      panels[1].style.display = 'block';
+      panels[1].style.width = '25%';
+      panels[2].style.display = 'block';
+      panels[2].style.width = '50%';
+      break;
+  }
+});
+
+// 클릭 이벤트
+document.querySelectorAll('.tree-item').forEach(item => {
+  item.addEventListener('click', function() {
+    document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+document.querySelectorAll('.list-item').forEach(item => {
+  item.addEventListener('click', function() {
+    document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+
+// 초기 창 크기 설정
+window.addEventListener('load', () => {
+  const initialWidth = 800;
+  const initialHeight = 600;
+  window.resizeTo(initialWidth, initialHeight);
+});
+
+// ESC 키로 상단바 토글
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (isBarVisible) {
+      hideTopBar();
+    } else {
+      showTopBar();
+    }
+  }
+});
+</script>
+
+</body>
+</html>

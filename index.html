@@ -331,6 +331,7 @@
   <div class="searchCtrl">
     <input id="q" placeholder="검색: (예) 마 3:16 / 3:16 / 키워드"/>
     <button id="btn">검색</button>
+    <button id="mobileViewBtn" class="helpBtn" title="모바일 뷰어 열기" style="background: var(--blue); border-color: var(--blue);">📱 모바일뷰</button>
     <button id="helpBtn" class="helpBtn" title="사용법">도움말</button>
   </div>
 </header>
@@ -1085,9 +1086,25 @@ document.addEventListener("DOMContentLoaded", ()=>{
   const helpBtnEl = document.getElementById("helpBtn");
   const helpCloseEl = document.getElementById("helpClose");
   const helpModalEl = document.getElementById("helpModal");
+  const mobileViewBtnEl = document.getElementById("mobileViewBtn");
 
   if(helpBtnEl) helpBtnEl.onclick = (ev)=>{ ev.preventDefault(); openHelpModal(); };
   if(helpCloseEl) helpCloseEl.onclick = (ev)=>{ ev.preventDefault(); closeHelpModal(); };
+  
+  // 모바일 뷰어 팝업 열기
+  if(mobileViewBtnEl) {
+    mobileViewBtnEl.onclick = (ev) => {
+      ev.preventDefault();
+      const popup = window.open(
+        './mobile-viewer.html',
+        'mobileViewer',
+        'width=800,height=600,resizable=yes,scrollbars=no,location=no,menubar=no,toolbar=no'
+      );
+      if (!popup) {
+        alert('팝업이 차단되었습니다. 브라우저 설정에서 팝업을 허용해주세요.');
+      }
+    };
+  }
 
   if(helpModalEl){
     helpModalEl.addEventListener("click", (ev)=>{

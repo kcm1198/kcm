@@ -17,9 +17,9 @@
     --w-tree:220px; --w-list:260px; --split:10px; --bible-font:16px;
   }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
-  header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
+  header.topbar{padding:6px 10px;background:var(--bg);color:var(--ink);display:flex;gap:8px;align-items:center;flex-wrap:nowrap;border-bottom:1px solid rgba(0,0,0,.08)}
   header .brand{font-weight:900}
-  header .meta{font-size:12px;color:rgba(255,255,255,.75)}
+  header .meta{font-size:12px;color:rgba(0,0,0,.55)}
   header input{flex:1;padding:10px 12px;border-radius:10px;border:0;outline:none}
   header button{padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer}
   .seg{display:flex;gap:6px;align-items:center}
@@ -29,13 +29,14 @@
   main{
     position:relative;
     display:grid;
-    grid-template-columns: var(--w-tree) var(--split) var(--w-list) var(--split) 1fr;
+    overflow:hidden;
+    grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) minmax(320px, 2fr);
     gap:0;
     padding:10px;
     height:calc(100vh - 56px);
     box-sizing:border-box;
   }
-  .panel{background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
+  .panel{min-width:0;background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
   .panel h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;align-items:center}
   .small{font-size:12px;color:var(--muted)}
   .tree,.list{overflow:auto;flex:1}
@@ -51,43 +52,7 @@
   .meaning{margin-top:8px;white-space:pre-wrap;line-height:1.6;color:#0033cc;font-weight:800}
   .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
   .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;margin-left:6px}
-  .splitter{
-    border-radius:12px;
-    background:transparent;
-    cursor:col-resize;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    user-select:none;
-    touch-action:none;
-    position:relative;
-    z-index:50;
-    min-width:var(--split);
-  }
-
-  .splitter.rightEdge{
-    position:absolute;
-    right:0;
-    top:0;
-    bottom:0;
-    min-width:var(--split);
-    width:var(--split);
-    border-radius:12px 0 0 12px;
-  }
-  .splitter:hover{background:#e5e7eb;}
-  .splitter::after{
-    content:"";
-    width:2px;
-    height:40px;
-    background:#cbd5e1;
-    border-radius:999px;
-    opacity:.9;
-  }
-  .hint{font-size:12px;color:var(--muted);margin-top:6px}
-  .btn-mini{font-size:12px;padding:6px 10px;border:1px solid #e5e7eb;background:#fff;border-radius:10px;cursor:pointer}
-  .btn-mini:hover{background:#f3f4f6}
-
-
+    
   /* Header ticker (key verses) */
   .searchWrap{display:flex;flex-direction:column;gap:4px;min-width:420px;flex:1}
   .ticker{height:18px;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);position:relative}
@@ -252,21 +217,13 @@
     <h3>연역 구조 <span id="treeCount" class="small"></span></h3>
     <div class="tree" id="tree"></div>
   </section>
-
-  <div class="splitter" id="split1" title="드래그하여 폭 조절"></div>
-
   <section class="panel" id="pList">
     <h3>의미분석 목록 <span id="listCount" class="small"></span></h3>
     <div class="list" id="list"></div>
   </section>
-
-  <div class="splitter" id="split2" title="드래그하여 폭 조절"></div>
-
   <section class="panel">
     <div class="content" id="content"></div>
   </section>
-
-  <div class="splitter rightEdge" id="split3" title="드래그하여 폭 조절"></div>
 </main>
 
 <script>

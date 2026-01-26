@@ -296,7 +296,7 @@
 
 </style>
 </head>
-<body>
+<body class="mv-content">
 <header class="topbar">
   <div class="brand">성경의미분석 개론 <span class="meta" id="meta"></span></div>
 
@@ -374,7 +374,7 @@
     try{ localStorage.setItem("mv_tab", tab); }catch(e){}
   }
   function init(){
-    if(!isMobile()) return;
+    if(!isMobile()){ document.body.classList.remove('mv-tree','mv-list','mv-content'); return; }
     let saved = "content";
     try{ saved = localStorage.getItem("mv_tab") || "content"; }catch(e){}
     setTab(saved);
@@ -388,7 +388,7 @@
       }, {passive:true});
     }
   }
-  window.addEventListener("load", init);
+  document.addEventListener("DOMContentLoaded", init);
 })();
 
 const DATA = {"build":{"id":"20260125-193134","ot_entries":3379,"nt_entries":1125},"note":"오프라인 데이터는 보호되어 저장됩니다."};

@@ -11,12 +11,12 @@
 
 <title>성경의미분석 개론</title>
 <style>
-  :root{--indent-font:13px;
+  :root{--vh:1vh;--headerH:56px;--indent-font:13px;
     --bg:#f6f7fb;--ink:#0f172a;--muted:#64748b;--card:#fff;--line:#eef0f6;
     --blue:#2563eb;--yellow:#fff7cc;--red:#dc2626;
     --w-tree:220px; --w-list:260px; --split:10px; --bible-font:16px;
   }
-  body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
+  body{margin:0;overflow:hidden;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
   header .brand{font-weight:900}
   header .meta{font-size:12px;color:rgba(255,255,255,.75)}
@@ -38,20 +38,20 @@ body:not(.headerHidden)
     grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) minmax(320px, 2fr);
     gap:0;
     padding:10px;
-    height:calc(100vh - 56px);
+    height:calc((var(--vh) * 100) - var(--headerH));
     box-sizing:border-box;
   }
-  .panel{position:relative;min-width:0;background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
+  .panel{position:relative;min-width:0;min-height:0;background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
   .panel h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;align-items:center}
   .small{font-size:12px;color:var(--muted)}
-  .tree,.list{overflow:auto;flex:1}
+  .tree,.list{overflow:auto;flex:1;min-height:0}
   .node{padding:8px 10px;border-bottom:1px solid #f2f3f8;cursor:pointer;white-space:normal;text-overflow:clip;overflow:visibleword-break:keep-all;line-height:1.35}
   .node:hover{background:#f4f7ff}
   .node.active{background:#e9efff}
   .row{padding:10px 12px;border-bottom:1px solid #f2f3f8;cursor:pointer}
   .row:hover{background:#f4f7ff}
   .row.active{background:#e9efff}
-  .content{padding:12px;overflow:auto;flex:1}
+  .content{padding:12px;overflow:auto;flex:1;min-height:0}
   .card{background:var(--yellow);border:1px solid #f1e6a5;border-radius:12px;padding:12px}
   .indent{white-space:pre-wrap;color:#0033cc;line-height:1.55;font-size:14px}
   .meaning{margin-top:8px;white-space:pre-wrap;line-height:1.6;color:#0033cc;font-weight:800}
@@ -193,6 +193,10 @@ body:not(.headerHidden)
 }
 body.headerHidden .cornerGrip{display:none;}
 
+
+/* 헤더 자동 숨김(창 확대 시) */
+body.headerHidden header.topbar{display:none !important;}
+body.headerHidden main{height:calc(var(--vh) * 100) !important;}
 </style>
 </head>
 <body>
@@ -244,7 +248,7 @@ body.headerHidden .cornerGrip{display:none;}
   </section>
   <section class="panel">
     <div class="content" id="content"></div>
-    <div class="cornerGrip" title="창 우측하단 모서리를 드래그해서 확장/축소"></div>
+    <div class="cornerGrip" title="(PC) 창 우측하단 모서리로 크기 조절"></div>
   </section>
 </main>
 
@@ -1279,6 +1283,31 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+
+
+<script>(function(){//kcmVhFix
+  function setVh(){
+    var vh = (window.innerHeight || document.documentElement.clientHeight) * 0.01;
+    document.documentElement.style.setProperty('--vh', vh + 'px');
+  }
+  function toggleHeader(){
+    try{
+      var sw = (screen && (screen.availWidth || screen.width)) || 0;
+      var sh = (screen && (screen.availHeight || screen.height)) || 0;
+      var w = window.outerWidth || window.innerWidth;
+      var h = window.outerHeight || window.innerHeight;
+      var nearFull = (sw && sh) ? ((w/sw) > 0.97 && (h/sh) > 0.90) : false;
+      // 또 다른 기준: 창이 충분히 크면(가독성 위해) 헤더 숨김
+      var large = (window.innerWidth >= 1400) || (window.innerHeight >= 900);
+      document.body.classList.toggle('headerHidden', nearFull || large);
+    }catch(e){}
+  }
+  function onResize(){ setVh(); toggleHeader(); }
+  window.addEventListener('resize', onResize, {passive:true});
+  window.addEventListener('orientationchange', onResize, {passive:true});
+  // 초기 실행
+  onResize();
+})();</script>
 
 </body>
 </html>

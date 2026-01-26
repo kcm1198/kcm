@@ -1,4 +1,4 @@
-const CACHE = "kcm-pwa-v5b-header-autohide";
+const CACHE = "kcm-pwa-v6-vh-autohide";
 const ASSETS = [
   "/kcm/",
   "/kcm/index.html",

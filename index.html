@@ -3,19 +3,18 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<link rel="manifest" href="manifest.webmanifest"/>
-<meta name="theme-color" content="#111827"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-<link rel="apple-touch-icon" href="icons/icon-192.png"/>
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"/>
-<link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png"/>
+  <link rel="manifest" href="/kcm/manifest.webmanifest"/>
+  <meta name="theme-color" content="#0b1220"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <link rel="apple-touch-icon" href="/kcm/icons/icon-192.png"/>
+
 <title>성경의미분석 개론</title>
 <style>
   :root{--indent-font:13px;
     --bg:#f6f7fb;--ink:#0f172a;--muted:#64748b;--card:#fff;--line:#eef0f6;
     --blue:#2563eb;--yellow:#fff7cc;--red:#dc2626;
-    --w-tree:520px; --w-list:330px; --split:10px; --bible-font:16px;
+    --w-tree:280px; --w-list:300px; --split:10px; --bible-font:16px;
   }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
@@ -59,6 +58,10 @@
     align-items:center;
     justify-content:center;
     user-select:none;
+    touch-action:none;
+    position:relative;
+    z-index:50;
+    min-width:var(--split);
   }
   .splitter:hover{background:#e5e7eb;}
   .splitter::after{
@@ -1002,46 +1005,91 @@ document.getElementById("seg-all").onclick = ()=>applyTestamentFilter("ALL");
 document.getElementById("seg-ot").onclick  = ()=>applyTestamentFilter("OT");
 document.getElementById("seg-nt").onclick  = ()=>applyTestamentFilter("NT");
 
-// Resizable columns
+// Resizable columns (mouse + touch)
 (function setupSplitters(){
   const root = document.documentElement;
   const split1 = document.getElementById("split1");
   const split2 = document.getElementById("split2");
+  if(!split1 || !split2) return;
 
-  function pxToNum(v){ return parseFloat((v||"").toString().replace("px","")) || 0; }
-  function getVar(name){ return getComputedStyle(root).getPropertyValue(name).trim(); }
-  function setVar(name, v){ root.style.setProperty(name, v + "px"); }
+  function getVar(name){
+    return parseFloat(getComputedStyle(root).getPropertyValue(name).trim().replace("px","")) || 0;
+  }
+  function setVar(name, v){
+    root.style.setProperty(name, v + "px");
+  }
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
 
-  function drag(handler){
-    const move = (e)=>handler(e);
-    const up = ()=>{ window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
+  function enableDrag(el, cssVar, minPx, maxPx){
+    const startDrag = (startX)=>{
+      const startW = getVar(cssVar);
+      const move = (clientX)=>{
+        const dx = clientX - startX;
+        const w = clamp(startW + dx, minPx, maxPx);
+        setVar(cssVar, w);
+      };
+
+      // Pointer events (best: works for mouse/touch/pen)
+      const onPointerMove = (e)=>{ move(e.clientX); };
+      const onPointerUp = ()=>{
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", onPointerUp);
+        window.removeEventListener("pointercancel", onPointerUp);
+      };
+
+      // Mouse fallback
+      const onMouseMove = (e)=>{ move(e.clientX); };
+      const onMouseUp = ()=>{
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", onMouseUp);
+      };
+
+      // Touch fallback (older browsers)
+      const onTouchMove = (e)=>{
+        if(!e.touches || !e.touches.length) return;
+        move(e.touches[0].clientX);
+      };
+      const onTouchEnd = ()=>{
+        window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("touchend", onTouchEnd);
+        window.removeEventListener("touchcancel", onTouchEnd);
+      };
+
+      // Attach all (harmless if not supported)
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", onPointerUp);
+      window.addEventListener("pointercancel", onPointerUp);
+
+      window.addEventListener("mousemove", onMouseMove);
+      window.addEventListener("mouseup", onMouseUp);
+
+      window.addEventListener("touchmove", onTouchMove, {passive:false});
+      window.addEventListener("touchend", onTouchEnd);
+      window.addEventListener("touchcancel", onTouchEnd);
+    };
+
+    el.addEventListener("pointerdown", (e)=>{
+      e.preventDefault();
+      try{ el.setPointerCapture && el.setPointerCapture(e.pointerId); }catch(_e){}
+      startDrag(e.clientX);
+    });
+
+    el.addEventListener("mousedown", (e)=>{
+      if(e.button !== 0) return;
+      e.preventDefault();
+      startDrag(e.clientX);
+    });
+
+    el.addEventListener("touchstart", (e)=>{
+      if(!e.touches || e.touches.length !== 1) return;
+      e.preventDefault();
+      startDrag(e.touches[0].clientX);
+    }, {passive:false});
   }
 
-  split1.addEventListener("mousedown", (e)=>{
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = pxToNum(getVar("--w-tree"));
-    drag((ev)=>{
-      const dx = ev.clientX - startX;
-      let w = startW + dx;
-      w = Math.max(200, Math.min(520, w));
-      setVar("--w-tree", w);
-    });
-  });
-
-  split2.addEventListener("mousedown", (e)=>{
-    e.preventDefault();
-    const startX = e.clientX;
-    const startW = pxToNum(getVar("--w-list"));
-    drag((ev)=>{
-      const dx = ev.clientX - startX;
-      let w = startW + dx;
-      w = Math.max(260, Math.min(760, w));
-      setVar("--w-list", w);
-    });
-  });
+  // 기본값을 더 넓게 확보(본문/바른성경 창)
+  enableDrag(split1, "--w-tree", 160, 420);
+  enableDrag(split2, "--w-list", 200, 620);
 })();
 
 
@@ -1208,12 +1256,12 @@ renderContent(null);
 
 
 <script>
-/* PWA Service Worker 등록 */
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
   });
 }
 </script>
+
 </body>
 </html>

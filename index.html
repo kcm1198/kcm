@@ -19,40 +19,46 @@
   
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   
-  /* 모바일 모드: 고정 레이아웃 - 최우선 적용 */
+  /* 모바일 모드: Flexbox 레이아웃으로 변경 */
   body.mobile-mode main,
   body[data-mode="mobile"] main {
-    display: grid !important;
-    grid-template-columns: 1fr 0px 1fr 0px 2fr !important;
-    grid-template-rows: 1fr !important;
-    gap: 2px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 0 !important;
     padding: 0 !important;
     height: 100vh !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
   }
+  body.mobile-mode #pTree,
+  body[data-mode="mobile"] #pTree {
+    flex: 1 !important;
+    min-width: 0 !important;
+    width: 25% !important;
+    border-radius: 0 !important;
+    border-right: 1px solid var(--line) !important;
+  }
+  body.mobile-mode #pList,
+  body[data-mode="mobile"] #pList {
+    flex: 1 !important;
+    min-width: 0 !important;
+    width: 25% !important;
+    border-radius: 0 !important;
+    border-right: 1px solid var(--line) !important;
+  }
+  body.mobile-mode .panel:last-child,
+  body[data-mode="mobile"] .panel:last-child {
+    flex: 2 !important;
+    min-width: 0 !important;
+    width: 50% !important;
+    border-radius: 0 !important;
+  }
   body.mobile-mode .splitter,
   body[data-mode="mobile"] .splitter {
     display: none !important;
-    width: 0 !important;
-  }
-  body.mobile-mode .panel,
-  body[data-mode="mobile"] .panel {
-    border-radius: 0 !important;
-    min-width: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
   }
   body.mobile-mode header.topbar,
   body[data-mode="mobile"] header.topbar {
-    display: none !important;
-  }
-  body.mobile-mode .verseDrawer,
-  body[data-mode="mobile"] .verseDrawer {
-    display: none !important;
-  }
-  body.mobile-mode #tickerPopup,
-  body[data-mode="mobile"] #tickerPopup {
     display: none !important;
   }
   

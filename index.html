@@ -17,9 +17,14 @@
     --w-tree:220px; --w-list:260px; --split:10px; --bible-font:16px;
   }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
-  header.topbar{padding:6px 10px;background:var(--bg);color:var(--ink);display:flex;gap:8px;align-items:center;flex-wrap:nowrap;border-bottom:1px solid rgba(0,0,0,.08)}
+  header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
   header .brand{font-weight:900}
-  header .meta{font-size:12px;color:rgba(0,0,0,.55)}
+  header .meta{font-size:12px;color:rgba(255,255,255,.75)}
+
+/* 헤더 자동 숨김(창 확장 시) */
+body.headerHidden header.topbar{display:none !important;}
+body.headerHidden 
+body:not(.headerHidden) 
   header input{flex:1;padding:10px 12px;border-radius:10px;border:0;outline:none}
   header button{padding:10px 14px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer}
   .seg{display:flex;gap:6px;align-items:center}
@@ -36,7 +41,7 @@
     height:calc(100vh - 56px);
     box-sizing:border-box;
   }
-  .panel{min-width:0;background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
+  .panel{position:relative;min-width:0;background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
   .panel h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;align-items:center}
   .small{font-size:12px;color:var(--muted)}
   .tree,.list{overflow:auto;flex:1}
@@ -172,6 +177,22 @@
   /* v24: 도움말 버튼을 오른쪽으로 */
   header.topbar .searchCtrl .helpBtn{margin-left:6px}
 
+
+.cornerGrip{
+  position:absolute;
+  right:6px;
+  bottom:6px;
+  width:18px;
+  height:18px;
+  opacity:.55;
+  pointer-events:none; /* 안내용(리사이즈는 OS 창 모서리 사용) */
+  background:
+    linear-gradient(135deg, transparent 50%, rgba(0,0,0,.25) 50%),
+    linear-gradient(135deg, transparent 65%, rgba(0,0,0,.20) 65%),
+    linear-gradient(135deg, transparent 80%, rgba(0,0,0,.15) 80%);
+}
+body.headerHidden .cornerGrip{display:none;}
+
 </style>
 </head>
 <body>
@@ -223,6 +244,7 @@
   </section>
   <section class="panel">
     <div class="content" id="content"></div>
+    <div class="cornerGrip" title="창 우측하단 모서리를 드래그해서 확장/축소"></div>
   </section>
 </main>
 

@@ -25,14 +25,26 @@
   }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   
-  /* 모바일 모드: header 숨김, main 전체 화면 */
+  /* 모바일 모드: header 조건부 숨김, main 전체 화면 */
   body.mobile-mode header.topbar {
-    display: none;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+  body.mobile-mode.header-hidden header.topbar {
+    transform: translateY(-100%);
+    opacity: 0;
+    pointer-events: none;
   }
   body.mobile-mode main {
     height: 100vh;
     padding: 0;
     gap: 0;
+    transition: height 0.3s ease;
+  }
+  body.mobile-mode.header-hidden main {
+    height: 100vh;
+  }
+  body.mobile-mode:not(.header-hidden) main {
+    height: calc(100vh - 144px);
   }
   body.mobile-mode .splitter {
     display: none;
@@ -262,12 +274,22 @@
     position: fixed;
     right: 0;
     bottom: 0;
-    width: 40px;
-    height: 40px;
+    width: 60px;
+    height: 60px;
     cursor: nwse-resize;
     z-index: 9999;
-    background: linear-gradient(135deg, transparent 0%, transparent 50%, rgba(37, 99, 235, 0.6) 51%, rgba(37, 99, 235, 0.8) 100%);
-    border-radius: 40px 0 0 0;
+    background: linear-gradient(135deg, transparent 0%, transparent 45%, rgba(37, 99, 235, 0.5) 46%, rgba(37, 99, 235, 0.9) 100%);
+    border-radius: 60px 0 0 0;
+    touch-action: none;
+  }
+  #resizeHandle::after {
+    content: "⇲";
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    color: white;
+    font-size: 20px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
   }
   body.mobile-mode #resizeHandle {
     display: block;
@@ -386,47 +408,94 @@
     });
   }
 
-  // 윈도우 리사이즈 핸들 (우측 하단 드래그)
+  // 윈도우 리사이즈 핸들 (우측 하단 드래그) 및 상단바 자동 토글
   const resizeHandle = document.getElementById('resizeHandle');
   if (resizeHandle) {
     let isResizing = false;
-    let startX, startY, startWidth, startHeight;
-
+    let lastScrollTop = 0;
+    
+    // 상단바 토글 함수
+    const updateHeaderVisibility = () => {
+      if (!document.body.classList.contains('mobile-mode')) return;
+      
+      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+      const windowHeight = window.innerHeight;
+      
+      // 화면이 작으면 (600px 이하) 상단바 숨김
+      if (windowHeight < 600 || scrollTop > lastScrollTop) {
+        document.body.classList.add('header-hidden');
+      } else {
+        document.body.classList.remove('header-hidden');
+      }
+      
+      lastScrollTop = scrollTop;
+    };
+    
+    // 초기 체크
+    updateHeaderVisibility();
+    
+    // 스크롤 이벤트
+    let scrollTimeout;
+    window.addEventListener('scroll', () => {
+      if (scrollTimeout) clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(updateHeaderVisibility, 50);
+    });
+    
+    // 리사이즈 이벤트
+    window.addEventListener('resize', updateHeaderVisibility);
+    
+    // 리사이즈 핸들 드래그
     const startResize = (e) => {
       isResizing = true;
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      startX = clientX;
-      startY = clientY;
-      startWidth = window.innerWidth;
-      startHeight = window.innerHeight;
       e.preventDefault();
+      
+      // 시각적 피드백
+      resizeHandle.style.opacity = '1';
+      document.body.style.cursor = 'nwse-resize';
     };
 
     const doResize = (e) => {
       if (!isResizing) return;
+      
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const dx = clientX - startX;
-      const dy = clientY - startY;
-      const newWidth = Math.max(320, startWidth + dx);
-      const newHeight = Math.max(240, startHeight + dy);
       
-      // 브라우저 창 크기 조절은 보안상 제한됨
-      // 대신 body에 max-width/max-height 적용하여 시뮬레이션
-      document.body.style.maxWidth = newWidth + 'px';
-      document.body.style.maxHeight = newHeight + 'px';
+      // viewport 크기 변경 시뮬레이션 (meta viewport 조작)
+      const viewportMeta = document.querySelector('meta[name="viewport"]');
+      if (viewportMeta) {
+        const scale = Math.max(0.5, Math.min(1.5, clientX / window.innerWidth));
+        viewportMeta.setAttribute('content', 
+          `width=device-width, initial-scale=${scale.toFixed(2)}, viewport-fit=cover`
+        );
+        
+        // 상단바 가시성 재계산
+        updateHeaderVisibility();
+      }
+      
       e.preventDefault();
     };
 
     const stopResize = () => {
+      if (!isResizing) return;
       isResizing = false;
+      
+      // 시각적 피드백 제거
+      resizeHandle.style.opacity = '';
+      document.body.style.cursor = '';
+      
+      // viewport 원래대로
+      const viewportMeta = document.querySelector('meta[name="viewport"]');
+      if (viewportMeta) {
+        viewportMeta.setAttribute('content', 
+          'width=device-width, initial-scale=1, viewport-fit=cover'
+        );
+      }
     };
 
     resizeHandle.addEventListener('mousedown', startResize);
-    resizeHandle.addEventListener('touchstart', startResize);
+    resizeHandle.addEventListener('touchstart', startResize, {passive: false});
     document.addEventListener('mousemove', doResize);
-    document.addEventListener('touchmove', doResize);
+    document.addEventListener('touchmove', doResize, {passive: false});
     document.addEventListener('mouseup', stopResize);
     document.addEventListener('touchend', stopResize);
   }
@@ -1466,11 +1535,341 @@ renderContent(null);
 
 
 <script>
+// PWA 서비스워커 등록
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(()=>{});
   });
 }
+
+// iOS 기기 감지
+function isIOS() {
+  return [
+    'iPad Simulator',
+    'iPhone Simulator',
+    'iPod Simulator',
+    'iPad',
+    'iPhone',
+    'iPod'
+  ].includes(navigator.platform)
+  || (navigator.userAgent.includes("Mac") && "ontouchend" in document);
+}
+
+// iOS에서 standalone 모드인지 확인
+function isInStandaloneMode() {
+  return ('standalone' in window.navigator) && (window.navigator.standalone);
+}
+
+// iOS 설치 안내 표시
+function showIOSInstallPrompt() {
+  const dismissed = localStorage.getItem('ios-install-dismissed');
+  const dismissedCount = parseInt(localStorage.getItem('ios-dismissed-count') || '0');
+  
+  // 3번 이상 거부했거나 이미 설치됨
+  if (dismissedCount >= 3 || isInStandaloneMode()) return;
+  
+  const banner = document.createElement('div');
+  banner.id = 'ios-install-banner';
+  banner.innerHTML = `
+    <div style="
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10050;
+      background: linear-gradient(135deg, #000000 0%, #1a1a1a 100%);
+      color: white;
+      padding: 20px 24px;
+      border-radius: 20px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      max-width: 90%;
+      width: 380px;
+      animation: slideUp 0.4s ease-out;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    ">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+        <div>
+          <div style="font-weight: 900; font-size: 16px; margin-bottom: 4px;">🏠 홈 화면에 추가</div>
+          <div style="font-size: 12px; opacity: 0.7;">앱처럼 빠르게 사용하세요</div>
+        </div>
+        <button id="ios-close" style="
+          background: rgba(255,255,255,0.1);
+          border: none;
+          color: white;
+          width: 32px;
+          height: 32px;
+          border-radius: 50%;
+          cursor: pointer;
+          font-size: 20px;
+          line-height: 1;
+          flex-shrink: 0;
+        ">×</button>
+      </div>
+      
+      <div style="
+        background: rgba(255,255,255,0.05);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+        border: 1px solid rgba(255,255,255,0.1);
+      ">
+        <div style="font-size: 13px; line-height: 1.6; margin-bottom: 12px;">
+          <strong>설치 방법:</strong>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; font-size: 13px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: rgba(37, 99, 235, 0.2);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 18px;
+              flex-shrink: 0;
+            ">1</div>
+            <div style="line-height: 1.4;">
+              화면 하단 <strong style="color: #60a5fa;">공유 버튼</strong> 탭<br>
+              <span style="font-size: 11px; opacity: 0.6;">(□↑ 아이콘)</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: rgba(37, 99, 235, 0.2);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 18px;
+              flex-shrink: 0;
+            ">2</div>
+            <div style="line-height: 1.4;">
+              <strong style="color: #60a5fa;">"홈 화면에 추가"</strong> 선택
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="
+              width: 32px;
+              height: 32px;
+              background: rgba(37, 99, 235, 0.2);
+              border-radius: 8px;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              font-size: 18px;
+              flex-shrink: 0;
+            ">3</div>
+            <div style="line-height: 1.4;">
+              <strong style="color: #60a5fa;">"추가"</strong> 버튼 탭
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <button id="ios-got-it" style="
+        width: 100%;
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        color: white;
+        border: none;
+        padding: 12px 16px;
+        border-radius: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        font-size: 14px;
+      ">확인했어요</button>
+    </div>
+    <style>
+      @keyframes slideUp {
+        from { transform: translateX(-50%) translateY(30px); opacity: 0; }
+        to { transform: translateX(-50%) translateY(0); opacity: 1; }
+      }
+    </style>
+  `;
+  document.body.appendChild(banner);
+  
+  // 확인 버튼
+  document.getElementById('ios-got-it').addEventListener('click', () => {
+    if (banner) {
+      banner.remove();
+    }
+    localStorage.setItem('ios-install-dismissed', 'true');
+    const count = parseInt(localStorage.getItem('ios-dismissed-count') || '0');
+    localStorage.setItem('ios-dismissed-count', (count + 1).toString());
+  });
+  
+  // 닫기 버튼
+  document.getElementById('ios-close').addEventListener('click', () => {
+    if (banner) {
+      banner.remove();
+    }
+    const count = parseInt(localStorage.getItem('ios-dismissed-count') || '0');
+    localStorage.setItem('ios-dismissed-count', (count + 1).toString());
+  });
+}
+
+// PWA 설치 프롬프트 자동 표시 (Android)
+let deferredPrompt;
+let installButton;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  // 기본 설치 프롬프트 방지
+  e.preventDefault();
+  deferredPrompt = e;
+  
+  // 이미 설치되었는지 확인
+  const isInstalled = localStorage.getItem('pwa-installed');
+  const dismissedCount = parseInt(localStorage.getItem('pwa-dismissed') || '0');
+  
+  // 3번 이상 거부했으면 더 이상 표시 안 함
+  if (isInstalled === 'true' || dismissedCount >= 3) return;
+  
+  // 설치 안내 팝업 생성
+  showInstallPrompt();
+});
+
+function showInstallPrompt() {
+  // 이미 버튼이 있으면 리턴
+  if (installButton) return;
+  
+  // 설치 안내 배너 생성
+  installButton = document.createElement('div');
+  installButton.id = 'pwa-install-banner';
+  installButton.innerHTML = `
+    <div style="
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10050;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: white;
+      padding: 16px 24px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.4);
+      max-width: 90%;
+      width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: slideUp 0.3s ease-out;
+    ">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div style="font-weight: 900; font-size: 15px;">📱 홈 화면에 추가</div>
+        <button id="pwa-close" style="
+          background: rgba(255,255,255,0.2);
+          border: none;
+          color: white;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          cursor: pointer;
+          font-size: 18px;
+          line-height: 1;
+        ">×</button>
+      </div>
+      <div style="font-size: 13px; opacity: 0.9; line-height: 1.5;">
+        앱처럼 빠르게 접속하고<br>오프라인에서도 사용하세요
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button id="pwa-install" style="
+          flex: 1;
+          background: white;
+          color: #2563eb;
+          border: none;
+          padding: 10px 16px;
+          border-radius: 10px;
+          font-weight: 900;
+          cursor: pointer;
+          font-size: 14px;
+        ">설치하기</button>
+        <button id="pwa-later" style="
+          flex: 1;
+          background: rgba(255,255,255,0.2);
+          color: white;
+          border: none;
+          padding: 10px 16px;
+          border-radius: 10px;
+          font-weight: 700;
+          cursor: pointer;
+          font-size: 14px;
+        ">나중에</button>
+      </div>
+    </div>
+    <style>
+      @keyframes slideUp {
+        from { transform: translateX(-50%) translateY(20px); opacity: 0; }
+        to { transform: translateX(-50%) translateY(0); opacity: 1; }
+      }
+    </style>
+  `;
+  document.body.appendChild(installButton);
+  
+  // 설치 버튼 클릭
+  document.getElementById('pwa-install').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    
+    if (outcome === 'accepted') {
+      localStorage.setItem('pwa-installed', 'true');
+    } else {
+      const count = parseInt(localStorage.getItem('pwa-dismissed') || '0');
+      localStorage.setItem('pwa-dismissed', (count + 1).toString());
+    }
+    
+    deferredPrompt = null;
+    if (installButton) {
+      installButton.remove();
+      installButton = null;
+    }
+  });
+  
+  // 나중에 버튼 클릭
+  document.getElementById('pwa-later').addEventListener('click', () => {
+    const count = parseInt(localStorage.getItem('pwa-dismissed') || '0');
+    localStorage.setItem('pwa-dismissed', (count + 1).toString());
+    
+    if (installButton) {
+      installButton.remove();
+      installButton = null;
+    }
+  });
+  
+  // 닫기 버튼 클릭
+  document.getElementById('pwa-close').addEventListener('click', () => {
+    const count = parseInt(localStorage.getItem('pwa-dismissed') || '0');
+    localStorage.setItem('pwa-dismissed', (count + 1).toString());
+    
+    if (installButton) {
+      installButton.remove();
+      installButton = null;
+    }
+  });
+}
+
+// 앱이 설치된 경우 감지
+window.addEventListener('appinstalled', () => {
+  localStorage.setItem('pwa-installed', 'true');
+  console.log('PWA가 설치되었습니다!');
+});
+
+// 이미 standalone 모드(설치됨)인 경우
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+  localStorage.setItem('pwa-installed', 'true');
+}
+
+// iOS 사용자에게 설치 안내 표시 (페이지 로드 후 2초 뒤)
+window.addEventListener('load', () => {
+  if (isIOS() && !isInStandaloneMode()) {
+    setTimeout(() => {
+      showIOSInstallPrompt();
+    }, 2000);
+  }
+});
 </script>
 
 </body>

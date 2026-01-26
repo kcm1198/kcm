@@ -68,6 +68,16 @@
     height:calc(100vh - 56px);
     box-sizing:border-box;
   }
+  /* 모바일 모드: 패널 레이아웃 최적화 */
+  body.mobile-mode main {
+    padding: 0;
+    gap: 2px;
+    overflow: hidden;
+  }
+  body.mobile-mode .panel {
+    border-radius: 0;
+    min-width: 0;
+  }
   .panel{background:var(--card);border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.06);overflow:hidden;display:flex;flex-direction:column;min-width:160px;}
   .panel h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;align-items:center}
   .small{font-size:12px;color:var(--muted)}
@@ -243,17 +253,15 @@
   /* 모바일 모드 토글 버튼 (우측 상단 고정) - 항상 표시 */
   #mobileToggle {
     position: fixed;
-    top: 10px;
-    right: 10px;
-    z-index: 10000;
-    min-width: 80px;
-    height: 44px;
-    padding: 0 16px;
-    border-radius: 12px;
+    z-index: 10100;
+    min-width: 90px;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 14px;
     border: 2px solid rgba(37, 99, 235, 0.3);
     background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
     color: white;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     display: flex;
@@ -262,6 +270,18 @@
     gap: 6px;
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
     transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  /* 모바일 모드: 우측 상단 */
+  body.mobile-mode #mobileToggle {
+    top: 12px;
+    right: 12px;
+  }
+  /* PC 모드: 헤더 안쪽 우측 상단 */
+  body:not(.mobile-mode) #mobileToggle {
+    top: 6px;
+    right: 10px;
   }
   #mobileToggle:hover {
     transform: scale(1.05);
@@ -283,22 +303,25 @@
     position: fixed;
     right: 0;
     bottom: 0;
-    width: 60px;
-    height: 60px;
+    width: 80px;
+    height: 80px;
     cursor: nwse-resize;
     z-index: 9999;
-    background: linear-gradient(135deg, transparent 0%, transparent 45%, rgba(37, 99, 235, 0.5) 46%, rgba(37, 99, 235, 0.9) 100%);
-    border-radius: 60px 0 0 0;
+    background: linear-gradient(135deg, transparent 0%, transparent 40%, rgba(37, 99, 235, 0.4) 41%, rgba(37, 99, 235, 0.8) 100%);
+    border-radius: 80px 0 0 0;
     touch-action: none;
+    -webkit-tap-highlight-color: transparent;
   }
   #resizeHandle::after {
     content: "⇲";
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    right: 12px;
+    bottom: 12px;
     color: white;
-    font-size: 20px;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    font-size: 28px;
+    font-weight: bold;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    pointer-events: none;
   }
   body.mobile-mode #resizeHandle {
     display: block;
@@ -430,11 +453,11 @@
     });
   }
 
-  // 윈도우 리사이즈 핸들 (우측 하단 드래그) 및 상단바 자동 토글
+  // 윈도우 리사이즈 핸들 (우측 하단 탭) 및 상단바 자동 토글
   const resizeHandle = document.getElementById('resizeHandle');
   if (resizeHandle) {
-    let isResizing = false;
     let lastScrollTop = 0;
+    let currentZoom = 1.0;
     
     // 상단바 토글 함수
     const updateHeaderVisibility = () => {
@@ -466,60 +489,31 @@
     // 리사이즈 이벤트
     window.addEventListener('resize', updateHeaderVisibility);
     
-    // 리사이즈 핸들 드래그
-    const startResize = (e) => {
-      isResizing = true;
-      e.preventDefault();
-      
-      // 시각적 피드백
-      resizeHandle.style.opacity = '1';
-      document.body.style.cursor = 'nwse-resize';
-    };
-
-    const doResize = (e) => {
-      if (!isResizing) return;
-      
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      
-      // viewport 크기 변경 시뮬레이션 (meta viewport 조작)
+    // 리사이즈 핸들 탭 - 줌 토글 (100% ↔ 80%)
+    const toggleZoom = () => {
       const viewportMeta = document.querySelector('meta[name="viewport"]');
-      if (viewportMeta) {
-        const scale = Math.max(0.5, Math.min(1.5, clientX / window.innerWidth));
-        viewportMeta.setAttribute('content', 
-          `width=device-width, initial-scale=${scale.toFixed(2)}, viewport-fit=cover`
-        );
-        
-        // 상단바 가시성 재계산
-        updateHeaderVisibility();
+      if (!viewportMeta) return;
+      
+      if (currentZoom === 1.0) {
+        currentZoom = 0.8;
+        resizeHandle.style.background = 'linear-gradient(135deg, transparent 0%, transparent 40%, rgba(5, 150, 105, 0.4) 41%, rgba(5, 150, 105, 0.8) 100%)';
+      } else {
+        currentZoom = 1.0;
+        resizeHandle.style.background = 'linear-gradient(135deg, transparent 0%, transparent 40%, rgba(37, 99, 235, 0.4) 41%, rgba(37, 99, 235, 0.8) 100%)';
       }
       
+      viewportMeta.setAttribute('content', 
+        `width=device-width, initial-scale=${currentZoom}, maximum-scale=${currentZoom}, user-scalable=no, viewport-fit=cover`
+      );
+      
+      updateHeaderVisibility();
+    };
+
+    resizeHandle.addEventListener('click', toggleZoom);
+    resizeHandle.addEventListener('touchend', (e) => {
       e.preventDefault();
-    };
-
-    const stopResize = () => {
-      if (!isResizing) return;
-      isResizing = false;
-      
-      // 시각적 피드백 제거
-      resizeHandle.style.opacity = '';
-      document.body.style.cursor = '';
-      
-      // viewport 원래대로
-      const viewportMeta = document.querySelector('meta[name="viewport"]');
-      if (viewportMeta) {
-        viewportMeta.setAttribute('content', 
-          'width=device-width, initial-scale=1, viewport-fit=cover'
-        );
-      }
-    };
-
-    resizeHandle.addEventListener('mousedown', startResize);
-    resizeHandle.addEventListener('touchstart', startResize, {passive: false});
-    document.addEventListener('mousemove', doResize);
-    document.addEventListener('touchmove', doResize, {passive: false});
-    document.addEventListener('mouseup', stopResize);
-    document.addEventListener('touchend', stopResize);
+      toggleZoom();
+    });
   }
 
   // 화면 방향 변경 감지 (모바일)

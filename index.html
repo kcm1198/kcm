@@ -14,7 +14,7 @@
   :root{--indent-font:13px;
     --bg:#f6f7fb;--ink:#0f172a;--muted:#64748b;--card:#fff;--line:#eef0f6;
     --blue:#2563eb;--yellow:#fff7cc;--red:#dc2626;
-    --w-tree:280px; --w-list:300px; --split:10px; --bible-font:16px;
+    --w-tree:220px; --w-list:260px; --split:10px; --bible-font:16px;
   }
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
@@ -27,6 +27,7 @@
   .seg button.active{background:var(--blue);border-color:var(--blue)}
 
   main{
+    position:relative;
     display:grid;
     grid-template-columns: var(--w-tree) var(--split) var(--w-list) var(--split) 1fr;
     gap:0;
@@ -62,6 +63,16 @@
     position:relative;
     z-index:50;
     min-width:var(--split);
+  }
+
+  .splitter.rightEdge{
+    position:absolute;
+    right:0;
+    top:0;
+    bottom:0;
+    min-width:var(--split);
+    width:var(--split);
+    border-radius:12px 0 0 12px;
   }
   .splitter:hover{background:#e5e7eb;}
   .splitter::after{
@@ -254,6 +265,8 @@
   <section class="panel">
     <div class="content" id="content"></div>
   </section>
+
+  <div class="splitter rightEdge" id="split3" title="드래그하여 폭 조절"></div>
 </main>
 
 <script>
@@ -405,6 +418,28 @@ function speakOfflineTTS(text){
   ttsUtter = u;
   window.speechSynthesis.speak(u);
 }
+
+
+// 모바일(시스템) TTS: 성경 본문(숫자 제외, 한글만) 자동 읽기
+function isMobileDevice(){
+  try{
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+  }catch(e){ return false; }
+}
+function koreanOnly(text){
+  const parts = (text || "").match(/[가-힣]+/g);
+  return parts ? parts.join(" ").replace(/\s+/g," ").trim() : "";
+}
+function speakBibleKoreanOnly(book, ref){
+  if(!isMobileDevice()) return;
+  const verses = getVerses(book, ref);
+  if(!verses || !verses.length) return;
+  const plain = verses.map(v=>v.tx||"").join(" ");
+  const cleaned = koreanOnly(plain);
+  if(!cleaned) return;
+  speakOfflineTTS(cleaned);
+}
+
 
 // Online Google TTS (옵션): 로컬 게이트웨이 필요
 // 기대 API: POST http://127.0.0.1:8765/tts  {provider:"google", voice:"ko-KR-Neural2-A", rate:1.0, text:"..."}
@@ -691,6 +726,7 @@ function renderList(listEntries){
       document.querySelectorAll(".row").forEach(x=>x.classList.remove("active"));
       div.classList.add("active");
       renderContent(e);
+      speakBibleKoreanOnly(e.book, e.ref);
     };
     listEl.appendChild(div);
   });
@@ -1010,6 +1046,7 @@ document.getElementById("seg-nt").onclick  = ()=>applyTestamentFilter("NT");
   const root = document.documentElement;
   const split1 = document.getElementById("split1");
   const split2 = document.getElementById("split2");
+  const split3 = document.getElementById("split3");
   if(!split1 || !split2) return;
 
   function getVar(name){
@@ -1090,6 +1127,7 @@ document.getElementById("seg-nt").onclick  = ()=>applyTestamentFilter("NT");
   // 기본값을 더 넓게 확보(본문/바른성경 창)
   enableDrag(split1, "--w-tree", 160, 420);
   enableDrag(split2, "--w-list", 200, 620);
+  if(split3) enableDrag(split3, "--w-list", 200, 620);
 })();
 
 

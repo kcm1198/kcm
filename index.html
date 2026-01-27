@@ -858,7 +858,7 @@ let lastSearchTerm = ""; // 키워드 검색 하이라이트용
 let verseMatchExpanded = false; // 성구 키워드 결과 전체보기 토글
 let entries = allEntries.slice();
 
-metaEl.textContent = ``;
+metaEl.textContent = `UI v12`;
 
 function escapeHtml(s){
   return (s||"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
@@ -2008,8 +2008,6 @@ window.addEventListener('load', () => {
     btn.title = '연역 구조 펼치기';
     btn.addEventListener('click', ()=>{
       document.body.classList.remove('tree-collapsed');
-      applyMobileLayout();
-      forceRefreshPanels();
     });
     document.body.appendChild(btn);
   }
@@ -2023,8 +2021,6 @@ window.addEventListener('load', () => {
     btn.title = '연역 구조 접기(1번창 숨김)';
     btn.addEventListener('click', ()=>{
       document.body.classList.add('tree-collapsed');
-      applyMobileLayout();
-      forceRefreshPanels();
     });
     document.body.appendChild(btn);
   }
@@ -2055,45 +2051,7 @@ window.addEventListener('load', () => {
   }
 
   // (v9) 접힘/복원 후 내용이 공백으로 보이는 현상 방지
-  function forceRefreshPanels(){
-    try{
-      // 강제 리플로우(모바일 크롬에서 간헐적 렌더링 누락 방지)
-      const main = document.getElementById("main");
-      if(main){
-        main.style.willChange = "transform";
-        main.style.transform = "translateZ(0)";
-        // eslint-disable-next-line no-unused-expressions
-        main.offsetHeight;
-        requestAnimationFrame(()=>{
-          main.style.transform = "";
-          main.style.willChange = "";
-        });
-      }
-    }catch(e){}
-
-    // 마지막 목록/선택 복원
-    try{
-      if(typeof renderTree === "function") renderTree();
-      const last = (window.__kcm_last_list_entries && Array.isArray(window.__kcm_last_list_entries))
-        ? window.__kcm_last_list_entries
-        : (typeof entries !== "undefined" ? entries : []);
-      if(typeof renderList === "function") renderList(last);
-
-      // 선택된 항목이 있으면 본문 다시 렌더
-      let sel = null;
-      if(typeof activeEntryId !== "undefined" && activeEntryId){
-        sel = (last && last.find) ? last.find(x=>x && x.id === activeEntryId) : null;
-        if(!sel && typeof entries !== "undefined" && entries && entries.find){
-          sel = entries.find(x=>x && x.id === activeEntryId) || null;
-        }
-      }
-      if(!sel && typeof currentEntry !== "undefined" && currentEntry) sel = currentEntry;
-      if(sel && typeof renderContent === "function") renderContent(sel);
-    }catch(e){}
-
-    // 레이아웃 의존 코드용 리사이즈 이벤트
-    try{ window.dispatchEvent(new Event("resize")); }catch(e){}
-  }
+  function forceRefreshPanels(){ /* v11 noop */ }
 
 
   function maybeAutoCollapse(){

@@ -2,9 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <title>성경분석 모바일뷰</title>
 <style>
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --bar-h: 46px;
+  }
   * {
     margin: 0;
     padding: 0;
@@ -12,7 +16,6 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  
   body {
     width: 100vw;
     height: 100vh;
@@ -20,120 +23,108 @@
     font-family: system-ui, -apple-system, sans-serif;
     background: #000;
     overscroll-behavior: none;
-    overscroll-behavior-x: contain;
-    overscroll-behavior-y: contain;
-  }
-  
-  /* 상단 드롭바 (PC 상단바 스타일 복사) */
-  :root{
-    --blue:#2563eb;
-    --yellow:#f6d74a;
   }
 
-  header.topbar{
-    position:fixed;
-    top:0; left:0; right:0;
-    padding:6px 10px;
-    background:#111827;
-    color:#fff;
-    display:flex;
-    gap:8px;
-    align-items:center;
-    flex-wrap:nowrap;
-    z-index:1000;
-    transition: transform 0.28s ease;
-  }
-  header.topbar.hidden{
+  /* PC 상단바 스타일(복사) - 모바일에서는 스와이프로 드롭 */
+  #topBar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3000;
+    height: calc(var(--bar-h) + var(--safe-top));
+    padding-top: var(--safe-top);
+    padding-left: 10px;
+    padding-right: 10px;
+    background: #111827;
+    color: #fff;
+    display: flex;
+    gap: 8px;
+    align-items: center;
     transform: translateY(-110%);
-    pointer-events:none;
+    transition: transform 220ms ease;
   }
-  header.topbar .brand{font-weight:900;white-space:nowrap;font-size:13px}
-  header.topbar .meta{font-size:12px;color:rgba(255,255,255,.75);margin-left:6px}
-  header.topbar .seg{display:flex;gap:6px;align-items:center;white-space:nowrap}
-  header.topbar .seg button{
-    padding:6px 9px;border-radius:10px;border:1px solid rgba(255,255,255,.25);
-    background:transparent;color:#fff;cursor:pointer;font-size:12px
+  body.bar-shown #topBar {
+    transform: translateY(0);
   }
-  header.topbar .seg button.active{background:var(--blue);border-color:var(--blue)}
-  header.topbar select{
-    background: rgba(255,255,255,.10);
-    color:#fff;
-    border:1px solid rgba(255,255,255,.18);
-    padding:6px 8px;border-radius:10px;font-size:12px;outline:none;
+  #topBar .brand {
+    font-weight: 900;
+    white-space: nowrap;
   }
-  header.topbar .searchCtrl{display:flex;gap:6px;align-items:center;white-space:nowrap; margin-left:auto}
-  header.topbar .searchCtrl input#q{
-    flex:0 0 auto;
-    width: 180px;
-    padding:6px 10px;border-radius:10px;border:0;outline:none;font-size:13px;
-    border-left:6px solid var(--yellow);
+  #topBar select {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.25);
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    font-size: 12px;
+    outline: none;
   }
-  header.topbar .searchCtrl button#btn{
-    padding:6px 12px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer
+  #topBar input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 0;
+    outline: none;
+  }
+  #topBar button {
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 0;
+    background: #2563eb;
+    color: #fff;
+    cursor: pointer;
   }
 
   /* 메인 컨테이너 */
   #mainContainer {
     position: fixed;
-    width: 100%;
-    display: flex;
-    gap: 0;
-    background: #000;
-    transition: top 0.28s ease, height 0.28s ease;
-    touch-action: pan-y;
-  }
-  
-  #mainContainer.barVisible {
-    top: 40px;
-    height: calc(100vh - 40px);
-  }
-  
-  #mainContainer.barHidden {
+    left: 0;
+    right: 0;
+    bottom: 0;
     top: 0;
+    display: flex;
+    background: #000;
+    overflow: hidden;
+    touch-action: pan-y;
+    transition: top 220ms ease, height 220ms ease;
     height: 100vh;
   }
-  
-  /* 3개 패널 2:1:1 비율 고정 (기본) */
+  body.bar-shown #mainContainer {
+    top: calc(var(--bar-h) + var(--safe-top));
+    height: calc(100vh - (var(--bar-h) + var(--safe-top)));
+  }
+
   .panel {
     height: 100%;
     overflow: auto;
     background: #fff;
     -webkit-overflow-scrolling: touch;
-    flex: 1 1 0;
     min-width: 0;
-    transition: flex 0.22s ease, transform 0.22s ease, max-width 0.22s ease;
+    touch-action: pan-y;
+    transition: flex 220ms ease, max-width 220ms ease, transform 220ms ease;
   }
 
-  #panel1 { 
+  /* 기본 비율: 2:1:1 */
+  #panel1 {
     flex: 2 1 0;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: #fff;
   }
-
-  #panel2 { 
+  #panel2 {
     flex: 1 1 0;
     background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
     color: #fff;
   }
-
-  #panel3 { 
+  #panel3 {
     flex: 1 1 0;
     background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
     color: #fff;
   }
 
-  /* 1번 패널 완전 숨김 상태: 2번:3번 = 1:3 */
-  #mainContainer.p1-collapsed #panel1{
-    flex: 0 0 0;
-    max-width: 0;
-    transform: translateX(-100%);
-    overflow: hidden;
-    pointer-events: none;
-  }
-  #mainContainer.p1-collapsed #panel2{ flex: 1 1 0; }
-  #mainContainer.p1-collapsed #panel3{ flex: 3 1 0; }
-
-  /* 패널 헤더 */
+  /* 패널 헤더/내용 */
   .panel-header {
     padding: 10px;
     background: rgba(0, 0, 0, 0.1);
@@ -141,12 +132,9 @@
     font-size: 13px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.2);
   }
-  
-  /* 패널 내용 */
   .panel-content {
     padding: 8px;
   }
-  
   .tree-item, .list-item {
     padding: 8px;
     margin: 4px 0;
@@ -156,16 +144,13 @@
     font-size: 12px;
     transition: background 0.2s;
   }
-  
   .tree-item:hover, .list-item:hover {
     background: rgba(255, 255, 255, 0.25);
   }
-  
   .tree-item.active, .list-item.active {
     background: rgba(255, 255, 255, 0.35);
     font-weight: 600;
   }
-  
   .content-box {
     background: rgba(255, 255, 255, 0.15);
     border-radius: 6px;
@@ -174,66 +159,25 @@
     font-size: 12px;
     line-height: 1.6;
   }
-  
-  /* 우측 하단 리사이즈 핸들 */
-  #resizeHandle {
-    position: fixed;
-    bottom: 0;
-    right: 0;
-    width: 50px;
-    height: 50px;
-    background: rgba(0, 0, 0, 0.7);
-    border-top-left-radius: 50px;
-    cursor: nwse-resize;
-    z-index: 2000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    touch-action: none;
-  }
-  
-  #resizeHandle::before {
-    content: '⇲';
-    color: #fff;
-    font-size: 24px;
-    margin-top: 10px;
-    margin-left: 10px;
-  }
-  
-  #resizeHandle:active {
-    background: rgba(0, 0, 0, 0.9);
-  }
-  
-  /* 리사이즈 인디케이터 */
-  #resizeIndicator {
-    position: fixed;
-    bottom: 60px;
-    right: 10px;
-    background: rgba(0, 0, 0, 0.85);
-    color: #fff;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-    z-index: 2001;
-    opacity: 0;
-    transition: opacity 0.2s;
+
+  /* 1번창 숨김 상태: 1번 완전 제거 + 2:3(=1:3) */
+  #mainContainer.p1-collapsed #panel1 {
+    flex: 0 0 0;
+    max-width: 0;
+    transform: translateX(-100%);
     pointer-events: none;
   }
-  
-  #resizeIndicator.show {
-    opacity: 1;
-  }
-  
+  #mainContainer.p1-collapsed #panel2 { flex: 1 1 0; }
+  #mainContainer.p1-collapsed #panel3 { flex: 3 1 0; }
+
   /* 스크롤바 */
   ::-webkit-scrollbar {
     width: 4px;
     height: 4px;
   }
-  
   ::-webkit-scrollbar-track {
     background: rgba(0, 0, 0, 0.1);
   }
-  
   ::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.3);
     border-radius: 2px;
@@ -242,89 +186,73 @@
 </head>
 <body>
 
-<!-- 상단 드롭바 (PC 상단바 스타일 복사) -->
-<header id="topBar" class="topbar hidden">
-  <div class="brand">성경의미분석 개론 <span class="meta" id="meta">모바일</span></div>
-
-  <div class="seg">
-    <button id="seg-all" class="active">전체</button>
-    <button id="seg-ot">구약</button>
-    <button id="seg-nt">신약</button>
-  </div>
-
+<!-- 상단 드롭바(초기 숨김) -->
+<div id="topBar" aria-label="검색바">
+  <div class="brand">성경의미분석</div>
   <select id="viewSelector" aria-label="뷰 선택">
     <option value="all" selected>전체뷰</option>
     <option value="tree">트리</option>
     <option value="list">목록</option>
     <option value="content">본문</option>
   </select>
-
-  <div class="searchCtrl">
-    <input type="text" id="q" placeholder="검색" />
-    <button id="btn">검색</button>
-  </div>
-</header>
-
+  <input type="text" id="searchInput" placeholder="검색" />
+  <button id="searchBtn">검색</button>
+</div>
 
 <!-- 메인 컨테이너 -->
-<div id="mainContainer" class="barHidden">
-  <!-- 패널 1: 연역 구조 -->
-  <div id="panel1" class="panel">
-    <div class="panel-header">연역 구조</div>
-    <div class="panel-content" id="treeContent">
-      <div class="tree-item active">1. 창조와 타락</div>
-      <div class="tree-item" style="padding-left: 20px;">1.1 천지창조</div>
-      <div class="tree-item" style="padding-left: 20px;">1.2 인간의 타락</div>
-      <div class="tree-item">2. 족장 시대</div>
-      <div class="tree-item" style="padding-left: 20px;">2.1 아브라함</div>
-      <div class="tree-item" style="padding-left: 20px;">2.2 이삭</div>
-      <div class="tree-item" style="padding-left: 20px;">2.3 야곱</div>
-      <div class="tree-item">3. 출애굽과 광야</div>
-      <div class="tree-item">4. 왕국 시대</div>
-      <div class="tree-item">5. 예언자 시대</div>
-      <div class="tree-item">6. 포로와 귀환</div>
-      <div class="tree-item">7. 예수 그리스도</div>
-      <div class="tree-item">8. 초대 교회</div>
-    </div>
-  </div>
-  
-  <!-- 패널 2: 목록 -->
-  <div id="panel2" class="panel">
-    <div class="panel-header">목록</div>
-    <div class="panel-content" id="listContent">
-      <div class="list-item active">
-        <div style="font-weight: 600;">창세기 1:1-2:3</div>
-        <div style="font-size: 11px; opacity: 0.8;">천지창조</div>
-      </div>
-      <div class="list-item">
-        <div style="font-weight: 600;">창세기 2:4-25</div>
-        <div style="font-size: 11px; opacity: 0.8;">에덴동산</div>
-      </div>
-      <div class="list-item">
-        <div style="font-weight: 600;">창세기 3:1-24</div>
-        <div style="font-size: 11px; opacity: 0.8;">인간의 타락</div>
-      </div>
-      <div class="list-item">
-        <div style="font-weight: 600;">창세기 4:1-26</div>
-        <div style="font-size: 11px; opacity: 0.8;">가인과 아벨</div>
-      </div>
-      <div class="list-item">
-        <div style="font-weight: 600;">창세기 6:1-8:22</div>
-        <div style="font-size: 11px; opacity: 0.8;">노아의 홍수</div>
-      </div>
-    </div>
-  </div>
-  
-  <!-- 패널 3: 본문 -->
-  <div id="panel3" class="panel">
-    <div class="panel-header">본문 내용</div>
-    <div class="panel-content" id="contentPanel">
-      <div class="content-box">
-        <div style="font-weight: 600; margin-bottom: 6px;">창세기 1:1-2:3 천지창조</div>
-        <div style="margin-bottom: 8px;">
+<div id="mainContainer">
+  <div class="panel" id="panel1">
+<div class="panel-header">연역 구조</div>
+<div class="panel-content" id="treeContent">
+<div class="tree-item active">1. 창조와 타락</div>
+<div class="tree-item" style="padding-left: 20px;">1.1 천지창조</div>
+<div class="tree-item" style="padding-left: 20px;">1.2 인간의 타락</div>
+<div class="tree-item">2. 족장 시대</div>
+<div class="tree-item" style="padding-left: 20px;">2.1 아브라함</div>
+<div class="tree-item" style="padding-left: 20px;">2.2 이삭</div>
+<div class="tree-item" style="padding-left: 20px;">2.3 야곱</div>
+<div class="tree-item">3. 출애굽과 광야</div>
+<div class="tree-item">4. 왕국 시대</div>
+<div class="tree-item">5. 예언자 시대</div>
+<div class="tree-item">6. 포로와 귀환</div>
+<div class="tree-item">7. 예수 그리스도</div>
+<div class="tree-item">8. 초대 교회</div>
+</div>
+</div>
+  <div class="panel" id="panel2">
+<div class="panel-header">목록</div>
+<div class="panel-content" id="listContent">
+<div class="list-item active">
+<div style="font-weight: 600;">창세기 1:1-2:3</div>
+<div style="font-size: 11px; opacity: 0.8;">천지창조</div>
+</div>
+<div class="list-item">
+<div style="font-weight: 600;">창세기 2:4-25</div>
+<div style="font-size: 11px; opacity: 0.8;">에덴동산</div>
+</div>
+<div class="list-item">
+<div style="font-weight: 600;">창세기 3:1-24</div>
+<div style="font-size: 11px; opacity: 0.8;">인간의 타락</div>
+</div>
+<div class="list-item">
+<div style="font-weight: 600;">창세기 4:1-26</div>
+<div style="font-size: 11px; opacity: 0.8;">가인과 아벨</div>
+</div>
+<div class="list-item">
+<div style="font-weight: 600;">창세기 6:1-8:22</div>
+<div style="font-size: 11px; opacity: 0.8;">노아의 홍수</div>
+</div>
+</div>
+</div>
+  <div class="panel" id="panel3">
+<div class="panel-header">본문 내용</div>
+<div class="panel-content" id="contentPanel">
+<div class="content-box">
+<div style="font-weight: 600; margin-bottom: 6px;">창세기 1:1-2:3 천지창조</div>
+<div style="margin-bottom: 8px;">
           하나님께서 6일 동안 만물을 창조하시고 7일째 안식하심으로 창조 질서를 완성하셨다.
         </div>
-        <div style="opacity: 0.9;">
+<div style="opacity: 0.9;">
           • 첫째 날: 빛과 어둠의 분리<br/>
           • 둘째 날: 궁창(하늘)의 창조<br/>
           • 셋째 날: 땅과 바다의 분리, 식물 창조<br/>
@@ -333,415 +261,173 @@
           • 여섯째 날: 육지 동물과 인간 창조<br/>
           • 일곱째 날: 안식일의 제정
         </div>
-      </div>
-      
-      <div class="content-box">
-        <div style="font-weight: 600; margin-bottom: 6px;">📖 바른성경 본문</div>
-        <div style="line-height: 1.7;">
-          <b>1:1</b> 처음에 하나님께서 천지를 창조하셨다.<br/>
-          <b>1:2</b> 땅은 형체가 없고 비어 있었으며, 어둠이 깊은 곳 위에 있었고...<br/>
-          <b>1:3</b> 하나님께서 말씀하시기를 "빛이 있으라." 하시니, 빛이 생겼다.<br/>
-          <b>1:4</b> 하나님께서 그 빛을 보시니 좋았다...
+</div>
+<div class="content-box">
+<div style="font-weight: 600; margin-bottom: 6px;">📖 바른성경 본문</div>
+<div style="line-height: 1.7;">
+<b>1:1</b> 처음에 하나님께서 천지를 창조하셨다.<br/>
+<b>1:2</b> 땅은 형체가 없고 비어 있었으며, 어둠이 깊은 곳 위에 있었고...<br/>
+<b>1:3</b> 하나님께서 말씀하시기를 "빛이 있으라." 하시니, 빛이 생겼다.<br/>
+<b>1:4</b> 하나님께서 그 빛을 보시니 좋았다...
         </div>
-      </div>
-    </div>
-  </div>
+</div>
+</div>
+</div>
 </div>
 
-<!-- 우측 하단 리사이즈 핸들 -->
-<div id="resizeHandle"></div>
-<div id="resizeIndicator"></div>
-
 <script>
-// 요소 선택
-const topBar = document.getElementById('topBar');
-const mainContainer = document.getElementById('mainContainer');
-const resizeHandle = document.getElementById('resizeHandle');
-const resizeIndicator = document.getElementById('resizeIndicator');
-const viewSelector = document.getElementById('viewSelector');
+(() => {
+  const EDGE_X = 18;      // 왼쪽 바깥(가장자리)
+  const EDGE_Y = 18;      // 상단 바깥(가장자리)
+  const SWIPE_MIN = 60;   // 스와이프 최소 거리
+  const DOMINANCE = 1.35; // 가로/세로 우세 판단
 
-// 상태 변수
-let isResizing = false;
-let startX = 0;
-let startY = 0;
-let startWidth = 0;
-let startHeight = 0;
-let isBarVisible = false;
-const minSize = 400;
-const maxWidth = window.screen.width;
-const maxHeight = window.screen.height;
+  const body = document.body;
+  const topBar = document.getElementById('topBar');
+  const main = document.getElementById('mainContainer');
+  const panel1 = document.getElementById('panel1');
+  const viewSelector = document.getElementById('viewSelector');
 
-// 창 크기 조절 함수
-function resizeWindow(newWidth, newHeight) {
-  newWidth = Math.max(minSize, Math.min(maxWidth, newWidth));
-  newHeight = Math.max(minSize, Math.min(maxHeight, newHeight));
+  // 초기 상태: 상단바 숨김, 3창(2:1:1)
+  body.classList.remove('bar-shown');
+  main.classList.remove('p1-collapsed');
 
-  // 일부 브라우저/모바일에서는 resizeTo가 무시될 수 있음
-  try { window.resizeTo(newWidth, newHeight); } catch (e) {}
-}
+  function showBar() { body.classList.add('bar-shown'); }
+  function hideBar() { body.classList.remove('bar-shown'); }
+  function collapseP1() { main.classList.add('p1-collapsed'); }
+  function expandP1() { main.classList.remove('p1-collapsed'); }
 
-// 터치 시작
-resizeHandle.addEventListener('touchstart', (e) => {
-  isResizing = true;
-  startX = e.touches[0].screenX;
-  startY = e.touches[0].screenY;
-  startWidth = window.outerWidth;
-  startHeight = window.outerHeight;
-  resizeHandle.style.background = 'rgba(0, 0, 0, 0.9)';
-  resizeIndicator.textContent = `${startWidth} × ${startHeight}`;
-  resizeIndicator.classList.add('show');
-  e.preventDefault();
-});
-
-// 터치 이동
-document.addEventListener('touchmove', (e) => {
-  if (!isResizing) return;
-  
-  const currentX = e.touches[0].screenX;
-  const currentY = e.touches[0].screenY;
-  const deltaX = currentX - startX;
-  const deltaY = currentY - startY;
-  
-  const newWidth = startWidth + deltaX;
-  const newHeight = startHeight + deltaY;
-  
-  resizeIndicator.textContent = `${Math.round(newWidth)} × ${Math.round(newHeight)}`;
-  resizeWindow(newWidth, newHeight);
-}, { passive: false });
-
-// 터치 종료
-document.addEventListener('touchend', (e) => {
-  if (!isResizing) return;
-  isResizing = false;
-  resizeHandle.style.background = 'rgba(0, 0, 0, 0.7)';
-  resizeIndicator.classList.remove('show');
-});
-
-// 마우스 이벤트
-resizeHandle.addEventListener('mousedown', (e) => {
-  isResizing = true;
-  startX = e.screenX;
-  startY = e.screenY;
-  startWidth = window.outerWidth;
-  startHeight = window.outerHeight;
-  resizeHandle.style.background = 'rgba(0, 0, 0, 0.9)';
-  resizeIndicator.textContent = `${startWidth} × ${startHeight}`;
-  resizeIndicator.classList.add('show');
-  e.preventDefault();
-});
-
-document.addEventListener('mousemove', (e) => {
-  if (!isResizing) return;
-  
-  const deltaX = e.screenX - startX;
-  const deltaY = e.screenY - startY;
-  
-  const newWidth = startWidth + deltaX;
-  const newHeight = startHeight + deltaY;
-  
-  resizeIndicator.textContent = `${Math.round(newWidth)} × ${Math.round(newHeight)}`;
-  resizeWindow(newWidth, newHeight);
-});
-
-document.addEventListener('mouseup', (e) => {
-  if (!isResizing) return;
-  isResizing = false;
-  resizeHandle.style.background = 'rgba(0, 0, 0, 0.7)';
-  resizeIndicator.classList.remove('show');
-});
-
-// 상단바 제어
-function hideTopBar() {
-  topBar.classList.add('hidden');
-  mainContainer.classList.remove('barVisible');
-  mainContainer.classList.add('barHidden');
-
-  // 높이를 정확히 초기화
-  mainContainer.style.top = '0px';
-  mainContainer.style.height = '100vh';
-
-  isBarVisible = false;
-}
-
-function showTopBar() {
-  topBar.classList.remove('hidden');
-  mainContainer.classList.remove('barHidden');
-  mainContainer.classList.add('barVisible');
-
-  // 상단바 실제 높이에 맞춰 본문 영역 고정
-  const h = Math.round(topBar.getBoundingClientRect().height || 40);
-  mainContainer.style.top = h + 'px';
-  mainContainer.style.height = 'calc(100vh - ' + h + 'px)';
-
-  isBarVisible = true;
-}
-
-// 1번 패널 접기/펼치기
-function collapsePanel1() {
-  // '전체뷰'에서만 동작
-  if (viewSelector.value !== 'all') return;
-  mainContainer.classList.add('p1-collapsed');
-}
-function expandPanel1() {
-  mainContainer.classList.remove('p1-collapsed');
-}
-
-// 스와이프/드래그 제스처 (터치/마우스/포인터 지원)
-(function initSwipeGestures() {
-  const EDGE_X = 18;   // 왼쪽 가장자리
-  const EDGE_Y = 18;   // 상단 가장자리
-  const MIN = 60;      // 최소 스와이프 거리
-  const DOM = 1.3;     // 우세 판정(가로/세로)
-
-  const p1 = document.getElementById('panel1');
-
-  let tracking = false;
-  let mode = null; // 'top' | 'left' | 'p1'
-  let sx = 0, sy = 0, lx = 0, ly = 0;
-  let activePointerId = null;
-
-  function inRect(el, x, y) {
-    if (!el) return false;
-    const r = el.getBoundingClientRect();
+  function inPanel1(x, y) {
+    const r = panel1.getBoundingClientRect();
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   }
 
-  function ignoreTarget(target) {
-    return !!(target && target.closest && target.closest('#resizeHandle'));
-  }
+  // -------- 제스처(포인터 우선) --------
+  let tracking = false;
+  let startX = 0, startY = 0, lastX = 0, lastY = 0;
+  let startInP1 = false, startInLeftEdge = false, startInTopEdge = false;
 
-  function decideMode(x, y) {
-    if (y <= EDGE_Y) return 'top';
-
-    // 왼쪽 엣지에서 시작하면 항상 'left' 모드(복귀 동작)
-    if (x <= EDGE_X) return 'left';
-
-    // 패널1 내부에서 시작 + 전체뷰 + 패널1이 아직 펼쳐진 상태일 때만 패널1 숨김 동작
-    if (viewSelector.value === 'all' && !mainContainer.classList.contains('p1-collapsed') && inRect(p1, x, y)) {
-      return 'p1';
-    }
-    return null;
-  }
-
-  function start(x, y, target, ev) {
-    if (ignoreTarget(target)) return;
-
-    const m = decideMode(x, y);
-    if (!m) return;
-
-    sx = lx = x;
-    sy = ly = y;
-    mode = m;
+  function onDown(x, y) {
     tracking = true;
+    startX = lastX = x;
+    startY = lastY = y;
+    startInP1 = inPanel1(x, y);
+    startInLeftEdge = x <= EDGE_X;
+    startInTopEdge = y <= EDGE_Y;
+  }
 
-    // 포인터 캡처(가능할 때)
-    if (ev && typeof ev.pointerId === 'number' && target && target.setPointerCapture) {
-      try { target.setPointerCapture(ev.pointerId); } catch (_) {}
-      activePointerId = ev.pointerId;
+  function onMove(e, x, y) {
+    if (!tracking) return;
+    lastX = x; lastY = y;
+
+    const dx = lastX - startX;
+    const dy = lastY - startY;
+
+    // 가로가 명확할 때만 기본 동작(스크롤 등) 억제
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * DOMINANCE) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
     }
   }
 
-  function move(x, y, ev) {
+  function onUp() {
     if (!tracking) return;
-
-    lx = x; ly = y;
-    const dx = lx - sx;
-    const dy = ly - sy;
-
-    // 기본 스크롤/새로고침 간섭 최소화: 필요한 상황에서만 preventDefault
-    if (ev && ev.cancelable) {
-      const ax = Math.abs(dx);
-      const ay = Math.abs(dy);
-
-      if (mode === 'p1' || mode === 'left') {
-        if (ax > 12 && ax > ay * DOM) ev.preventDefault();
-      } else if (mode === 'top') {
-        if (ay > 12 && ay > ax * DOM) ev.preventDefault();
-      }
-    }
-  }
-
-  function end(x, y) {
-    if (!tracking) return;
-
-    if (typeof x === 'number') lx = x;
-    if (typeof y === 'number') ly = y;
-
     tracking = false;
 
-    const dx = lx - sx;
-    const dy = ly - sy;
+    const dx = lastX - startX;
+    const dy = lastY - startY;
     const ax = Math.abs(dx);
     const ay = Math.abs(dy);
 
-    // (A) 상단바: 위→아래(열기), 아래→위(닫기)
-    if (mode === 'top' && ay >= MIN && ay > ax * DOM) {
-      if (dy > 0) showTopBar();
-      else hideTopBar();
-      mode = null;
+    // 1) 상단 바깥 → 아래 스와이프: 상단바 표시 / 위 스와이프: 숨김
+    if (startInTopEdge && ay > ax && ay >= SWIPE_MIN) {
+      if (dy > 0) showBar();
+      else hideBar();
       return;
     }
 
-    // (B) 패널1: 패널1 내부에서 왼쪽 스와이프 → 완전 숨김
-    if (mode === 'p1' && ax >= MIN && ax > ay * DOM && dx < 0) {
-      collapsePanel1();
-      mode = null;
+    // 2) 1번창 내부 → 왼쪽 스와이프: 1번 완전 숨김(2:3)
+    if (startInP1 && ax > ay * DOMINANCE && ax >= SWIPE_MIN) {
+      if (dx < 0) collapseP1();
       return;
     }
 
-    // (C) 복귀: 왼쪽 가장자리에서 오른쪽 스와이프 → 원위치
-    if (mode === 'left' && ax >= MIN && ax > ay * DOM && dx > 0) {
-      // 전체뷰에서만 의미 있음
-      if (viewSelector.value === 'all') expandPanel1();
-      mode = null;
+    // 3) 왼쪽 가장자리(바깥) → 오른쪽 스와이프: 원복
+    if (startInLeftEdge && ax > ay * DOMINANCE && ax >= SWIPE_MIN) {
+      if (dx > 0) expandP1();
       return;
     }
-
-    mode = null;
   }
 
-  function cancel() {
-    tracking = false;
-    mode = null;
-    activePointerId = null;
-  }
+  // Pointer Events
+  if (window.PointerEvent) {
+    main.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return;
+      onDown(e.clientX, e.clientY);
+      // 터치 포인터일 때만 캡처(마우스는 드래그 선택 방지 겸 동일 처리)
+      try { main.setPointerCapture(e.pointerId); } catch(_) {}
+    });
 
-  // 포인터 이벤트(지원 브라우저): 마우스/터치 모두 커버
-  if ('PointerEvent' in window) {
-    document.addEventListener('pointerdown', (e) => {
-      // 마우스는 좌클릭만
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      start(e.clientX, e.clientY, e.target, e);
-    }, { capture: true });
+    main.addEventListener('pointermove', (e) => {
+      onMove(e, e.clientX, e.clientY);
+    }, { passive: false });
 
-    document.addEventListener('pointermove', (e) => {
-      if (!tracking) return;
-      if (activePointerId !== null && e.pointerId !== activePointerId) return;
-      move(e.clientX, e.clientY, e);
-    }, { capture: true });
-
-    document.addEventListener('pointerup', (e) => {
-      if (!tracking) return;
-      if (activePointerId !== null && e.pointerId !== activePointerId) return;
-      end(e.clientX, e.clientY);
-      activePointerId = null;
-    }, { capture: true });
-
-    document.addEventListener('pointercancel', cancel, { capture: true });
+    main.addEventListener('pointerup', () => onUp());
+    main.addEventListener('pointercancel', () => onUp());
   } else {
-    // 터치(구형 iOS 등)
-    document.addEventListener('touchstart', (e) => {
-      if (!e.touches || e.touches.length !== 1) return;
+    // Touch fallback
+    main.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
       const t = e.touches[0];
-      start(t.clientX, t.clientY, e.target, null);
-    }, { passive: true, capture: true });
+      onDown(t.clientX, t.clientY);
+    }, { passive: true });
 
-    document.addEventListener('touchmove', (e) => {
-      if (!tracking || !e.touches || e.touches.length !== 1) return;
+    main.addEventListener('touchmove', (e) => {
+      if (!tracking || e.touches.length !== 1) return;
       const t = e.touches[0];
-      move(t.clientX, t.clientY, e);
-    }, { passive: false, capture: true });
+      onMove(e, t.clientX, t.clientY);
+    }, { passive: false });
 
-    document.addEventListener('touchend', (e) => {
-      const t = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
-      end(t ? t.clientX : undefined, t ? t.clientY : undefined);
-    }, { passive: true, capture: true });
-
-    document.addEventListener('touchcancel', cancel, { passive: true, capture: true });
-
-    // 마우스
-    document.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      start(e.clientX, e.clientY, e.target, null);
-    }, { capture: true });
-
-    document.addEventListener('mousemove', (e) => {
-      if (!tracking) return;
-      move(e.clientX, e.clientY, e);
-    }, { capture: true });
-
-    document.addEventListener('mouseup', (e) => {
-      end(e.clientX, e.clientY);
-    }, { capture: true });
+    main.addEventListener('touchend', (e) => {
+      // touchend에는 touches가 비어 있을 수 있음 -> lastX/lastY 유지
+      onUp();
+    }, { passive: true });
+    main.addEventListener('touchcancel', () => onUp(), { passive: true });
   }
-})();
 
-// 뷰 선택
-viewSelector.addEventListener('change', (e) => {
-  const p1 = document.getElementById('panel1');
-  const p2 = document.getElementById('panel2');
-  const p3 = document.getElementById('panel3');
+  // 뷰 선택(기존 기능 유지)
+  viewSelector?.addEventListener('change', (e) => {
+    const v = e.target.value;
+    const p1 = document.getElementById('panel1');
+    const p2 = document.getElementById('panel2');
+    const p3 = document.getElementById('panel3');
 
-  // 공통 초기화
-  [p1, p2, p3].forEach(p => {
-    p.style.width = '';
-    p.style.maxWidth = '';
-    p.style.transform = '';
-  });
+    // 기본 상태 복귀 후 전환
+    p1.style.display = '';
+    p2.style.display = '';
+    p3.style.display = '';
+    p1.style.flex = '2 1 0';
+    p2.style.flex = '1 1 0';
+    p3.style.flex = '1 1 0';
+    main.classList.remove('p1-collapsed');
 
-  switch (e.target.value) {
-    case 'tree':
-      mainContainer.classList.remove('p1-collapsed');
+    if (v === 'tree') {
       p1.style.display = 'block';
-      p2.style.display = 'none';
-      p3.style.display = 'none';
       p1.style.flex = '1 1 0';
-      break;
-
-    case 'list':
-      mainContainer.classList.remove('p1-collapsed');
+      p2.style.display = 'none';
+      p3.style.display = 'none';
+    } else if (v === 'list') {
       p1.style.display = 'none';
       p2.style.display = 'block';
-      p3.style.display = 'none';
       p2.style.flex = '1 1 0';
-      break;
-
-    case 'content':
-      mainContainer.classList.remove('p1-collapsed');
+      p3.style.display = 'none';
+    } else if (v === 'content') {
       p1.style.display = 'none';
       p2.style.display = 'none';
       p3.style.display = 'block';
       p3.style.flex = '1 1 0';
-      break;
-
-    case 'all':
-    default:
-      p1.style.display = 'block';
-      p2.style.display = 'block';
-      p3.style.display = 'block';
-      // 기본 2:1:1
-      p1.style.flex = '2 1 0';
-      p2.style.flex = '1 1 0';
-      p3.style.flex = '1 1 0';
-      break;
-  }
-});
-// 클릭 이벤트
-document.querySelectorAll('.tree-item').forEach(item => {
-  item.addEventListener('click', function() {
-    document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('active'));
-    this.classList.add('active');
-  });
-});
-
-document.querySelectorAll('.list-item').forEach(item => {
-  item.addEventListener('click', function() {
-    document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
-    this.classList.add('active');
-  });
-});
-
-// ESC 키로 상단바 토글
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (isBarVisible) {
-      hideTopBar();
-    } else {
-      showTopBar();
     }
-  }
-});
+  });
+})();
 </script>
-
 </body>
 </html>

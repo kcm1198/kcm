@@ -5,8 +5,6 @@ const ASSETS = [
   "/kcm/mobile-viewer.html",
   "/kcm/manifest.webmanifest",
   "/kcm/sw.js",
-  "/kcm/icon192.png",
-  "/kcm/icon-512.png",
   "/kcm/icons/icon-192.png",
   "/kcm/icons/icon-512.png"
 ];

@@ -2198,6 +2198,7 @@ window.addEventListener('load', () => {
   let startedInTree = false;
   let startedNearLeft = false;
   let startedNearTop = false;
+  let allowGesture = false;
 
   function isInteractiveTarget(t){
     return !!(t && t.closest && t.closest('input, textarea, select, button, a, [contenteditable="true"]'));
@@ -2205,20 +2206,42 @@ window.addEventListener('load', () => {
 
   window.addEventListener('touchstart', (e)=>{
     if(!isMobileMode()) return;
+    allowGesture = false;
+    startedInTree = false;
+    startedNearLeft = false;
+    startedNearTop = false;
+
     if(!e.touches || e.touches.length !== 1) return;
     const t = e.touches[0];
     sx = ex = t.clientX; sy = ey = t.clientY;
-    const target = e.target;
-    if(isInteractiveTarget(target)) return;
 
+    const target = e.target;
+
+    const hb = document.querySelector('header.topbar');
+    const inTopbar = !!(hb && target && target.closest && target.closest('header.topbar'));
+    const topH = hb ? (hb.getBoundingClientRect().height || 56) : 56;
+
+    // 기본 플래그 설정
     const tree = document.getElementById('pTree');
     startedInTree = !!(tree && target && target.closest && target.closest('#pTree'));
     startedNearLeft = (sx <= EDGE_RESTORE);
-    startedNearTop  = (sy <= EDGE_TOP);
+
+    // 상단 스와이프:
+    // - 상단 엣지(닫힌 상태)에서 시작
+    // - 또는 topbar-open 상태에서는 상단바 영역 안에서 시작하면 허용(검색창 위에서 위로 스와이프 닫기 가능)
+    startedNearTop = (sy <= EDGE_TOP) || (document.body.classList.contains('topbar-open') && (inTopbar || sy <= (topH + 12)));
+
+    // 입력/버튼 위에서는 제스처를 막되, topbar-open + topbar 내부는 예외(닫기 제스처 필요)
+    if(isInteractiveTarget(target) && !(document.body.classList.contains('topbar-open') && inTopbar)){
+      return;
+    }
+
+    allowGesture = true;
   }, {passive:true});
 
   window.addEventListener('touchmove', (e)=>{
     if(!isMobileMode()) return;
+    if(!allowGesture) return;
     if(!e.touches || e.touches.length !== 1) return;
     const t = e.touches[0];
     ex = t.clientX; ey = t.clientY;
@@ -2226,6 +2249,9 @@ window.addEventListener('load', () => {
 
   window.addEventListener('touchend', (e)=>{
     if(!isMobileMode()) return;
+    if(!allowGesture) return;
+    allowGesture = false;
+
     const ct = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
     if(ct){ ex = ct.clientX; ey = ct.clientY; }
     const dx = ex - sx;
@@ -2247,7 +2273,7 @@ window.addEventListener('load', () => {
       return;
     }
 
-    // 왼쪽 엣지에서 오른쪽 스와이프 → 원복 (브라우저 뒤로가기 제스처와 충돌 가능: 복원 버튼도 제공)
+    // 왼쪽 엣지에서 오른쪽 스와이프 → 원복
     if(startedNearLeft && adx >= SWIPE && adx > ady * DOMINANCE && dx > 0){
       stopAllTTS();
       document.body.classList.remove('tree-collapsed');

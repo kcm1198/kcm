@@ -35,6 +35,44 @@
     transition: transform .22s ease;
     display: flex !important;
   }
+
+
+  /* (m14) 모바일 상단바: 보기(verseToggle) 옆에 검색창 배치 + 모바일에서 줄바꿈 허용 */
+  body.mobile-mode header.topbar{
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding: 6px 8px !important;
+  }
+  body.mobile-mode header.topbar .brand{
+    order: 1;
+    flex: 1 1 100%;
+  }
+  body.mobile-mode header.topbar .verseStripWrap{
+    order: 2;
+    flex: 0 0 auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  body.mobile-mode header.topbar .searchCtrl{
+    order: 3;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.mobile-mode header.topbar .searchCtrl input#q{
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+  }
+  body.mobile-mode header.topbar .seg{
+    order: 4;
+    flex: 1 1 100%;
+  }
+  body.mobile-mode header.topbar .tickerLeft{
+    order: 5;
+    flex: 1 1 100%;
+    width: 100% !important;
+    max-width: none !important;
+  }
   body.mobile-mode.topbar-open header.topbar{
     transform: translateY(0);
   }
@@ -2001,6 +2039,18 @@ window.addEventListener('load', () => {
   const DOMINANCE = 1.4;  // 방향 우세 비율
   const TREE_COLLAPSE_PX = 60;
 
+
+  function stopAllTTS(){
+    try{ if (typeof stopOfflineTTS === 'function') stopOfflineTTS(); }catch(e){}
+    try{
+      if (typeof onlineAudio !== 'undefined' && onlineAudio){
+        try{ onlineAudio.pause(); }catch(e){}
+        try{ onlineAudio.currentTime = 0; }catch(e){}
+        onlineAudio = null;
+      }
+    }catch(e){}
+  }
+
   function isMobileMode(){
     return document.body.classList.contains('mobile-mode');
   }
@@ -2013,7 +2063,10 @@ window.addEventListener('load', () => {
     btn.textContent = '▶';
     btn.title = '연역 구조 펼치기';
     btn.addEventListener('click', ()=>{
+      stopAllTTS();
       document.body.classList.remove('tree-collapsed');
+      applyMobileLayout();
+      forceRefreshPanels();
     });
     document.body.appendChild(btn);
   }
@@ -2080,6 +2133,30 @@ window.addEventListener('load', () => {
     }
   }
 
+
+
+  function wireKeyboardDismiss(){
+    const q = document.getElementById('q');
+    if(!q) return;
+    const blurQ = () => { try{ q.blur(); }catch(e){} };
+
+    const searchBtn = document.getElementById('btn');
+    const viewBtn   = document.getElementById('verseToggle');
+
+    if(searchBtn){
+      searchBtn.addEventListener('click', ()=>{ if(isMobileMode()) setTimeout(blurQ, 0); }, true);
+    }
+    if(viewBtn){
+      viewBtn.addEventListener('click', ()=>{ if(isMobileMode()) setTimeout(blurQ, 0); }, true);
+    }
+
+    q.addEventListener('keydown', (ev)=>{
+      if(ev.key === 'Enter'){
+        if(isMobileMode()) setTimeout(blurQ, 0);
+      }
+    });
+  }
+
   function setTopbarOpen(open){
     if(!isMobileMode()) return;
     const hb = document.querySelector('header.topbar');
@@ -2101,6 +2178,7 @@ window.addEventListener('load', () => {
   // 초기
   document.addEventListener('DOMContentLoaded', ()=>{
     ensureRestoreBtn();
+    wireKeyboardDismiss();
     if(isMobileMode()){
       document.body.classList.remove('topbar-open'); // 처음엔 숨김
       applyMobileLayout();
@@ -2171,6 +2249,7 @@ window.addEventListener('load', () => {
 
     // 왼쪽 엣지에서 오른쪽 스와이프 → 원복 (브라우저 뒤로가기 제스처와 충돌 가능: 복원 버튼도 제공)
     if(startedNearLeft && adx >= SWIPE && adx > ady * DOMINANCE && dx > 0){
+      stopAllTTS();
       document.body.classList.remove('tree-collapsed');
       applyMobileLayout();
       forceRefreshPanels();

@@ -19,6 +19,9 @@
     overflow: hidden;
     font-family: system-ui, -apple-system, sans-serif;
     background: #000;
+    overscroll-behavior: none;
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: contain;
   }
   
   /* 상단 드롭바 (PC 상단바 스타일 복사) */
@@ -483,54 +486,87 @@ function expandPanel1() {
   mainContainer.classList.remove('p1-collapsed');
 }
 
-// 스와이프 제스처
+// 스와이프/드래그 제스처 (터치/마우스/포인터 지원)
 (function initSwipeGestures() {
-  const EDGE_X = 18;   // 왼쪽 가장자리(바깥에서 안으로)
-  const EDGE_Y = 18;   // 상단 가장자리(바깥에서 안으로)
-  const MIN = 60;      // 스와이프 최소 거리
-  const DOM = 1.3;     // 우세 판정
+  const EDGE_X = 18;   // 왼쪽 가장자리
+  const EDGE_Y = 18;   // 상단 가장자리
+  const MIN = 60;      // 최소 스와이프 거리
+  const DOM = 1.3;     // 우세 판정(가로/세로)
 
   const p1 = document.getElementById('panel1');
 
-  let sx = 0, sy = 0, lx = 0, ly = 0;
   let tracking = false;
+  let mode = null; // 'top' | 'left' | 'p1'
+  let sx = 0, sy = 0, lx = 0, ly = 0;
+  let activePointerId = null;
 
   function inRect(el, x, y) {
+    if (!el) return false;
     const r = el.getBoundingClientRect();
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   }
 
-  document.addEventListener('touchstart', (e) => {
-    if (!e.touches || e.touches.length !== 1) return;
-    const target = e.target;
-    if (target && target.closest && target.closest('#resizeHandle')) return;
+  function ignoreTarget(target) {
+    return !!(target && target.closest && target.closest('#resizeHandle'));
+  }
 
-    const t = e.touches[0];
-    sx = lx = t.clientX;
-    sy = ly = t.clientY;
+  function decideMode(x, y) {
+    if (y <= EDGE_Y) return 'top';
+
+    // 왼쪽 엣지에서 시작하면 항상 'left' 모드(복귀 동작)
+    if (x <= EDGE_X) return 'left';
+
+    // 패널1 내부에서 시작 + 전체뷰 + 패널1이 아직 펼쳐진 상태일 때만 패널1 숨김 동작
+    if (viewSelector.value === 'all' && !mainContainer.classList.contains('p1-collapsed') && inRect(p1, x, y)) {
+      return 'p1';
+    }
+    return null;
+  }
+
+  function start(x, y, target, ev) {
+    if (ignoreTarget(target)) return;
+
+    const m = decideMode(x, y);
+    if (!m) return;
+
+    sx = lx = x;
+    sy = ly = y;
+    mode = m;
     tracking = true;
-  }, { passive: true });
 
-  document.addEventListener('touchmove', (e) => {
+    // 포인터 캡처(가능할 때)
+    if (ev && typeof ev.pointerId === 'number' && target && target.setPointerCapture) {
+      try { target.setPointerCapture(ev.pointerId); } catch (_) {}
+      activePointerId = ev.pointerId;
+    }
+  }
+
+  function move(x, y, ev) {
     if (!tracking) return;
-    const target = e.target;
-    if (target && target.closest && target.closest('#resizeHandle')) return;
 
-    const t = e.touches[0];
-    lx = t.clientX;
-    ly = t.clientY;
-
+    lx = x; ly = y;
     const dx = lx - sx;
     const dy = ly - sy;
 
-    // 가로 스와이프가 명확할 때만 스크롤 방지
-    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * DOM) {
-      e.preventDefault();
-    }
-  }, { passive: false });
+    // 기본 스크롤/새로고침 간섭 최소화: 필요한 상황에서만 preventDefault
+    if (ev && ev.cancelable) {
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
 
-  document.addEventListener('touchend', () => {
+      if (mode === 'p1' || mode === 'left') {
+        if (ax > 12 && ax > ay * DOM) ev.preventDefault();
+      } else if (mode === 'top') {
+        if (ay > 12 && ay > ax * DOM) ev.preventDefault();
+      }
+    }
+  }
+
+  function end(x, y) {
     if (!tracking) return;
+
+    if (typeof x === 'number') lx = x;
+    if (typeof y === 'number') ly = y;
+
     tracking = false;
 
     const dx = lx - sx;
@@ -539,36 +575,95 @@ function expandPanel1() {
     const ay = Math.abs(dy);
 
     // (A) 상단바: 위→아래(열기), 아래→위(닫기)
-    if (sy <= EDGE_Y && ay >= MIN && ay > ax * DOM) {
+    if (mode === 'top' && ay >= MIN && ay > ax * DOM) {
       if (dy > 0) showTopBar();
       else hideTopBar();
-      return;
-    }
-    // 상단바가 열려 있을 때, 상단 근처에서 위로 스와이프하면 닫기
-    const barH = topBar.getBoundingClientRect().height || 40;
-    if (isBarVisible && sy <= (barH + EDGE_Y) && ay >= MIN && ay > ax * DOM && dy < 0) {
-      hideTopBar();
+      mode = null;
       return;
     }
 
     // (B) 패널1: 패널1 내부에서 왼쪽 스와이프 → 완전 숨김
-    if (viewSelector.value === 'all' && !mainContainer.classList.contains('p1-collapsed')) {
-      if (ax >= MIN && ax > ay * DOM && dx < 0 && inRect(p1, sx, sy)) {
-        collapsePanel1();
-        return;
-      }
+    if (mode === 'p1' && ax >= MIN && ax > ay * DOM && dx < 0) {
+      collapsePanel1();
+      mode = null;
+      return;
     }
 
     // (C) 복귀: 왼쪽 가장자리에서 오른쪽 스와이프 → 원위치
-    if (viewSelector.value === 'all' && mainContainer.classList.contains('p1-collapsed')) {
-      if (sx <= EDGE_X && ax >= MIN && ax > ay * DOM && dx > 0) {
-        expandPanel1();
-        return;
-      }
+    if (mode === 'left' && ax >= MIN && ax > ay * DOM && dx > 0) {
+      // 전체뷰에서만 의미 있음
+      if (viewSelector.value === 'all') expandPanel1();
+      mode = null;
+      return;
     }
-  }, { passive: true });
 
-  document.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
+    mode = null;
+  }
+
+  function cancel() {
+    tracking = false;
+    mode = null;
+    activePointerId = null;
+  }
+
+  // 포인터 이벤트(지원 브라우저): 마우스/터치 모두 커버
+  if ('PointerEvent' in window) {
+    document.addEventListener('pointerdown', (e) => {
+      // 마우스는 좌클릭만
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      start(e.clientX, e.clientY, e.target, e);
+    }, { capture: true });
+
+    document.addEventListener('pointermove', (e) => {
+      if (!tracking) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      move(e.clientX, e.clientY, e);
+    }, { capture: true });
+
+    document.addEventListener('pointerup', (e) => {
+      if (!tracking) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      end(e.clientX, e.clientY);
+      activePointerId = null;
+    }, { capture: true });
+
+    document.addEventListener('pointercancel', cancel, { capture: true });
+  } else {
+    // 터치(구형 iOS 등)
+    document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      start(t.clientX, t.clientY, e.target, null);
+    }, { passive: true, capture: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!tracking || !e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      move(t.clientX, t.clientY, e);
+    }, { passive: false, capture: true });
+
+    document.addEventListener('touchend', (e) => {
+      const t = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
+      end(t ? t.clientX : undefined, t ? t.clientY : undefined);
+    }, { passive: true, capture: true });
+
+    document.addEventListener('touchcancel', cancel, { passive: true, capture: true });
+
+    // 마우스
+    document.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      start(e.clientX, e.clientY, e.target, null);
+    }, { capture: true });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!tracking) return;
+      move(e.clientX, e.clientY, e);
+    }, { capture: true });
+
+    document.addEventListener('mouseup', (e) => {
+      end(e.clientX, e.clientY);
+    }, { capture: true });
+  }
 })();
 
 // 뷰 선택

@@ -4,8 +4,9 @@
   "start_url": "/kcm/",
   "scope": "/kcm/",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0b1220",
+  "display_override": ["fullscreen","standalone"],
+  "background_color": "#f6f7fb",
+  "theme_color": "#f6f7fb",
   "icons": [
     {
       "src": "/kcm/icons/icon-192.png",

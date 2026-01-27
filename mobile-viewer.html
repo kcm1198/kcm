@@ -21,64 +21,54 @@
     background: #000;
   }
   
-  /* 상단 드롭바 */
-  #topBar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 40px;
-    background: #1a1a1a;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 12px;
-    z-index: 1000;
-    transition: transform 0.3s ease;
+  /* 상단 드롭바 (PC 상단바 스타일 복사) */
+  :root{
+    --blue:#2563eb;
+    --yellow:#f6d74a;
   }
-  
-  #topBar.hidden {
-    transform: translateY(-100%);
+
+  header.topbar{
+    position:fixed;
+    top:0; left:0; right:0;
+    padding:6px 10px;
+    background:#111827;
+    color:#fff;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-wrap:nowrap;
+    z-index:1000;
+    transition: transform 0.28s ease;
   }
-  
-  #topBar .title {
-    color: #fff;
-    font-size: 14px;
-    font-weight: 600;
+  header.topbar.hidden{
+    transform: translateY(-110%);
+    pointer-events:none;
   }
-  
-  #topBar select {
-    background: #2a2a2a;
-    color: #fff;
-    border: 1px solid #3a3a3a;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-    outline: none;
+  header.topbar .brand{font-weight:900;white-space:nowrap;font-size:13px}
+  header.topbar .meta{font-size:12px;color:rgba(255,255,255,.75);margin-left:6px}
+  header.topbar .seg{display:flex;gap:6px;align-items:center;white-space:nowrap}
+  header.topbar .seg button{
+    padding:6px 9px;border-radius:10px;border:1px solid rgba(255,255,255,.25);
+    background:transparent;color:#fff;cursor:pointer;font-size:12px
   }
-  
-  #topBar input {
-    flex: 1;
-    max-width: 200px;
-    background: #2a2a2a;
-    color: #fff;
-    border: 1px solid #3a3a3a;
-    padding: 4px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-    outline: none;
+  header.topbar .seg button.active{background:var(--blue);border-color:var(--blue)}
+  header.topbar select{
+    background: rgba(255,255,255,.10);
+    color:#fff;
+    border:1px solid rgba(255,255,255,.18);
+    padding:6px 8px;border-radius:10px;font-size:12px;outline:none;
   }
-  
-  #topBar button {
-    background: #2563eb;
-    color: #fff;
-    border: none;
-    padding: 4px 10px;
-    border-radius: 4px;
-    font-size: 12px;
-    cursor: pointer;
+  header.topbar .searchCtrl{display:flex;gap:6px;align-items:center;white-space:nowrap; margin-left:auto}
+  header.topbar .searchCtrl input#q{
+    flex:0 0 auto;
+    width: 180px;
+    padding:6px 10px;border-radius:10px;border:0;outline:none;font-size:13px;
+    border-left:6px solid var(--yellow);
   }
-  
+  header.topbar .searchCtrl button#btn{
+    padding:6px 12px;border-radius:10px;border:0;background:var(--blue);color:#fff;cursor:pointer
+  }
+
   /* 메인 컨테이너 */
   #mainContainer {
     position: fixed;
@@ -86,7 +76,8 @@
     display: flex;
     gap: 0;
     background: #000;
-    transition: top 0.3s ease, height 0.3s ease;
+    transition: top 0.28s ease, height 0.28s ease;
+    touch-action: pan-y;
   }
   
   #mainContainer.barVisible {
@@ -99,32 +90,46 @@
     height: 100vh;
   }
   
-  /* 3개 패널 1:1:2 비율 고정 */
+  /* 3개 패널 2:1:1 비율 고정 (기본) */
   .panel {
     height: 100%;
     overflow: auto;
     background: #fff;
     -webkit-overflow-scrolling: touch;
+    flex: 1 1 0;
+    min-width: 0;
+    transition: flex 0.22s ease, transform 0.22s ease, max-width 0.22s ease;
   }
-  
+
   #panel1 { 
-    width: 25%;
+    flex: 2 1 0;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: #fff;
   }
-  
+
   #panel2 { 
-    width: 25%;
+    flex: 1 1 0;
     background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
     color: #fff;
   }
-  
+
   #panel3 { 
-    width: 50%;
+    flex: 1 1 0;
     background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
     color: #fff;
   }
-  
+
+  /* 1번 패널 완전 숨김 상태: 2번:3번 = 1:3 */
+  #mainContainer.p1-collapsed #panel1{
+    flex: 0 0 0;
+    max-width: 0;
+    transform: translateX(-100%);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #mainContainer.p1-collapsed #panel2{ flex: 1 1 0; }
+  #mainContainer.p1-collapsed #panel3{ flex: 3 1 0; }
+
   /* 패널 헤더 */
   .panel-header {
     padding: 10px;
@@ -234,21 +239,32 @@
 </head>
 <body>
 
-<!-- 상단 드롭바 -->
-<div id="topBar">
-  <div class="title">📖 성경분석</div>
-  <select id="viewSelector">
+<!-- 상단 드롭바 (PC 상단바 스타일 복사) -->
+<header id="topBar" class="topbar hidden">
+  <div class="brand">성경의미분석 개론 <span class="meta" id="meta">모바일</span></div>
+
+  <div class="seg">
+    <button id="seg-all" class="active">전체</button>
+    <button id="seg-ot">구약</button>
+    <button id="seg-nt">신약</button>
+  </div>
+
+  <select id="viewSelector" aria-label="뷰 선택">
     <option value="all" selected>전체뷰</option>
     <option value="tree">트리</option>
     <option value="list">목록</option>
     <option value="content">본문</option>
   </select>
-  <input type="text" id="searchInput" placeholder="검색" />
-  <button id="searchBtn">검색</button>
-</div>
+
+  <div class="searchCtrl">
+    <input type="text" id="q" placeholder="검색" />
+    <button id="btn">검색</button>
+  </div>
+</header>
+
 
 <!-- 메인 컨테이너 -->
-<div id="mainContainer" class="barVisible">
+<div id="mainContainer" class="barHidden">
   <!-- 패널 1: 연역 구조 -->
   <div id="panel1" class="panel">
     <div class="panel-header">연역 구조</div>
@@ -347,7 +363,7 @@ let startX = 0;
 let startY = 0;
 let startWidth = 0;
 let startHeight = 0;
-let isBarVisible = true;
+let isBarVisible = false;
 const minSize = 400;
 const maxWidth = window.screen.width;
 const maxHeight = window.screen.height;
@@ -356,16 +372,9 @@ const maxHeight = window.screen.height;
 function resizeWindow(newWidth, newHeight) {
   newWidth = Math.max(minSize, Math.min(maxWidth, newWidth));
   newHeight = Math.max(minSize, Math.min(maxHeight, newHeight));
-  
-  window.resizeTo(newWidth, newHeight);
-  
-  // 창 크기에 따라 상단바 토글
-  const threshold = 600; // 600px 이하면 상단바 숨김
-  if (newWidth < threshold || newHeight < threshold) {
-    hideTopBar();
-  } else {
-    showTopBar();
-  }
+
+  // 일부 브라우저/모바일에서는 resizeTo가 무시될 수 있음
+  try { window.resizeTo(newWidth, newHeight); } catch (e) {}
 }
 
 // 터치 시작
@@ -443,6 +452,11 @@ function hideTopBar() {
   topBar.classList.add('hidden');
   mainContainer.classList.remove('barVisible');
   mainContainer.classList.add('barHidden');
+
+  // 높이를 정확히 초기화
+  mainContainer.style.top = '0px';
+  mainContainer.style.height = '100vh';
+
   isBarVisible = false;
 }
 
@@ -450,48 +464,163 @@ function showTopBar() {
   topBar.classList.remove('hidden');
   mainContainer.classList.remove('barHidden');
   mainContainer.classList.add('barVisible');
+
+  // 상단바 실제 높이에 맞춰 본문 영역 고정
+  const h = Math.round(topBar.getBoundingClientRect().height || 40);
+  mainContainer.style.top = h + 'px';
+  mainContainer.style.height = 'calc(100vh - ' + h + 'px)';
+
   isBarVisible = true;
 }
 
+// 1번 패널 접기/펼치기
+function collapsePanel1() {
+  // '전체뷰'에서만 동작
+  if (viewSelector.value !== 'all') return;
+  mainContainer.classList.add('p1-collapsed');
+}
+function expandPanel1() {
+  mainContainer.classList.remove('p1-collapsed');
+}
+
+// 스와이프 제스처
+(function initSwipeGestures() {
+  const EDGE_X = 18;   // 왼쪽 가장자리(바깥에서 안으로)
+  const EDGE_Y = 18;   // 상단 가장자리(바깥에서 안으로)
+  const MIN = 60;      // 스와이프 최소 거리
+  const DOM = 1.3;     // 우세 판정
+
+  const p1 = document.getElementById('panel1');
+
+  let sx = 0, sy = 0, lx = 0, ly = 0;
+  let tracking = false;
+
+  function inRect(el, x, y) {
+    const r = el.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length !== 1) return;
+    const target = e.target;
+    if (target && target.closest && target.closest('#resizeHandle')) return;
+
+    const t = e.touches[0];
+    sx = lx = t.clientX;
+    sy = ly = t.clientY;
+    tracking = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!tracking) return;
+    const target = e.target;
+    if (target && target.closest && target.closest('#resizeHandle')) return;
+
+    const t = e.touches[0];
+    lx = t.clientX;
+    ly = t.clientY;
+
+    const dx = lx - sx;
+    const dy = ly - sy;
+
+    // 가로 스와이프가 명확할 때만 스크롤 방지
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * DOM) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    if (!tracking) return;
+    tracking = false;
+
+    const dx = lx - sx;
+    const dy = ly - sy;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+
+    // (A) 상단바: 위→아래(열기), 아래→위(닫기)
+    if (sy <= EDGE_Y && ay >= MIN && ay > ax * DOM) {
+      if (dy > 0) showTopBar();
+      else hideTopBar();
+      return;
+    }
+    // 상단바가 열려 있을 때, 상단 근처에서 위로 스와이프하면 닫기
+    const barH = topBar.getBoundingClientRect().height || 40;
+    if (isBarVisible && sy <= (barH + EDGE_Y) && ay >= MIN && ay > ax * DOM && dy < 0) {
+      hideTopBar();
+      return;
+    }
+
+    // (B) 패널1: 패널1 내부에서 왼쪽 스와이프 → 완전 숨김
+    if (viewSelector.value === 'all' && !mainContainer.classList.contains('p1-collapsed')) {
+      if (ax >= MIN && ax > ay * DOM && dx < 0 && inRect(p1, sx, sy)) {
+        collapsePanel1();
+        return;
+      }
+    }
+
+    // (C) 복귀: 왼쪽 가장자리에서 오른쪽 스와이프 → 원위치
+    if (viewSelector.value === 'all' && mainContainer.classList.contains('p1-collapsed')) {
+      if (sx <= EDGE_X && ax >= MIN && ax > ay * DOM && dx > 0) {
+        expandPanel1();
+        return;
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
+})();
+
 // 뷰 선택
 viewSelector.addEventListener('change', (e) => {
-  const panels = [
-    document.getElementById('panel1'),
-    document.getElementById('panel2'),
-    document.getElementById('panel3')
-  ];
-  
-  switch(e.target.value) {
+  const p1 = document.getElementById('panel1');
+  const p2 = document.getElementById('panel2');
+  const p3 = document.getElementById('panel3');
+
+  // 공통 초기화
+  [p1, p2, p3].forEach(p => {
+    p.style.width = '';
+    p.style.maxWidth = '';
+    p.style.transform = '';
+  });
+
+  switch (e.target.value) {
     case 'tree':
-      panels[0].style.display = 'block';
-      panels[0].style.width = '100%';
-      panels[1].style.display = 'none';
-      panels[2].style.display = 'none';
+      mainContainer.classList.remove('p1-collapsed');
+      p1.style.display = 'block';
+      p2.style.display = 'none';
+      p3.style.display = 'none';
+      p1.style.flex = '1 1 0';
       break;
+
     case 'list':
-      panels[0].style.display = 'none';
-      panels[1].style.display = 'block';
-      panels[1].style.width = '100%';
-      panels[2].style.display = 'none';
+      mainContainer.classList.remove('p1-collapsed');
+      p1.style.display = 'none';
+      p2.style.display = 'block';
+      p3.style.display = 'none';
+      p2.style.flex = '1 1 0';
       break;
+
     case 'content':
-      panels[0].style.display = 'none';
-      panels[1].style.display = 'none';
-      panels[2].style.display = 'block';
-      panels[2].style.width = '100%';
+      mainContainer.classList.remove('p1-collapsed');
+      p1.style.display = 'none';
+      p2.style.display = 'none';
+      p3.style.display = 'block';
+      p3.style.flex = '1 1 0';
       break;
+
     case 'all':
     default:
-      panels[0].style.display = 'block';
-      panels[0].style.width = '25%';
-      panels[1].style.display = 'block';
-      panels[1].style.width = '25%';
-      panels[2].style.display = 'block';
-      panels[2].style.width = '50%';
+      p1.style.display = 'block';
+      p2.style.display = 'block';
+      p3.style.display = 'block';
+      // 기본 2:1:1
+      p1.style.flex = '2 1 0';
+      p2.style.flex = '1 1 0';
+      p3.style.flex = '1 1 0';
       break;
   }
 });
-
 // 클릭 이벤트
 document.querySelectorAll('.tree-item').forEach(item => {
   item.addEventListener('click', function() {
@@ -505,13 +634,6 @@ document.querySelectorAll('.list-item').forEach(item => {
     document.querySelectorAll('.list-item').forEach(i => i.classList.remove('active'));
     this.classList.add('active');
   });
-});
-
-// 초기 창 크기 설정
-window.addEventListener('load', () => {
-  const initialWidth = 800;
-  const initialHeight = 600;
-  window.resizeTo(initialWidth, initialHeight);
 });
 
 // ESC 키로 상단바 토글

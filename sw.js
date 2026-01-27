@@ -1,7 +1,7 @@
-const CACHE = "kcm-pwa-v14-mobilefix3";
+const CACHE = "kcm-pwa-v14-mobilefix4";
 const ASSETS = [
   "/kcm/",
-  "/kcm/index.html?v=16",
+  "/kcm/index.html?v=17",
   "/kcm/mobile-viewer.html",
   "/kcm/manifest.webmanifest",
   "/kcm/sw.js",

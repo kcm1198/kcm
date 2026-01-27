@@ -19,83 +19,108 @@
   
   body{margin:0;font-family:system-ui,Segoe UI,Apple SD Gothic Neo,Malgun Gothic,sans-serif;background:var(--bg);color:var(--ink);}
   
-  /* 모바일 모드: Flexbox 레이아웃으로 변경 */
-  body.mobile-mode main,
-  body[data-mode="mobile"] main {
+  /* 모바일 모드: 3창 유지(2:1:1), 터치 분할, 스와이프/드롭 상단바 */
+@media (max-width: 900px){
+  body.mobile-mode{
+    --split:14px;
+  }
+
+  /* 상단바: 기본 숨김 → 스와이프로 드롭 */
+  body.mobile-mode header.topbar{
+    position: fixed !important;
+    top: 0; left: 0; right: 0;
+    z-index: 3000;
+    transform: translateY(-110%);
+    transition: transform .22s ease;
     display: flex !important;
-    flex-direction: row !important;
-    gap: 0 !important;
-    padding: 0 !important;
+  }
+  body.mobile-mode.topbar-open header.topbar{
+    transform: translateY(0);
+  }
+
+  /* 메인: 그리드 유지 + 꽉 채우기 */
+  body.mobile-mode main{
+    position: fixed !important;
+    left: 0; right: 0;
+    top: 0;
     height: 100vh !important;
+    padding: 0 !important;
+    gap: 0 !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
+    grid-template-columns: var(--w-tree) var(--split) var(--w-list) var(--split) 1fr !important;
   }
-  body.mobile-mode #pTree,
-  body[data-mode="mobile"] #pTree {
-    flex: 0 0 25% !important;
-    min-width: 0 !important;
-    max-width: 25% !important;
-    border-radius: 0 !important;
-    border-right: 1px solid var(--line) !important;
-    pointer-events: auto !important;
+  body.mobile-mode.topbar-open main{
+    top: 56px;
+    height: calc(100vh - 56px) !important;
+  }
+
+  /* 1번창 접힘(2·3만 1:3) */
+  body.mobile-mode.tree-collapsed main{
+    grid-template-columns: 0px 0px var(--w-list) var(--split) 1fr !important;
+  }
+  body.mobile-mode.tree-collapsed #pTree{
+    max-width: 0 !important;
     overflow: hidden !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-  body.mobile-mode #pTree .tree,
-  body[data-mode="mobile"] #pTree .tree {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    flex: 1 !important;
-    -webkit-overflow-scrolling: touch !important;
-  }
-  body.mobile-mode #pList,
-  body[data-mode="mobile"] #pList {
-    flex: 0 0 25% !important;
-    min-width: 0 !important;
-    max-width: 25% !important;
-    border-radius: 0 !important;
-    border-right: 1px solid var(--line) !important;
-    pointer-events: auto !important;
-    overflow: hidden !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-  body.mobile-mode #pList .list,
-  body[data-mode="mobile"] #pList .list {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    flex: 1 !important;
-    -webkit-overflow-scrolling: touch !important;
-  }
-  body.mobile-mode .panel:last-child,
-  body[data-mode="mobile"] .panel:last-child {
-    flex: 0 0 50% !important;
-    min-width: 0 !important;
-    max-width: 50% !important;
-    border-radius: 0 !important;
-    pointer-events: auto !important;
-    overflow: hidden !important;
-    display: flex !important;
-    flex-direction: column !important;
-  }
-  body.mobile-mode .panel:last-child .content,
-  body[data-mode="mobile"] .panel:last-child .content {
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    flex: 1 !important;
-    -webkit-overflow-scrolling: touch !important;
-  }
-  body.mobile-mode .splitter,
-  body[data-mode="mobile"] .splitter {
-    display: none !important;
     pointer-events: none !important;
   }
-  body.mobile-mode header.topbar,
-  body[data-mode="mobile"] header.topbar {
+  body.mobile-mode.tree-collapsed #split1{
     display: none !important;
+    width: 0 !important;
   }
-  
+
+  /* 스플리터: 터치 가능 */
+  body.mobile-mode .splitter{
+    display: block !important;
+    width: var(--split) !important;
+    cursor: col-resize;
+    touch-action: none;
+    background: transparent;
+    position: relative;
+  }
+  body.mobile-mode .splitter::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    top:10px;
+    transform:translateX(-50%);
+    width:2px;
+    height:calc(100% - 20px);
+    background: rgba(15,23,42,.22);
+    border-radius: 2px;
+  }
+
+  /* 모바일: 패널 둥글기 제거 */
+  body.mobile-mode .panel{
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* 복원 탭 */
+  #restoreTreeBtn{
+    display:none;
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3500;
+    width: 28px;
+    height: 76px;
+    border-radius: 0 12px 12px 0;
+    border: 1px solid rgba(15,23,42,.15);
+    background: #ffffff;
+    color: #0f172a;
+    font-weight: 900;
+    line-height: 1;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12);
+    cursor: pointer;
+  }
+  body.mobile-mode.tree-collapsed #restoreTreeBtn{
+    display:block;
+  }
+}
+
+
   header.topbar{padding:6px 10px;background:#111827;color:#fff;display:flex;gap:8px;align-items:center;flex-wrap:nowrap}
   header .brand{font-weight:900}
   header .meta{font-size:12px;color:rgba(255,255,255,.75)}
@@ -1343,11 +1368,6 @@ document.getElementById("seg-nt").onclick  = ()=>applyTestamentFilter("NT");
 
   function enableDrag(el, cssVar, minPx, maxPx){
     const startDrag = (startX)=>{
-      // 모바일 모드에서는 드래그 비활성화
-      if (document.body.classList.contains('mobile-mode')) {
-        return;
-      }
-      
       const startW = getVar(cssVar);
       const move = (clientX)=>{
         const dx = clientX - startX;
@@ -1395,21 +1415,18 @@ document.getElementById("seg-nt").onclick  = ()=>applyTestamentFilter("NT");
     };
 
     el.addEventListener("pointerdown", (e)=>{
-      if (document.body.classList.contains('mobile-mode')) return; // 모바일 차단
       e.preventDefault();
       try{ el.setPointerCapture && el.setPointerCapture(e.pointerId); }catch(_e){}
       startDrag(e.clientX);
     });
 
     el.addEventListener("mousedown", (e)=>{
-      if (document.body.classList.contains('mobile-mode')) return; // 모바일 차단
       if(e.button !== 0) return;
       e.preventDefault();
       startDrag(e.clientX);
     });
 
     el.addEventListener("touchstart", (e)=>{
-      if (document.body.classList.contains('mobile-mode')) return; // 모바일 차단
       if(!e.touches || e.touches.length !== 1) return;
       e.preventDefault();
       startDrag(e.touches[0].clientX);
@@ -1921,6 +1938,152 @@ window.addEventListener('load', () => {
     }, 2000);
   }
 });
+</script>
+
+
+<script>
+/* ===== 모바일(터치) 분할/접힘/상단바 스와이프 패치 ===== */
+(function(){
+  const EDGE = 18;        // 상단/왼쪽 엣지 감지(px)
+  const SWIPE = 60;       // 스와이프 최소 거리
+  const DOMINANCE = 1.4;  // 방향 우세 비율
+  const TREE_COLLAPSE_PX = 60;
+
+  function isMobileMode(){
+    return document.body.classList.contains('mobile-mode');
+  }
+
+  function ensureRestoreBtn(){
+    if(document.getElementById('restoreTreeBtn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'restoreTreeBtn';
+    btn.type = 'button';
+    btn.textContent = '▶';
+    btn.title = '연역 구조 펼치기';
+    btn.addEventListener('click', ()=>{
+      document.body.classList.remove('tree-collapsed');
+      applyMobileLayout();
+    });
+    document.body.appendChild(btn);
+  }
+
+  function applyMobileLayout(){
+    if(!isMobileMode()) return;
+    const root = document.documentElement;
+    const split = parseFloat(getComputedStyle(root).getPropertyValue('--split').trim().replace('px','')) || 14;
+    const totalW = window.innerWidth || 360;
+
+    if(document.body.classList.contains('tree-collapsed')){
+      // 2·3만 1:3 (list:content = 1:3)
+      const avail = Math.max(0, totalW - split);
+      const wList = Math.max(160, Math.min(avail * 0.25, 520));
+      root.style.setProperty('--w-tree', '0px');
+      root.style.setProperty('--w-list', Math.round(wList) + 'px');
+    }else{
+      // 1·2·3 = 2:1:1
+      const avail = Math.max(0, totalW - split * 2);
+      const wTree = Math.max(180, Math.min(avail * 0.50, 720));
+      const wList = Math.max(160, Math.min(avail * 0.25, 560));
+      root.style.setProperty('--w-tree', Math.round(wTree) + 'px');
+      root.style.setProperty('--w-list', Math.round(wList) + 'px');
+    }
+  }
+
+  function maybeAutoCollapse(){
+    if(!isMobileMode()) return;
+    if(document.body.classList.contains('tree-collapsed')) return;
+    const root = document.documentElement;
+    const wTree = parseFloat(getComputedStyle(root).getPropertyValue('--w-tree').trim().replace('px','')) || 0;
+    if(wTree > 0 && wTree < TREE_COLLAPSE_PX){
+      document.body.classList.add('tree-collapsed');
+      applyMobileLayout();
+    }
+  }
+
+  function setTopbarOpen(open){
+    if(!isMobileMode()) return;
+    if(open) document.body.classList.add('topbar-open');
+    else document.body.classList.remove('topbar-open');
+  }
+
+  // 초기
+  document.addEventListener('DOMContentLoaded', ()=>{
+    ensureRestoreBtn();
+    if(isMobileMode()){
+      document.body.classList.remove('topbar-open'); // 처음엔 숨김
+      applyMobileLayout();
+    }
+  });
+
+  window.addEventListener('resize', ()=>{ if(isMobileMode()) applyMobileLayout(); });
+  window.addEventListener('orientationchange', ()=>{ if(isMobileMode()) setTimeout(applyMobileLayout, 50); });
+
+  // 스플리터 드래그 종료 후 자동 접힘 감지
+  window.addEventListener('pointerup', maybeAutoCollapse);
+  window.addEventListener('mouseup', maybeAutoCollapse);
+  window.addEventListener('touchend', maybeAutoCollapse);
+
+  // ===== 스와이프 제스처 =====
+  let sx=0, sy=0, ex=0, ey=0;
+  let startedInTree = false;
+  let startedNearLeft = false;
+  let startedNearTop = false;
+
+  function isInteractiveTarget(t){
+    return !!(t && t.closest && t.closest('input, textarea, select, button, a, [contenteditable="true"]'));
+  }
+
+  window.addEventListener('touchstart', (e)=>{
+    if(!isMobileMode()) return;
+    if(!e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    sx = ex = t.clientX; sy = ey = t.clientY;
+    const target = e.target;
+    if(isInteractiveTarget(target)) return;
+
+    const tree = document.getElementById('pTree');
+    startedInTree = !!(tree && target && target.closest && target.closest('#pTree'));
+    startedNearLeft = (sx <= EDGE);
+    startedNearTop  = (sy <= EDGE);
+  }, {passive:true});
+
+  window.addEventListener('touchmove', (e)=>{
+    if(!isMobileMode()) return;
+    if(!e.touches || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    ex = t.clientX; ey = t.clientY;
+  }, {passive:true});
+
+  window.addEventListener('touchend', (e)=>{
+    if(!isMobileMode()) return;
+    const ct = (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0] : null;
+    if(ct){ ex = ct.clientX; ey = ct.clientY; }
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+
+    // 상단 드롭/숨김
+    if(startedNearTop && ady >= SWIPE && ady > adx * DOMINANCE){
+      if(dy > 0) setTopbarOpen(true);
+      else setTopbarOpen(false);
+      return;
+    }
+
+    // 1번창(연역 구조) 왼쪽 스와이프 → 완전 숨김
+    if(startedInTree && adx >= SWIPE && adx > ady * DOMINANCE && dx < 0){
+      document.body.classList.add('tree-collapsed');
+      applyMobileLayout();
+      return;
+    }
+
+    // 왼쪽 엣지에서 오른쪽 스와이프 → 원복 (브라우저 뒤로가기 제스처와 충돌 가능: 복원 버튼도 제공)
+    if(startedNearLeft && adx >= SWIPE && adx > ady * DOMINANCE && dx > 0){
+      document.body.classList.remove('tree-collapsed');
+      applyMobileLayout();
+      return;
+    }
+  }, {passive:true});
+})();
 </script>
 
 </body>

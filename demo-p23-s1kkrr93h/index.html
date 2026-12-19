@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta name="robots" content="noindex, nofollow" />
+  <script src="./mp4-muxer.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#F6F1E7" />
@@ -1728,6 +1729,227 @@
        Replays the whole reveal from white paper, synced 1:1 to the audio
        duration, and records composited canvas + audio track.
        ===================================================================== */
+    /* =====================================================================
+       🎬 Standard MP4 (H.264 + AAC) Export via WebCodecs + mp4-muxer
+       Runs 100% client-side in the browser (playable in Samsung Gallery,
+       KakaoTalk, and iOS). Falls back to MediaRecorder if unsupported.
+       ===================================================================== */
+    async function probeWebCodecsMp4(channels, sampleRate) {
+      if (typeof VideoEncoder === 'undefined' ||
+          typeof AudioEncoder === 'undefined' ||
+          typeof VideoFrame === 'undefined' ||
+          typeof AudioData === 'undefined' ||
+          typeof Mp4Muxer === 'undefined') {
+        return null;
+      }
+      const vCandidates = [
+        'avc1.42001f', // Baseline L3.1 (widest Android/Samsung/iOS compat)
+        'avc1.42E01E', // Constrained Baseline L3.0
+        'avc1.4D401F', // Main L3.1
+        'avc1.640028'  // High L4.0
+      ];
+      let videoConfig = null;
+      for (const codec of vCandidates) {
+        const cfg = {
+          codec: codec,
+          width: RW,
+          height: RH,
+          bitrate: 2000000,
+          framerate: 24,
+          avc: { format: 'avc' }
+        };
+        try {
+          const res = await VideoEncoder.isConfigSupported(cfg);
+          if (res && res.supported) { videoConfig = res.config || cfg; break; }
+        } catch (e) {}
+      }
+      if (!videoConfig) return null;
+
+      let audioConfig = null;
+      const aRates = sampleRate === 48000 ? [48000, 44100] : [44100, 48000];
+      for (const sr of aRates) {
+        const cfg = {
+          codec: 'mp4a.40.2', // AAC-LC
+          numberOfChannels: channels,
+          sampleRate: sr,
+          bitrate: 128000
+        };
+        try {
+          const res = await AudioEncoder.isConfigSupported(cfg);
+          if (res && res.supported) { audioConfig = res.config || cfg; break; }
+        } catch (e) {}
+      }
+      if (!audioConfig) return null;
+      return { videoConfig: videoConfig, audioConfig: audioConfig };
+    }
+
+    async function resampleBuffer(audioBuf, targetRate, targetChannels) {
+      if (audioBuf.sampleRate === targetRate && audioBuf.numberOfChannels === targetChannels) {
+        return audioBuf;
+      }
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return audioBuf;
+      const length = Math.max(1, Math.ceil(audioBuf.duration * targetRate));
+      const offline = new OAC(targetChannels, length, targetRate);
+      const src = offline.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(offline.destination);
+      src.start(0);
+      return await offline.startRendering();
+    }
+
+    async function exportMp4WithWebCodecs() {
+      const state = { kind: 'mp4', cancelled: false };
+      exportState = state;
+      startingExport = false;
+      refreshControls();
+      setExportStatus('recording', '🎬 표준 MP4 준비 중... 오디오를 분석하고 있어요.');
+      statusNote.textContent = '갤러리·카톡·아이폰 어디서나 재생되는 표준 MP4(H.264 + AAC)로 만들고 있어요...';
+
+      let videoEncoder = null;
+      let audioEncoder = null;
+      try {
+        if (!ensureAudioCtx()) throw new Error('AudioContext unavailable');
+        let rawBuf;
+        if (currentAudio.blob && currentAudio.blob.arrayBuffer) {
+          rawBuf = await currentAudio.blob.arrayBuffer();
+        } else {
+          const resp = await fetch(currentAudio.url);
+          rawBuf = await resp.arrayBuffer();
+        }
+        if (state.cancelled) return 'cancelled';
+
+        const decoded = await audioCtx.decodeAudioData(rawBuf.slice(0));
+        if (state.cancelled) return 'cancelled';
+
+        const targetCh = Math.min(2, Math.max(1, decoded.numberOfChannels || 1));
+        const support = await probeWebCodecsMp4(targetCh, 48000);
+        if (!support) return 'unsupported';
+
+        const audioBuf = await resampleBuffer(decoded, support.audioConfig.sampleRate, targetCh);
+        if (state.cancelled) return 'cancelled';
+
+        const target = new Mp4Muxer.ArrayBufferTarget();
+        const muxer = new Mp4Muxer.Muxer({
+          target: target,
+          video: { codec: 'avc', width: RW, height: RH },
+          audio: { codec: 'aac', numberOfChannels: targetCh, sampleRate: audioBuf.sampleRate },
+          fastStart: 'in-memory',
+          firstTimestampBehavior: 'offset'
+        });
+
+        let encodeErr = null;
+        videoEncoder = new VideoEncoder({
+          output: function (chunk, meta) { muxer.addVideoChunk(chunk, meta); },
+          error: function (e) { encodeErr = e; }
+        });
+        videoEncoder.configure(support.videoConfig);
+
+        audioEncoder = new AudioEncoder({
+          output: function (chunk, meta) { muxer.addAudioChunk(chunk, meta); },
+          error: function (e) { encodeErr = e; }
+        });
+        audioEncoder.configure(support.audioConfig);
+
+        // 1) Encode audio in 1024-sample planar chunks
+        const totalSamples = audioBuf.length;
+        const sr = audioBuf.sampleRate;
+        const chData = [];
+        for (let c = 0; c < targetCh; c++) {
+          chData.push(audioBuf.getChannelData(Math.min(c, audioBuf.numberOfChannels - 1)));
+        }
+        const CHUNK = 1024;
+        for (let offset = 0; offset < totalSamples; offset += CHUNK) {
+          if (state.cancelled) return 'cancelled';
+          if (encodeErr) throw encodeErr;
+          const frames = Math.min(CHUNK, totalSamples - offset);
+          const planar = new Float32Array(frames * targetCh);
+          for (let c = 0; c < targetCh; c++) {
+            planar.set(chData[c].subarray(offset, offset + frames), c * frames);
+          }
+          const ad = new AudioData({
+            format: 'f32-planar',
+            sampleRate: sr,
+            numberOfFrames: frames,
+            numberOfChannels: targetCh,
+            timestamp: Math.round((offset / sr) * 1e6),
+            data: planar
+          });
+          audioEncoder.encode(ad);
+          ad.close();
+          if ((offset / CHUNK) % 40 === 0) {
+            const pct = Math.min(20, Math.round((offset / totalSamples) * 20));
+            setExportStatus('recording', '🎬 MP4 만드는 중... ' + pct + '% (음성 처리)');
+            await new Promise(function (r) { setTimeout(r, 0); });
+          }
+        }
+
+        // 2) Render & encode watercolor video frames (24 fps)
+        const FPS = 24;
+        const dur = audioBuf.duration;
+        const totalFrames = Math.max(1, Math.ceil(dur * FPS));
+        const frameUs = Math.round(1e6 / FPS);
+        resetPainting({ silent: true });
+
+        for (let i = 0; i < totalFrames; i++) {
+          if (state.cancelled) return 'cancelled';
+          if (encodeErr) throw encodeErr;
+          const t = Math.min(dur, i / FPS);
+          const p = dur > 0 ? Math.min(1, t / dur) : 1;
+          advanceReveal(p);
+          if (needComposite && coloredReady) composite();
+          drawRecordFrame();
+
+          const vf = new VideoFrame(recordCanvas, {
+            timestamp: i * frameUs,
+            duration: frameUs
+          });
+          const keyFrame = (i % (FPS * 2) === 0);
+          videoEncoder.encode(vf, { keyFrame: keyFrame });
+          vf.close();
+
+          if (i % 6 === 0 || i === totalFrames - 1) {
+            const pct = 20 + Math.round(((i + 1) / totalFrames) * 75);
+            setExportStatus('recording', '🎬 표준 MP4 만드는 중... ' + pct + '% (' + (i + 1) + '/' + totalFrames + ' 프레임)');
+            await new Promise(function (r) { setTimeout(r, 0); });
+          }
+        }
+
+        if (state.cancelled) return 'cancelled';
+        setExportStatus('recording', '🎬 표준 MP4 마무리 중... 98%');
+        await videoEncoder.flush();
+        await audioEncoder.flush();
+        if (encodeErr) throw encodeErr;
+        muxer.finalize();
+
+        const mp4Blob = new Blob([target.buffer], { type: 'video/mp4' });
+        if (resultUrl) { try { URL.revokeObjectURL(resultUrl); } catch (e) {} }
+        resultBlob = mp4Blob;
+        resultFilename = 'speak-and-bloom-psalm23.mp4';
+        resultUrl = URL.createObjectURL(mp4Blob);
+        resultVideo.src = resultUrl;
+        try { resultVideo.poster = recordCanvas.toDataURL('image/jpeg', 0.85); } catch (e) {}
+        resultVideo.hidden = false;
+        downloadBtn.href = resultUrl;
+        downloadBtn.download = resultFilename;
+        downloadBtn.hidden = false;
+        downloadBtn.textContent = '🎬 표준 MP4 다운로드 (MP4 · ' + fmtSize(mp4Blob.size) + ')';
+        shareVideoBtn.hidden = false;
+
+        setExportStatus('ready', '✅ 표준 MP4 (H.264 + AAC) 완성! 갤러리·카톡·아이폰 어디서나 재생됩니다.');
+        statusNote.textContent = '표준 MP4 (' + fmtDur(dur) + ', ' + fmtSize(mp4Blob.size) + ')가 완성됐어요! 아래 미리보기와 다운로드 버튼을 눌러 확인해 보세요.';
+        return 'ok';
+      } catch (err) {
+        if (state.cancelled) return 'cancelled';
+        return 'error:' + (err && err.message ? err.message : String(err));
+      } finally {
+        try { if (videoEncoder && videoEncoder.state !== 'closed') videoEncoder.close(); } catch (e) {}
+        try { if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close(); } catch (e) {}
+        if (exportState === state) exportState = null;
+        refreshControls();
+      }
+    }
+
     async function startAudioReplayExport() {
       if (exportState || startingExport || micActive || finishState || holding) return;
       if (!currentAudio) {
@@ -1738,6 +1960,32 @@
         statusNote.textContent = '그림을 준비하고 있어요. 잠시 뒤 다시 눌러 주세요.';
         return;
       }
+
+      startingExport = true;
+      refreshControls();
+      try {
+        try { audioPlayer.pause(); } catch (e) {}
+        clearResult();
+        setExportStatus('hidden', '');
+
+        // Try true standard MP4 (H.264 + AAC) first via WebCodecs + mp4-muxer
+        const mp4Result = await exportMp4WithWebCodecs();
+        if (mp4Result === 'ok' || mp4Result === 'cancelled') {
+          if (mp4Result === 'cancelled') {
+            setExportStatus('hidden', '');
+            statusNote.textContent = 'MP4 영상 만들기를 취소했어요. 다시 시작하려면 🎬 버튼을 눌러 주세요.';
+          }
+          return;
+        }
+        // Fallback to MediaRecorder if WebCodecs MP4 isn't supported or failed
+        if (mp4Result && mp4Result !== 'unsupported') {
+          console.warn('WebCodecs MP4 fallback:', mp4Result);
+        }
+      } finally {
+        startingExport = false;
+        refreshControls();
+      }
+
       if (!videoRecordingSupported() || !ensureFileGraph() || !streamDest) {
         setExportStatus('error', '⚠️ 이 브라우저에서는 채색 영상 만들기가 지원되지 않아요. Chrome·Edge·Safari 최신 버전에서 열어 주세요.');
         statusNote.textContent = '영상 만들기는 지원되지 않지만, 채색과 완성 그림 저장은 그대로 사용할 수 있어요.';
@@ -1770,8 +2018,8 @@
         exportState = { kind: 'audio', audioEnded: false, tailStart: 0 };
         startingExport = false;
         refreshControls();
-        setExportStatus('recording', '🎬 영상 녹화 중... 내 목소리에 맞춰 ' + fmtDur(audioDuration()) + ' 동안 채색과 낭독을 영상으로 만들고 있어요.');
-        statusNote.textContent = '처음 하얀 종이부터 다시 채색하고 있어요. 영상이 만들어지는 동안 화면을 그대로 지켜봐 주세요...';
+        setExportStatus('recording', '🎬 (호환 모드) 영상 녹화 중... ' + fmtDur(audioDuration()) + ' 동안 채색과 낭독을 영상으로 만들고 있어요.');
+        statusNote.textContent = '이 브라우저는 직접 MP4 인코딩을 지원하지 않아 호환 녹화 모드로 진행해요...';
 
         if (audioCtx && audioCtx.state === 'suspended') { try { audioCtx.resume(); } catch (e) {} }
         try {
@@ -1803,7 +2051,12 @@
     }
 
     function cancelAudioReplayExport() {
-      if (!exportState || exportState.kind !== 'audio') return;
+      if (!exportState) return;
+      if (exportState.kind === 'mp4') {
+        exportState.cancelled = true;
+        return;
+      }
+      if (exportState.kind !== 'audio') return;
       try { audioPlayer.pause(); } catch (e) {}
       if (recState && recState.purpose === 'audio') recState.discard = true;
       exportState = null;

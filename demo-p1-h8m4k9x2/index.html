@@ -434,6 +434,248 @@
     color: #f3e6c2;
     line-height: 1.5;
   }
+
+  /* ── 암송 패널 (시편 1편 1절 빈칸 암송) ── */
+  .stage-wrap.reciting {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .stage-wrap.reciting .viewport {
+    flex: 0 0 auto;
+    width: min(100%, 1280px, calc((100dvh - min(46dvh, 360px) - 112px) * 16 / 9));
+    margin-top: auto;
+  }
+  .recite-panel {
+    display: none;
+    flex-direction: column;
+    width: min(100%, 720px);
+    max-height: min(46dvh, 360px);
+    overflow-y: auto;
+    background: rgba(22, 26, 19, 0.95);
+    border: 1px solid rgba(245, 216, 135, 0.42);
+    border-radius: 16px;
+    padding: 12px 14px 14px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+    flex: 0 0 auto;
+    margin-bottom: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stage-wrap.reciting .recite-panel { display: flex; }
+  .recite-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .recite-round {
+    font-size: 16px;
+    font-weight: 800;
+    color: #f5d887;
+    letter-spacing: 0.01em;
+  }
+  .recite-reset {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.10);
+    border: 1px solid rgba(245, 216, 135, 0.4);
+    color: #f5d887;
+    white-space: nowrap;
+  }
+  .recite-ref {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #d8d1bd;
+    margin-bottom: 6px;
+  }
+  .recite-pct {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #cfe8c6;
+    background: rgba(120, 200, 135, 0.12);
+    border: 1px solid rgba(120, 200, 135, 0.32);
+    border-radius: 999px;
+    padding: 3px 9px;
+    white-space: nowrap;
+  }
+  .recite-verse {
+    font-size: 20px;
+    line-height: 1.7;
+    font-weight: 700;
+    color: #f5d887;
+    word-break: keep-all;
+    margin-bottom: 10px;
+    letter-spacing: -0.01em;
+  }
+  .recite-verse .word { white-space: nowrap; }
+  .recite-verse .blank {
+    display: inline-block;
+    text-align: center;
+    color: rgba(245, 216, 135, 0.42);
+    letter-spacing: 0.02em;
+    border-bottom: 2px solid rgba(245, 216, 135, 0.6);
+    line-height: 1.25;
+    margin: 3px 1px;
+    vertical-align: baseline;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .recite-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.14);
+    overflow: hidden;
+    margin-bottom: 9px;
+  }
+  .recite-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #b9d98a, #f5d887);
+  }
+  .recite-sub {
+    font-size: 16px;
+    line-height: 1.5;
+    color: #e6dfcc;
+    margin-bottom: 10px;
+  }
+  .recite-cta {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.3;
+    background: rgba(235, 198, 108, 0.26);
+    border: 1.5px solid #f5d887;
+    color: #fff3cf;
+  }
+  .audio-stage {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .audio-stage.show { display: flex; }
+  .audio-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #f5d887;
+  }
+  .audio-desc {
+    font-size: 16px;
+    line-height: 1.55;
+    color: #e6dfcc;
+  }
+  .audio-btns {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .audio-btn {
+    flex: 1 1 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 13px 10px;
+    border-radius: 12px;
+    text-align: center;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.3;
+    cursor: pointer;
+    background: rgba(245, 216, 135, 0.16);
+    border: 1.5px solid rgba(245, 216, 135, 0.62);
+    color: #fff3cf;
+  }
+  .audio-btn:active { transform: scale(0.97); }
+  .audio-btn.recording {
+    background: rgba(220, 90, 80, 0.35);
+    border-color: #ff9d90;
+    color: #ffe4e0;
+  }
+  .audio-btn:disabled { opacity: 0.45; cursor: default; }
+  .audio-status {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #cfc7b3;
+    min-height: 1.2em;
+  }
+  .audio-status.warn { color: #ffcf9a; }
+  .audio-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* ── 완성 화면: 내 암송 오디오 바 ── */
+  .voice-bar {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 14px 9px;
+    background: rgba(24, 29, 21, 0.97);
+    border-bottom: 1px solid rgba(245, 216, 135, 0.22);
+    z-index: 19;
+  }
+  .voice-bar.show { display: flex; }
+  .voice-info {
+    font-size: 14px;
+    font-weight: 800;
+    color: #f5d887;
+    line-height: 1.35;
+    word-break: break-all;
+  }
+  .voice-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .voice-btn {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    padding: 8px 11px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.14);
+    border: 1px solid rgba(245, 216, 135, 0.5);
+    color: #fff3cf;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  .voice-btn:active { transform: scale(0.97); }
+  .voice-btn.primary {
+    background: rgba(235, 198, 108, 0.3);
+    border-color: #f5d887;
+  }
+  .voice-btn.recording {
+    background: rgba(220, 90, 80, 0.38);
+    border-color: #ff9d90;
+    color: #ffe4e0;
+  }
+  .voice-status {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #cfc7b3;
+  }
+  .voice-status:empty { display: none; }
+  .voice-status.warn { color: #ffcf9a; }
 </style>
 </head>
 <body>
@@ -447,6 +689,20 @@
       <div class="pill" id="counter">0 / 4 발견</div>
     </div>
   </div>
+
+  <div class="voice-bar" id="voiceBar">
+    <div class="voice-info" id="voiceTitle">🎙 내 암송</div>
+    <div class="voice-btns">
+      <button class="voice-btn primary" id="voicePlayBtn" type="button">▶ 내 암송 듣기</button>
+      <button class="voice-btn" id="voiceOnlyBtn" type="button">🎙 암송만 듣기</button>
+      <button class="voice-btn" id="musicOnlyBtn" type="button">🎵 음악만 듣기</button>
+      <button class="voice-btn" id="voiceStopBtn" type="button">⏹ 정지</button>
+      <button class="voice-btn" id="voiceRerecord" type="button">↺ 다시 녹음</button>
+      <label class="voice-btn" for="audioFileInput">📁 파일 바꾸기</label>
+    </div>
+    <div class="voice-status" id="voiceStatus"></div>
+  </div>
+  <input class="audio-file-input" id="audioFileInput" type="file" accept="audio/*" />
 
   <div class="stage-wrap">
     <div class="viewport" id="viewport">
@@ -476,7 +732,7 @@
       </div>
 
       <div class="paint-overlay" id="paintOverlay">
-        <button class="paint-cta" id="paintBtn">🎨 수채화로 물들이기 (시편 1편 시작)</button>
+        <button class="paint-cta" id="paintBtn">🎨 암송하며 수채화 물들이기 (시편 1편 시작)</button>
       </div>
 
       <div class="complete-banner" id="completeBanner">
@@ -485,8 +741,8 @@
             <div class="drag-handle"></div>
             <div class="drag-hint">손가락으로 위·아래로 쓱 밀어 이동</div>
           </div>
-          <h2>✨ 숨은 움직임 4개 모두 발견!</h2>
-          <p>
+          <h2 id="completeTitle">✨ 숨은 움직임 4개 모두 발견!</h2>
+          <p id="completeDesc">
             축하해요! 원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>
             살아 움직이는 그림을 보는 동안 노래가 흘러요.
           </p>
@@ -520,10 +776,32 @@
       </div>
       <audio id="bgmAudio" loop preload="none"></audio>
     </div>
+
+    <div class="recite-panel" id="recitePanel">
+      <div class="recite-head">
+        <div class="recite-round" id="reciteRound">암송 시작 · 전체 글씨</div>
+        <button class="recite-reset" id="reciteReset" type="button">↩ 처음부터</button>
+      </div>
+      <div class="recite-ref">📖 시편 1편 1절 <span class="recite-pct" id="recitePct">그림 0% 물듦</span></div>
+      <div class="recite-verse" id="reciteVerse"></div>
+      <div class="recite-bar"><div class="recite-bar-fill" id="reciteBarFill"></div></div>
+      <div class="recite-sub" id="reciteSub">글씨가 전부 보여요. 소리 내어 암송하고 화면을 터치하세요.</div>
+      <button class="recite-cta" id="reciteCta" type="button">👆 다 외웠어요 · 터치해서 빈칸 받기</button>
+
+      <div class="audio-stage" id="audioStage">
+        <div class="audio-title">🌿 마지막 암송을 한 번 녹음해 주세요</div>
+        <div class="audio-desc">오른쪽 아래 남은 한 조각을 칠하려면 마지막 암송이 필요해요.<br/>여기서 바로 녹음하거나, 오디오 파일을 올려 주세요.</div>
+        <div class="audio-btns">
+          <button class="audio-btn" id="recordBtn" type="button">🎙 녹음 시작</button>
+          <label class="audio-btn" for="audioFileInput">📁 오디오 파일 올리기</label>
+        </div>
+        <div class="audio-status" id="audioStatus"></div>
+      </div>
+    </div>
   </div>
 
   <div class="bottombar">
-    <div class="hint-text" id="statusText">그림 속 살짝 움직이는 곳 4군데를 찾아 톡 눌러 보세요!</div>
+    <div class="hint-text" id="statusText">버튼을 눌러 시편 1편 1절을 암송하며 수채화를 물들여 보세요!</div>
     <div class="btns">
       <button id="musicOpenBtn" style="display:none;">🎵 찬양 선택</button>
       <button id="hintBtn">💡 힌트</button>
@@ -722,32 +1000,616 @@
   sketchCanvas.height = H;
   const sctx = sketchCanvas.getContext("2d");
 
-  // Phase 1 state: "sketch" -> "painting" -> "live"
-  let phase = "sketch";
-  let paintStart = 0;
-  let revealProg = 0;
-  const PAINT_DUR = 5200;
-  const bloomSeeds = [
-    { x: 430, y: 310, r: 460, d: 0.00 },
-    { x: 640, y: 200, r: 520, d: 0.14 },
-    { x: 260, y: 450, r: 440, d: 0.24 },
-    { x: 860, y: 390, r: 490, d: 0.34 },
-    { x: 1110, y: 410, r: 420, d: 0.44 },
-    { x: 640, y: 560, r: 560, d: 0.50 },
-    { x: 640, y: 360, r: 920, d: 0.62 }
-  ];
+  // ── 시편 1편 1절 빈칸 암송 단계 ─────────────────────────────────
+  // 흐름: "sketch" → "recite"(터치할 때마다 빈칸 한 단계 + 색 번짐)
+  //       → "await-audio"(100% 빈칸에서 한 번 더 터치: 90%까지 칠하고 한 조각 남김)
+  //       → "finalizing"(마지막 암송 녹음/파일 확인) → "live"(100% 완성 후 숨은 움직임 찾기)
+  const stageWrap = document.querySelector(".stage-wrap");
   const paintOverlay = document.getElementById("paintOverlay");
   const paintBtn = document.getElementById("paintBtn");
+  const recitePanel = document.getElementById("recitePanel");
+  const reciteRoundEl = document.getElementById("reciteRound");
+  const recitePct = document.getElementById("recitePct");
+  const reciteVerse = document.getElementById("reciteVerse");
+  const reciteSub = document.getElementById("reciteSub");
+  const reciteCta = document.getElementById("reciteCta");
+  const reciteReset = document.getElementById("reciteReset");
+  const reciteBarFill = document.getElementById("reciteBarFill");
+  const audioStage = document.getElementById("audioStage");
+  const audioBtns = audioStage.querySelector(".audio-btns");
+  const audioFileInput = document.getElementById("audioFileInput");
+  const audioStatus = document.getElementById("audioStatus");
+  const recordBtn = document.getElementById("recordBtn");
+  const completeTitle = document.getElementById("completeTitle");
+  const completeDesc = document.getElementById("completeDesc");
+  const DEFAULT_COMPLETE_TITLE = completeTitle.textContent;
+  const DEFAULT_COMPLETE_DESC = completeDesc.innerHTML;
+  // 완성 화면: 내 암송 오디오 바
+  const voiceBar = document.getElementById("voiceBar");
+  const voiceTitleEl = document.getElementById("voiceTitle");
+  const voiceStatus = document.getElementById("voiceStatus");
+  const voicePlayBtn = document.getElementById("voicePlayBtn");
+  const voiceOnlyBtn = document.getElementById("voiceOnlyBtn");
+  const musicOnlyBtn = document.getElementById("musicOnlyBtn");
+  const voiceStopBtn = document.getElementById("voiceStopBtn");
+  const voiceRerecord = document.getElementById("voiceRerecord");
+  const voiceAudio = new Audio();
+  voiceAudio.preload = "auto";
+  let recAudioUrl = null;
+  let recLabel = "";
+  let recDur = "";
+  let voicePlaying = false;
 
-  function startWatercolorReveal() {
-    if (phase !== "sketch") return;
-    phase = "painting";
-    paintStart = performance.now();
-    paintOverlay.classList.add("hidden");
-    playChime([392.0, 493.88, 587.33, 783.99]);
-    statusText.textContent = "수채화 물감이 번져가고 있어요… ✨";
+  function openCompleteBanner(forTracksOnly) {
+    if (forTracksOnly && found.size < spots.length) {
+      completeTitle.textContent = "🎵 시편 1편 CCM 선택";
+      completeDesc.innerHTML = "원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>암송에 이어서 노래가 흘러요.";
+    } else {
+      completeTitle.textContent = DEFAULT_COMPLETE_TITLE;
+      completeDesc.innerHTML = DEFAULT_COMPLETE_DESC;
+    }
+    completeBanner.classList.add("open");
   }
-  paintBtn.addEventListener("click", startWatercolorReveal);
+
+  let phase = "sketch";
+  let revealCur = 0;        // 0..0.90 지금 화면에 물든 정도(애니메이션 값)
+  let revealTarget = 0;
+  let revealAnim = null;
+  let finalReveal = 0;      // 0..1 마지막 한 조각이 칠해지는 정도
+  let finalAnim = null;
+  let lastPct = -1;
+
+  const VERSE_WORDS = "복 있는 사람은 악인들의 꾀를 따르지 아니하며 죄인들의 길에 서지 아니하며 오만한 자들의 자리에 앉지 아니하고".split(" ");
+  // 단계별 빈칸 개수: 시작 0 → 1단계 2 → 2단계 5 → 3단계 9 → 4단계 11(70%) → 5단계 16(100%)
+  const BLANK_COUNTS = [0, 2, 5, 9, 11, VERSE_WORDS.length];
+  // 단계별로 그만큼씩 그림이 번진다(최종 0.90까지, 남은 10%는 마지막 오디오로 칠함)
+  const STEP_REVEAL_TARGETS = [0, 0.16, 0.33, 0.50, 0.68, 0.82];
+  const MAX_BLANK_STEP = 5;
+  const MAIN_REVEAL_FULL = 0.90;
+  // 마지막까지 스케치로 남겨 두는 한 조각(오른쪽 아래 물가/꽃 테두리)
+  const FINAL_PATCH = { x: 1155, y: 592, r: 170 };
+
+  let reciteStep = 0;       // 0 = 전체 글씨, 1..5 = 빈칸 단계
+  let blankOrder = [];
+
+  function shuffleWords() {
+    const arr = VERSE_WORDS.map((_, i) => i);
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function startRecite() {
+    if (phase !== "sketch") return;
+    phase = "recite";
+    reciteStep = 0;
+    blankOrder = shuffleWords();
+    stageWrap.classList.add("reciting");
+    paintOverlay.classList.add("hidden");
+    revealCur = 0; revealTarget = 0; revealAnim = null;
+    finalReveal = 0; finalAnim = null; lastPct = -1;
+    reciteBarFill.style.width = "0%";
+    recitePct.textContent = "그림 0% 물듦";
+    renderRecitePanel();
+    playChime([392.0, 493.88, 587.33, 783.99]);
+    showToast("시편 1편 1절을 소리 내어 암송한 뒤 화면을 터치하세요!");
+    statusText.textContent = "시편 1편 1절을 소리 내어 암송하고 화면을 터치하세요!";
+  }
+  paintBtn.addEventListener("click", startRecite);
+
+  function renderRecitePanel() {
+    const hideCount = BLANK_COUNTS[reciteStep];
+    const hidden = new Set(blankOrder.slice(0, hideCount));
+    reciteVerse.innerHTML = VERSE_WORDS.map((w, i) => {
+      if (hidden.has(i)) {
+        const wEm = Math.max(2.4, Math.min(5.2, w.length * 0.92));
+        return `<span class="blank" style="min-width:${wEm}em">____</span>`;
+      }
+      return `<span class="word">${w}</span>`;
+    }).join(" ");
+    if (reciteStep === 0) {
+      reciteRoundEl.textContent = "암송 시작 · 전체 글씨";
+      reciteSub.textContent = "글씨가 전부 보여요. 소리 내어 암송하고 화면을 터치하세요.";
+      reciteCta.textContent = "👆 다 외웠어요 · 터치해서 빈칸 받기";
+    } else if (reciteStep === MAX_BLANK_STEP) {
+      reciteRoundEl.textContent = `암송 ${reciteStep}단계 · 빈칸 ${hideCount}개`;
+      reciteSub.textContent = "전부 빈칸이에요! 한 번 더 터치하면 그림이 거의 완성돼요.";
+      reciteCta.textContent = "👆 완전히 외웠어요 · 터치해서 그림 완성하기";
+    } else {
+      reciteRoundEl.textContent = `암송 ${reciteStep}단계 · 빈칸 ${hideCount}개`;
+      reciteSub.textContent = `빈칸 ${hideCount}개 드렸어요. 더 외우셨으면 또 터치하세요.`;
+      reciteCta.textContent = "👆 더 외웠어요 · 터치해서 빈칸 더 받기";
+    }
+  }
+
+  function animateReveal(to, dur) {
+    revealTarget = to;
+    revealAnim = { from: revealCur, to, start: performance.now(), dur: Math.max(1, dur) };
+  }
+
+  // 터치 한 번 = "외웠으니 빈칸을 더 달라"는 의사표시
+  function advanceReciteStep() {
+    if (phase !== "recite") return;
+    if (reciteStep < MAX_BLANK_STEP) {
+      reciteStep++;
+      renderRecitePanel();
+      animateReveal(STEP_REVEAL_TARGETS[reciteStep], 1500);
+      playChime([523.25, 659.25, 783.99, 1046.5]);
+      const hideCount = BLANK_COUNTS[reciteStep];
+      if (reciteStep === MAX_BLANK_STEP) {
+        showToast("빈칸 16개 · 전부 빈칸이에요! 한 번 더 터치하면 그림이 거의 완성돼요 ✨");
+        statusText.textContent = "전체 빈칸 암송 완료! 한 번 더 터치하면 그림이 거의 완성돼요.";
+      } else {
+        showToast(`빈칸 ${hideCount}개 드렸어요. 더 외우셨으면 또 터치하세요!`);
+        statusText.textContent = `암송 ${reciteStep}단계 · 빈칸 ${hideCount}개 — 수채화가 번지고 있어요…`;
+      }
+    } else {
+      // 100% 빈칸에서 한 번 더 터치 → 90%까지 칠하고 오른쪽 아래 한 조각은 남긴다
+      phase = "await-audio";
+      animateReveal(MAIN_REVEAL_FULL, 2300);
+      playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
+      enterAudioStage();
+    }
+  }
+
+  function enterAudioStage() {
+    reciteRoundEl.textContent = `암송 ${MAX_BLANK_STEP}단계 완료 · 전체 빈칸`;
+    reciteSub.textContent = "🎨 거의 다 물들었어요! 오른쪽 아래 한 조각만 남았어요.";
+    reciteCta.style.display = "none";
+    audioStage.classList.add("show");
+    audioBtns.style.display = "";
+    audioStatus.classList.remove("warn");
+    audioStatus.textContent = "마지막 암송을 한 번 녹음하거나 오디오 파일을 올리면 100% 완성돼요.";
+    statusText.textContent = "마지막 한 조각은 마지막 암송을 녹음하거나 오디오 파일을 올리면 칠해져요!";
+    showToast("마지막 한 조각만 남았어요! 마지막 암송을 한 번 녹음해 주세요 🎙");
+  }
+
+  function resetRecitation() {
+    if (phase !== "recite" && phase !== "await-audio") return;
+    if (recording) stopRecording();
+    phase = "recite";
+    reciteStep = 0;
+    blankOrder = shuffleWords();
+    revealCur = 0; revealTarget = 0; revealAnim = null;
+    finalReveal = 0; finalAnim = null; lastPct = -1;
+    reciteBarFill.style.width = "0%";
+    recitePct.textContent = "그림 0% 물듦";
+    reciteCta.style.display = "";
+    audioStage.classList.remove("show");
+    audioBtns.style.display = "";
+    audioFileInput.disabled = false;
+    audioFileInput.value = "";
+    recordBtn.disabled = false;
+    recordBtn.classList.remove("recording");
+    recordBtn.textContent = "🎙 녹음 시작";
+    audioStatus.textContent = "";
+    audioStatus.classList.remove("warn");
+    renderRecitePanel();
+    playChime([440.0, 554.37, 659.25]);
+    showToast("처음부터 다시 시작해요!");
+    statusText.textContent = "시편 1편 1절을 소리 내어 암송하고 화면을 터치하세요!";
+  }
+
+  // ── 마지막 암송 확인: 페이지 안 녹음 또는 오디오 파일 올리기 ──
+  let mediaRecorder = null;
+  let recChunks = [];
+  let recStream = null;
+  let recTimer = null;
+  let recStart = 0;
+  let recording = false;
+  let recMode = null;
+  let recBtnEl = null;
+  let audioMetaUrl = null;
+
+  function fmtDur(sec) {
+    if (!isFinite(sec) || sec <= 0) return "";
+    const s = Math.round(sec);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function cleanupRecStream() {
+    if (recStream) {
+      recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+      recStream = null;
+    }
+  }
+
+  function stopRecording() {
+    clearInterval(recTimer);
+    recTimer = null;
+    const rec = mediaRecorder;
+    const btn = recBtnEl;
+    mediaRecorder = null;
+    recording = false;
+    recBtnEl = null;
+    if (btn) {
+      btn.classList.remove("recording");
+      btn.textContent = btn === voiceRerecord ? "↺ 다시 녹음" : "🎙 녹음 시작";
+    }
+    if (rec && rec.state !== "inactive") {
+      try { rec.stop(); } catch (e) { cleanupRecStream(); }
+    } else {
+      cleanupRecStream();
+    }
+  }
+
+  async function beginRecording(mode, btn) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (mode === "initial") {
+        audioStatus.classList.add("warn");
+        audioStatus.textContent = "이 브라우저에서는 바로 녹음을 쓸 수 없어요. [📁 오디오 파일 올리기]로 마지막 암송 파일을 올려 주세요.";
+      } else {
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = "이 브라우저에서는 바로 녹음을 쓸 수 없어요. [📁 파일 바꾸기]로 마지막 암송 파일을 올려 주세요.";
+      }
+      return;
+    }
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recChunks = [];
+      const rec = new MediaRecorder(recStream);
+      mediaRecorder = rec;
+      recMode = mode;
+      recBtnEl = btn;
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+      rec.onstop = () => {
+        const sec = (Date.now() - recStart) / 1000;
+        cleanupRecStream();
+        if (mediaRecorder === rec) mediaRecorder = null;
+        const size = recChunks.reduce((n, c) => n + c.size, 0);
+        const doneMode = recMode;
+        recMode = null;
+        if (size <= 0) {
+          if (doneMode === "initial" && phase === "await-audio") {
+            audioStatus.classList.add("warn");
+            audioStatus.textContent = "녹음된 소리가 없어요. 다시 녹음해 주세요.";
+          } else if (doneMode === "rerecord") {
+            voiceStatus.classList.add("warn");
+            voiceStatus.textContent = "녹음된 소리가 없어요. 다시 녹음해 주세요.";
+          }
+          return;
+        }
+        const blob = new Blob(recChunks, { type: rec.type || "audio/webm" });
+        const url = URL.createObjectURL(blob);
+        if (doneMode === "initial" && phase === "await-audio") {
+          recAudioUrl = url;
+          recLabel = "🎙 직접 녹음";
+          recDur = fmtDur(sec);
+          finishWithAudio();
+        } else if (doneMode === "rerecord" && phase === "live") {
+          replaceRecitation(url, "🎙 직접 녹음", fmtDur(sec));
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      };
+      rec.start();
+      recording = true;
+      recStart = Date.now();
+      btn.classList.add("recording");
+      btn.textContent = "■ 녹음 정지 (0:00)";
+      if (mode === "initial") {
+        audioStatus.classList.remove("warn");
+        audioStatus.textContent = "녹음 중… 시편 1편 1절을 소리 내어 마지막 암송해 주세요.";
+      } else {
+        voiceStatus.classList.remove("warn");
+        voiceStatus.textContent = "녹음 중… 시편 1편 1절을 소리 내어 다시 암송해 주세요.";
+      }
+      clearInterval(recTimer);
+      recTimer = setInterval(() => {
+        const s = Math.floor((Date.now() - recStart) / 1000);
+        btn.textContent = `■ 녹음 정지 (${fmtDur(s)})`;
+        if (s >= 180) stopRecording();
+      }, 250);
+    } catch (err) {
+      cleanupRecStream();
+      recording = false;
+      recMode = null;
+      recBtnEl = null;
+      btn.classList.remove("recording");
+      btn.textContent = btn === voiceRerecord ? "↺ 다시 녹음" : "🎙 녹음 시작";
+      const msg = "마이크를 사용할 수 없어요(권한이 막혔거나 마이크가 없어요).";
+      if (mode === "initial") {
+        audioStatus.classList.add("warn");
+        audioStatus.textContent = msg + " 대신 [📁 오디오 파일 올리기]로 마지막 암송 파일을 올려 주세요.";
+      } else {
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = msg + " [📁 파일 바꾸기]로 마지막 암송 파일을 바꿀 수 있어요.";
+      }
+    }
+  }
+
+  recordBtn.addEventListener("click", () => {
+    if (recording) { stopRecording(); return; }
+    if (phase !== "await-audio") return;
+    beginRecording("initial", recordBtn);
+  });
+  voiceRerecord.addEventListener("click", () => {
+    if (recording) { stopRecording(); return; }
+    if (phase !== "live" || !recAudioUrl) return;
+    stopAllAudio(true);
+    beginRecording("rerecord", voiceRerecord);
+  });
+
+  function audioLabelText() {
+    return `${recLabel}${recDur ? " · " + recDur : ""}`;
+  }
+
+  function finishWithAudio() {
+    if (phase !== "await-audio" || !recAudioUrl) return;
+    phase = "finalizing";
+    const fullLabel = audioLabelText();
+    audioStatus.classList.remove("warn");
+    audioStatus.textContent = `${fullLabel} — 마지막 한 조각이 물들고 있어요…`;
+    reciteSub.textContent = `${fullLabel} 확인 완료! 마지막 한 조각이 수채화로 번지고 있어요…`;
+    if (recording) stopRecording();
+    audioFileInput.disabled = true;
+    recordBtn.disabled = true;
+    audioBtns.style.display = "none";
+    showToast(`${fullLabel} — 마지막 한 조각이 물들어요 🎨`);
+    playBonusMelody();
+    finalAnim = { from: finalReveal, to: 1, start: performance.now(), dur: 2300 };
+    window.__lastAudioLabel = fullLabel;
+  }
+
+  function replaceRecitation(url, label, durText) {
+    stopAllAudio(true);
+    if (recAudioUrl && recAudioUrl !== url) { try { URL.revokeObjectURL(recAudioUrl); } catch (e) {} }
+    recAudioUrl = url;
+    recLabel = label || "🎙 직접 녹음";
+    recDur = durText || "";
+    voiceAudio.src = url;
+    try { voiceAudio.load(); } catch (e) {}
+    voiceTitleEl.textContent = audioLabelText();
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = "새 암송으로 바꿨어요. ▶ 내 암송 듣기를 눌러 들어 보세요.";
+    showToast(`${audioLabelText()} — 새 암송으로 바꿨어요!`);
+    statusText.textContent = `🎙 ${audioLabelText()} · ▶ 내 암송 듣기를 누르면 암송 뒤에 CCM이 이어서 흘러요!`;
+  }
+
+  audioFileInput.addEventListener("change", () => {
+    const f = audioFileInput.files && audioFileInput.files[0];
+    if (!f) return;
+    const isInitial = phase === "await-audio";
+    const isReplace = phase === "live";
+    if (!isInitial && !isReplace) { audioFileInput.value = ""; return; }
+    const label = `📁 ${f.name}`;
+    if (audioMetaUrl) { URL.revokeObjectURL(audioMetaUrl); audioMetaUrl = null; }
+    const probe = new Audio();
+    audioMetaUrl = URL.createObjectURL(f);
+    let done = false;
+    const go = (durSec) => {
+      if (done) return;
+      done = true;
+      if (isInitial && phase === "await-audio") {
+        recAudioUrl = URL.createObjectURL(f);
+        recLabel = label;
+        recDur = fmtDur(durSec);
+        audioFileInput.value = "";
+        finishWithAudio();
+      } else if (isReplace && phase === "live") {
+        replaceRecitation(URL.createObjectURL(f), label, fmtDur(durSec));
+        audioFileInput.value = "";
+      }
+    };
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => go(probe.duration);
+    probe.onerror = () => go(NaN);
+    probe.src = audioMetaUrl;
+    setTimeout(() => go(probe.duration), 1500);
+  });
+
+  // ── 완성 화면 오디오: 암송 → CCM 페이드인 / 음악만 / 암송만 ──
+  const MUSIC_VOLUME = 0.85;
+  const CHAIN_SOFT_VOLUME = 0.05;
+  let bgmFadeTimer = null;
+  let playMode = null;      // "chain" | "voice" | null
+  let pendingChain = false; // 암송이 끝나 곡 선택을 기다리는 상태
+  voiceAudio.loop = false;
+
+  function updateVoiceButtons() {
+    voicePlayBtn.classList.toggle("primary", !(voicePlaying && playMode === "chain"));
+  }
+
+  function fadeBgmTo(targetVol, durMs) {
+    clearInterval(bgmFadeTimer);
+    const fromVol = bgmAudio.volume;
+    const start = performance.now();
+    bgmFadeTimer = setInterval(() => {
+      const p = Math.min(1, (performance.now() - start) / durMs);
+      bgmAudio.volume = Math.max(0, Math.min(1, fromVol + (targetVol - fromVol) * p));
+      if (p >= 1) { clearInterval(bgmFadeTimer); bgmFadeTimer = null; }
+    }, 40);
+  }
+
+  function stopAllAudio(silent) {
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    try { voiceAudio.pause(); } catch (e) {}
+    try { voiceAudio.currentTime = 0; } catch (e) {}
+    bgmAudio.pause();
+    bgmAudio.volume = MUSIC_VOLUME;
+    musicToggle.textContent = "▶ 재생";
+    voicePlaying = false;
+    playMode = null;
+    pendingChain = false;
+    updateVoiceButtons();
+    if (!silent && phase === "live") {
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "재생을 멈췄어요.";
+    }
+  }
+
+  function clearRecitation() {
+    stopAllAudio(true);
+    try { voiceAudio.removeAttribute("src"); voiceAudio.load(); } catch (e) {}
+    if (recAudioUrl) { try { URL.revokeObjectURL(recAudioUrl); } catch (e) {} recAudioUrl = null; }
+    recLabel = ""; recDur = "";
+    voiceBar.classList.remove("show");
+    voiceStatus.textContent = "";
+    voiceStatus.classList.remove("warn");
+    voiceTitleEl.textContent = "🎙 내 암송";
+    updateVoiceButtons();
+  }
+
+  function playRecitationFirst() {
+    if (!recAudioUrl) return;
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    pendingChain = false;
+    playMode = "chain";
+    bgmAudio.pause();
+    if (currentTrackKey) {
+      const info = TRACKS[currentTrackKey];
+      if (!bgmAudio.src || bgmAudio.src.indexOf(info.file) === -1) bgmAudio.src = info.file;
+      bgmAudio.muted = !soundOn;
+      bgmAudio.volume = CHAIN_SOFT_VOLUME;
+      try { bgmAudio.currentTime = 0; } catch (e) {}
+      const bp = bgmAudio.play();
+      if (bp && bp.catch) bp.catch(() => {});
+      musicTitle.textContent = info.label;
+      musicBar.classList.add("open");
+      musicOpenBtn.style.display = "";
+      musicToggle.textContent = "⏸ 일시정지";
+    } else {
+      bgmAudio.pause();
+      musicToggle.textContent = "▶ 재생";
+    }
+    voiceAudio.currentTime = 0;
+    voiceAudio.volume = 1.0;
+    voiceAudio.muted = !soundOn;
+    voicePlaying = true;
+    updateVoiceButtons();
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = currentTrackKey
+      ? "🎙 암송을 먼저 들려드려요. 끝나면 CCM이 이어서 흘러요."
+      : "🎙 암송을 먼저 들려드려요. 끝나면 3곡 중 한 곡을 고를 수 있어요.";
+    const p = voiceAudio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        voicePlaying = false; playMode = null;
+        bgmAudio.pause(); bgmAudio.volume = MUSIC_VOLUME;
+        musicToggle.textContent = "▶ 재생";
+        updateVoiceButtons();
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = "브라우저가 재생을 막았어요. [▶ 내 암송 듣기]를 다시 눌러 주세요.";
+      });
+    }
+  }
+
+  function playVoiceOnly() {
+    if (!recAudioUrl) return;
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    pendingChain = false;
+    playMode = "voice";
+    bgmAudio.pause();
+    bgmAudio.volume = MUSIC_VOLUME;
+    musicToggle.textContent = "▶ 재생";
+    voiceAudio.currentTime = 0;
+    voiceAudio.volume = 1.0;
+    voiceAudio.muted = !soundOn;
+    voicePlaying = true;
+    updateVoiceButtons();
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = "🎙 내 목소리로만 듣는 시편 1편 1절";
+    const p = voiceAudio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        voicePlaying = false; playMode = null;
+        updateVoiceButtons();
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = "브라우저가 재생을 막았어요. [🎙 암송만 듣기]를 다시 눌러 주세요.";
+      });
+    }
+  }
+
+  function playMusicOnly() {
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    try { voiceAudio.pause(); } catch (e) {}
+    voicePlaying = false; playMode = null; pendingChain = false;
+    updateVoiceButtons();
+    if (!currentTrackKey) {
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "3곡 중 한 곡을 골라 주세요.";
+      openCompleteBanner(true);
+      showToast("3곡 중 한 곡을 고르면 CCM이 흘러요 🎵");
+      return;
+    }
+    const info = TRACKS[currentTrackKey];
+    if (!bgmAudio.src || bgmAudio.src.indexOf(info.file) === -1) bgmAudio.src = info.file;
+    bgmAudio.muted = !soundOn;
+    bgmAudio.volume = MUSIC_VOLUME;
+    bgmAudio.play().then(() => {
+      musicToggle.textContent = "⏸ 일시정지";
+    }).catch(() => {
+      musicToggle.textContent = "▶ 재생";
+      voiceStatus.classList.add("warn");
+      voiceStatus.textContent = "음악 재생이 막혔어요. [🎵 음악만 듣기]를 다시 눌러 주세요.";
+    });
+    musicTitle.textContent = info.label;
+    musicBar.classList.add("open");
+    musicOpenBtn.style.display = "";
+    completeBanner.classList.remove("open");
+    document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === currentTrackKey));
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = `🎵 ${info.label} 재생 중`;
+  }
+
+  function chainStartMusic() {
+    if (!currentTrackKey) {
+      pendingChain = true;
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "암송이 끝났어요! 3곡 중 한 곡을 고르면 이어서 흘러요.";
+      openCompleteBanner(true);
+      showToast("암송 완료! 3곡 중 한 곡을 고르면 이어서 CCM이 흘러요 🎵");
+      return;
+    }
+    const info = TRACKS[currentTrackKey];
+    if (!bgmAudio.src || bgmAudio.src.indexOf(info.file) === -1) bgmAudio.src = info.file;
+    bgmAudio.muted = !soundOn;
+    if (bgmAudio.paused) {
+      bgmAudio.volume = 0.12;
+      const bp = bgmAudio.play();
+      if (bp && bp.then) {
+        bp.then(() => fadeBgmTo(MUSIC_VOLUME, 1500)).catch(() => {
+          voiceStatus.classList.add("warn");
+          voiceStatus.textContent = "음악 재생이 막혔어요. [🎵 음악만 듣기]를 눌러 주세요.";
+        });
+      }
+    } else {
+      fadeBgmTo(MUSIC_VOLUME, 1500);
+    }
+    musicTitle.textContent = info.label;
+    musicBar.classList.add("open");
+    musicOpenBtn.style.display = "";
+    musicToggle.textContent = "⏸ 일시정지";
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = "🎵 암송이 끝나 이어서 CCM이 흘러요";
+  }
+
+  voiceAudio.addEventListener("ended", () => {
+    voicePlaying = false;
+    updateVoiceButtons();
+    if (playMode === "chain") {
+      playMode = null;
+      chainStartMusic();
+    } else if (playMode === "voice") {
+      playMode = null;
+      voiceStatus.textContent = "암송 재생이 끝났어요. [▶ 내 암송 듣기]를 누르면 처음부터 다시 들려드려요.";
+    }
+  });
+
+  voicePlayBtn.addEventListener("click", () => playRecitationFirst());
+  voiceOnlyBtn.addEventListener("click", () => playVoiceOnly());
+  musicOnlyBtn.addEventListener("click", () => playMusicOnly());
+  voiceStopBtn.addEventListener("click", () => stopAllAudio(false));
+
+  reciteCta.addEventListener("click", (e) => { e.stopPropagation(); advanceReciteStep(); });
+  reciteReset.addEventListener("click", (e) => { e.stopPropagation(); resetRecitation(); });
+  recitePanel.addEventListener("click", (e) => {
+    if (e.target.closest(".audio-stage") || e.target.closest("#reciteReset") || e.target.closest("#reciteCta")) return;
+    if (phase === "recite") advanceReciteStep();
+    else if (phase === "await-audio") showToast("남은 한 조각은 마지막 암송을 녹음하거나 올리면 칠해져요!");
+  });
 
   // Helper to draw a realistic curved watercolor chaff wisp (쭉정이/겨)
   function drawChaffWisp(x, y, angle, len, alpha, scale = 1) {
@@ -1034,7 +1896,7 @@
     if (found.size === spots.length && !completeShown) {
       completeShown = true;
       setTimeout(() => {
-        completeBanner.classList.add("open");
+        openCompleteBanner(false);
         playBonusMelody();
       }, 320);
     }
@@ -1042,10 +1904,18 @@
 
   canvas.addEventListener("click", (e) => {
     if (phase === "sketch") {
-      startWatercolorReveal();
+      startRecite();
       return;
     }
-    if (phase === "painting") {
+    if (phase === "recite") {
+      advanceReciteStep();
+      return;
+    }
+    if (phase === "await-audio") {
+      showToast("남은 한 조각은 마지막 암송을 녹음하거나 올리면 칠해져요!");
+      return;
+    }
+    if (phase === "finalizing") {
       return;
     }
     if (modalEl.classList.contains("open")) {
@@ -1097,6 +1967,7 @@
   document.getElementById("soundBtn").addEventListener("click", (e) => {
     soundOn = !soundOn;
     bgmAudio.muted = !soundOn;
+    try { voiceAudio.muted = !soundOn; } catch (err) {}
     e.currentTarget.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
   });
 
@@ -1117,14 +1988,31 @@
     if (!info) return;
     currentTrackKey = key;
     document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === key));
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    if (voicePlaying || playMode) {
+      try { voiceAudio.pause(); } catch (err) {}
+      voicePlaying = false; playMode = null;
+      updateVoiceButtons();
+    }
+    const chaining = pendingChain;
+    pendingChain = false;
     bgmAudio.src = info.file;
     bgmAudio.muted = !soundOn;
-    bgmAudio.volume = 0.85;
+    bgmAudio.volume = chaining ? 0.12 : MUSIC_VOLUME;
     bgmAudio.play().then(() => {
       musicToggle.textContent = "⏸ 일시정지";
+      if (chaining) fadeBgmTo(MUSIC_VOLUME, 1500);
     }).catch(() => {
       musicToggle.textContent = "▶ 재생";
+      if (chaining) {
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = "음악 재생이 막혔어요. [🎵 음악만 듣기]를 눌러 주세요.";
+      }
     });
+    if (chaining) {
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = `🎵 암송에 이어 ${info.label}이(가) 흘러요`;
+    }
     musicTitle.textContent = info.label;
     musicBar.classList.add("open");
     musicOpenBtn.style.display = "";
@@ -1138,57 +2026,200 @@
   });
   musicToggle.addEventListener("click", () => {
     if (bgmAudio.paused) {
-      bgmAudio.play();
-      musicToggle.textContent = "⏸ 일시정지";
+      bgmAudio.muted = !soundOn;
+      bgmAudio.play().then(() => { musicToggle.textContent = "⏸ 일시정지"; }).catch(() => { musicToggle.textContent = "▶ 재생"; });
     } else {
       bgmAudio.pause();
       musicToggle.textContent = "▶ 재생";
     }
   });
   document.getElementById("musicSwitch").addEventListener("click", () => {
-    completeBanner.classList.add("open");
+    openCompleteBanner(true);
   });
   document.getElementById("musicClose").addEventListener("click", () => {
     bgmAudio.pause();
     musicBar.classList.remove("open");
+    if (playMode === "chain") playMode = "voice";
   });
   musicOpenBtn.addEventListener("click", () => {
-    completeBanner.classList.add("open");
+    openCompleteBanner(true);
   });
 
-  // Overlay watercolor reveal mask (sketch -> color bloom) when in Phase 1
+  // ── 수채화 채색 마스크 ───────────────────────────────────────────
+  // 부드러운 노이즈 값을 순위장으로 만들어 두고, revealCur가 올라갈 때마다
+  // 낮은 순위 영역부터 물감이 번지듯 스케치가 지워지며 수채화가 드러난다.
+  const MASK_W = 160, MASK_H = 90;
+  const maskCanvas = document.createElement("canvas");
+  maskCanvas.width = MASK_W; maskCanvas.height = MASK_H;
+  const maskCtx = maskCanvas.getContext("2d");
+  const maskImg = maskCtx.createImageData(MASK_W, MASK_H);
+  const revealRank = new Float32Array(MASK_W * MASK_H);
+  (function buildRevealField() {
+    let seed = 20260401;
+    function rand() {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+    function octave(cell) {
+      const gw = Math.ceil(MASK_W / cell) + 2, gh = Math.ceil(MASK_H / cell) + 2;
+      const grid = new Float32Array(gw * gh);
+      for (let i = 0; i < grid.length; i++) grid[i] = rand();
+      const out = new Float32Array(MASK_W * MASK_H);
+      for (let y = 0; y < MASK_H; y++) {
+        for (let x = 0; x < MASK_W; x++) {
+          const gx = x / cell, gy = y / cell;
+          const x0 = Math.floor(gx), y0 = Math.floor(gy);
+          let fx = gx - x0, fy = gy - y0;
+          fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+          const r0 = y0 * gw + x0, r1 = r0 + gw;
+          const top = grid[r0] + (grid[r0 + 1] - grid[r0]) * fx;
+          const bot = grid[r1] + (grid[r1 + 1] - grid[r1]) * fx;
+          out[y * MASK_W + x] = top + (bot - top) * fy;
+        }
+      }
+      return out;
+    }
+    const f1 = octave(28), f2 = octave(13), f3 = octave(6);
+    let min = 1e9, max = -1e9;
+    for (let i = 0; i < revealRank.length; i++) {
+      const v = f1[i] * 0.55 + f2[i] * 0.30 + f3[i] * 0.15 + (rand() - 0.5) * 0.035;
+      revealRank[i] = v;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    const span = Math.max(1e-6, max - min);
+    for (let i = 0; i < revealRank.length; i++) revealRank[i] = (revealRank[i] - min) / span;
+  })();
+
+  function paintRevealMask(m) {
+    const soft = 0.085;
+    const data = maskImg.data;
+    for (let i = 0; i < revealRank.length; i++) {
+      let a = (m * (1 + soft) - revealRank[i]) / soft;
+      a = a < 0 ? 0 : a > 1 ? 1 : a;
+      const o = i * 4;
+      data[o] = 255; data[o + 1] = 255; data[o + 2] = 255; data[o + 3] = (a * 255) | 0;
+    }
+    maskCtx.putImageData(maskImg, 0, 0);
+  }
+
+  // 마지막까지 스케치로 남겨 두는 한 조각(오른쪽 아래)
+  const patchSx = Math.max(0, FINAL_PATCH.x - FINAL_PATCH.r);
+  const patchSy = Math.max(0, FINAL_PATCH.y - FINAL_PATCH.r);
+  const patchSw = Math.min(W, FINAL_PATCH.x + FINAL_PATCH.r) - patchSx;
+  const patchSh = Math.min(H, FINAL_PATCH.y + FINAL_PATCH.r) - patchSy;
+  const patchCanvas = document.createElement("canvas");
+  patchCanvas.width = patchSw; patchCanvas.height = patchSh;
+  const patchCtx = patchCanvas.getContext("2d");
+  const patchCx = FINAL_PATCH.x - patchSx, patchCy = FINAL_PATCH.y - patchSy;
+
+  function drawSketchPatch() {
+    const r = FINAL_PATCH.r;
+    patchCtx.globalCompositeOperation = "source-over";
+    patchCtx.clearRect(0, 0, patchSw, patchSh);
+    patchCtx.drawImage(sketchImg, patchSx, patchSy, patchSw, patchSh, 0, 0, patchSw, patchSh);
+    // 가장자리를 부드럽게
+    patchCtx.globalCompositeOperation = "destination-in";
+    const edge = patchCtx.createRadialGradient(patchCx, patchCy, r * 0.72, patchCx, patchCy, r);
+    edge.addColorStop(0, "rgba(0,0,0,1)");
+    edge.addColorStop(1, "rgba(0,0,0,0)");
+    patchCtx.fillStyle = edge;
+    patchCtx.beginPath(); patchCtx.arc(patchCx, patchCy, r, 0, Math.PI * 2); patchCtx.fill();
+    // 마지막 암송이 도착하면 안쪽부터 수채화로 번지듯 지워진다
+    if (finalReveal > 0.001) {
+      patchCtx.globalCompositeOperation = "destination-out";
+      const rr = r * finalReveal * 1.12;
+      const g = patchCtx.createRadialGradient(patchCx, patchCy, rr * 0.3, patchCx, patchCy, rr);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      patchCtx.fillStyle = g;
+      patchCtx.beginPath(); patchCtx.arc(patchCx, patchCy, rr, 0, Math.PI * 2); patchCtx.fill();
+    }
+    patchCtx.globalCompositeOperation = "source-over";
+    sctx.globalAlpha = 1;
+    sctx.drawImage(patchCanvas, patchSx, patchSy);
+  }
+
+  function drawPatchHint(now) {
+    const pulse = 0.5 + 0.5 * Math.sin(now / 300);
+    ctx.save();
+    ctx.strokeStyle = `rgba(248, 223, 143, ${0.5 + pulse * 0.45})`;
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash([11, 9]);
+    ctx.lineDashOffset = -(now / 40) % 20;
+    ctx.beginPath();
+    ctx.arc(FINAL_PATCH.x, FINAL_PATCH.y, 122, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function enterLive() {
+    if (phase === "live") return;
+    phase = "live";
+    finalReveal = 1;
+    finalAnim = null;
+    stageWrap.classList.remove("reciting");
+    audioStage.classList.remove("show");
+    paintOverlay.classList.add("hidden");
+    audioFileInput.disabled = false;
+    audioFileInput.value = "";
+    const label = audioLabelText();
+    voiceTitleEl.textContent = label || "🎙 내 암송";
+    voiceBar.classList.add("show");
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = label ? "▶ 내 암송 듣기를 누르면 암송 뒤에 CCM이 이어서 흘러요." : "";
+    updateVoiceButtons();
+    statusText.textContent = `✅ 암송 확인 (${label}) · 100% 완성! 숨은 움직임 4곳을 찾아보세요!`;
+    showToast("🎨 수채화 100% 완성! 이제 숨은 움직임 4곳을 찾아보세요!");
+  }
+
   function applySketchRevealOverlay(now) {
     if (phase === "live" || !sketchLoaded) return;
     if (phase === "sketch") {
-      ctx.save();
-      ctx.drawImage(sketchCanvas.width === W ? sketchImg : sketchImg, 0, 0, W, H);
-      ctx.restore();
+      ctx.drawImage(sketchImg, 0, 0, W, H);
       return;
     }
-    revealProg = Math.min(1, (now - paintStart) / PAINT_DUR);
+    if (revealAnim) {
+      const p = Math.min(1, (now - revealAnim.start) / revealAnim.dur);
+      const e = 1 - Math.pow(1 - p, 2.4);
+      revealCur = revealAnim.from + (revealAnim.to - revealAnim.from) * e;
+      if (p >= 1) { revealCur = revealAnim.to; revealAnim = null; }
+    } else {
+      revealCur = revealTarget;
+    }
+    if (finalAnim) {
+      const p = Math.min(1, (now - finalAnim.start) / finalAnim.dur);
+      const e = 1 - Math.pow(1 - p, 1.8);
+      finalReveal = finalAnim.from + (finalAnim.to - finalAnim.from) * e;
+      if (p >= 1) { finalReveal = finalAnim.to; finalAnim = null; }
+    }
+
+    const m = Math.max(0, Math.min(1, revealCur / MAIN_REVEAL_FULL));
+    paintRevealMask(m);
+
+    sctx.globalAlpha = 1;
     sctx.globalCompositeOperation = "source-over";
     sctx.clearRect(0, 0, W, H);
     sctx.drawImage(sketchImg, 0, 0, W, H);
     sctx.globalCompositeOperation = "destination-out";
-    for (const s of bloomSeeds) {
-      const local = Math.max(0, Math.min(1, (revealProg - s.d) / 0.36));
-      if (local <= 0) continue;
-      const eased = 1 - Math.pow(1 - local, 2.3);
-      const rad = s.r * eased;
-      const g = sctx.createRadialGradient(s.x, s.y, rad * 0.45, s.x, s.y, rad);
-      g.addColorStop(0, "rgba(0,0,0,1)");
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      sctx.fillStyle = g;
-      sctx.beginPath();
-      sctx.arc(s.x, s.y, rad, 0, Math.PI * 2);
-      sctx.fill();
-    }
+    sctx.imageSmoothingEnabled = true;
+    sctx.drawImage(maskCanvas, 0, 0, W, H);
     sctx.globalCompositeOperation = "source-over";
+    if (finalReveal < 0.999) drawSketchPatch();
     ctx.drawImage(sketchCanvas, 0, 0, W, H);
-    if (revealProg >= 1) {
-      phase = "live";
-      statusText.textContent = "완성! 그림 속 살짝 움직이는 곳 4군데를 찾아 톡 눌러 보세요!";
-      showToast("🎨 수채화 완성! 이제 숨은 움직임 4곳을 찾아보세요!");
+    if (phase === "await-audio") drawPatchHint(now);
+
+    const pct = Math.min(90, Math.round(revealCur * 100)) + Math.round(finalReveal * 10);
+    if (pct !== lastPct) {
+      lastPct = pct;
+      reciteBarFill.style.width = pct + "%";
+      recitePct.textContent = `그림 ${pct}% 물듦`;
+    }
+
+    if (phase === "finalizing" && !revealAnim && !finalAnim && finalReveal >= 0.999) {
+      enterLive();
     }
   }
 
@@ -1226,10 +2257,28 @@
     completeBox.style.transform = "translateY(0px)";
     resetZoom();
     updateUI();
+    if (recording) stopRecording();
+    clearRecitation();
     phase = "sketch";
-    revealProg = 0;
+    reciteStep = 0;
+    revealCur = 0; revealTarget = 0; revealAnim = null;
+    finalReveal = 0; finalAnim = null; lastPct = -1;
+    stageWrap.classList.remove("reciting");
+    reciteBarFill.style.width = "0%";
+    recitePct.textContent = "그림 0% 물듦";
+    reciteCta.style.display = "";
+    audioStage.classList.remove("show");
+    audioBtns.style.display = "";
+    audioFileInput.disabled = false;
+    audioFileInput.value = "";
+    recordBtn.disabled = false;
+    recordBtn.classList.remove("recording");
+    recordBtn.textContent = "🎙 녹음 시작";
+    audioStatus.textContent = "";
+    audioStatus.classList.remove("warn");
+    window.__lastAudioLabel = "";
     paintOverlay.classList.remove("hidden");
-    statusText.textContent = "버튼을 눌러 흑백 스케치를 수채화로 물들여 보세요!";
+    statusText.textContent = "버튼을 눌러 시편 1편 1절을 암송하며 수채화를 물들여 보세요!";
   });
 
   document.getElementById("closeComplete").addEventListener("click", () => {

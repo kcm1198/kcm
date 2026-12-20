@@ -1217,6 +1217,12 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
+  function recordingName() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, "0");
+    return `녹음_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.webm`;
+  }
+
   function cleanupRecStream() {
     if (recStream) {
       recStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
@@ -1281,13 +1287,14 @@
         }
         const blob = new Blob(recChunks, { type: rec.type || "audio/webm" });
         const url = URL.createObjectURL(blob);
+        const recName = `🎙 ${recordingName()}`;
         if (doneMode === "initial" && phase === "await-audio") {
           recAudioUrl = url;
-          recLabel = "🎙 직접 녹음";
+          recLabel = recName;
           recDur = fmtDur(sec);
           finishWithAudio();
         } else if (doneMode === "rerecord" && phase === "live") {
-          replaceRecitation(url, "🎙 직접 녹음", fmtDur(sec));
+          replaceRecitation(url, recName, fmtDur(sec));
         } else {
           URL.revokeObjectURL(url);
         }
@@ -1344,6 +1351,11 @@
     return `${recLabel}${recDur ? " · " + recDur : ""}`;
   }
 
+  // 녹음 도중 다른 듣기 버튼을 누르면 진행 중 녹음은 버린다
+  function cancelRecordingIfAny() {
+    if (recording) { recMode = null; stopRecording(); }
+  }
+
   function finishWithAudio() {
     if (phase !== "await-audio" || !recAudioUrl) return;
     phase = "finalizing";
@@ -1367,7 +1379,7 @@
     stopAllAudio(true);
     if (recAudioUrl && recAudioUrl !== url) { try { URL.revokeObjectURL(recAudioUrl); } catch (e) {} }
     recAudioUrl = url;
-    recLabel = label || "🎙 직접 녹음";
+    recLabel = label || "🎙 내 녹음";
     recDur = durText || "";
     voiceAudio.src = url;
     try { voiceAudio.load(); } catch (e) {}
@@ -1375,7 +1387,7 @@
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = "새 암송으로 바꿨어요. ▶ 내 암송 듣기를 눌러 들어 보세요.";
     showToast(`${audioLabelText()} — 새 암송으로 바꿨어요!`);
-    statusText.textContent = `🎙 ${audioLabelText()} · ▶ 내 암송 듣기를 누르면 암송 뒤에 CCM이 이어서 흘러요!`;
+    statusText.textContent = `${audioLabelText()} · ▶ 내 암송 듣기를 누르면 암송 뒤에 CCM이 이어서 흘러요!`;
   }
 
   audioFileInput.addEventListener("change", () => {
@@ -1466,6 +1478,7 @@
 
   function playRecitationFirst() {
     if (!recAudioUrl) return;
+    cancelRecordingIfAny();
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     pendingChain = false;
@@ -1512,6 +1525,7 @@
 
   function playVoiceOnly() {
     if (!recAudioUrl) return;
+    cancelRecordingIfAny();
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     pendingChain = false;
@@ -1539,6 +1553,7 @@
   }
 
   function playMusicOnly() {
+    cancelRecordingIfAny();
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     try { voiceAudio.pause(); } catch (e) {}
@@ -1624,7 +1639,7 @@
   voicePlayBtn.addEventListener("click", () => playRecitationFirst());
   voiceOnlyBtn.addEventListener("click", () => playVoiceOnly());
   musicOnlyBtn.addEventListener("click", () => playMusicOnly());
-  voiceStopBtn.addEventListener("click", () => stopAllAudio(false));
+  voiceStopBtn.addEventListener("click", () => { cancelRecordingIfAny(); stopAllAudio(false); });
 
   reciteCta.addEventListener("click", (e) => { e.stopPropagation(); advanceReciteStep(); });
   reciteReset.addEventListener("click", (e) => { e.stopPropagation(); resetRecitation(); });
@@ -2009,6 +2024,7 @@
   function playTrack(key) {
     const info = TRACKS[key];
     if (!info) return;
+    cancelRecordingIfAny();
     const seq = ++playSeq;
     currentTrackKey = key;
     document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === key));
@@ -2037,7 +2053,7 @@
     });
     if (chaining) {
       voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = `🎵 암송에 이어 ${info.label}이(가) 흘러요`;
+      voiceStatus.textContent = `🎵 암송에 이어 ${info.label} 재생 중`;
     }
     musicTitle.textContent = info.label;
     musicBar.classList.add("open");

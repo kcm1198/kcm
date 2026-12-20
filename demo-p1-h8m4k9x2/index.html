@@ -1347,6 +1347,8 @@
   function finishWithAudio() {
     if (phase !== "await-audio" || !recAudioUrl) return;
     phase = "finalizing";
+    voiceAudio.src = recAudioUrl;
+    try { voiceAudio.load(); } catch (e) {}
     const fullLabel = audioLabelText();
     audioStatus.classList.remove("warn");
     audioStatus.textContent = `${fullLabel} — 마지막 한 조각이 물들고 있어요…`;

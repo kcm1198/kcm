@@ -251,9 +251,12 @@
     width: min(94%, 380px);
     text-align: center;
     box-shadow: 0 12px 40px rgba(0,0,0,0.45);
-    pointer-events: auto;
+    pointer-events: none;
     touch-action: none;
     will-change: transform;
+  }
+  .complete-banner.open .complete-box {
+    pointer-events: auto;
   }
   .drag-handle-wrap {
     padding: 4px 0 8px;

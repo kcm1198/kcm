@@ -1282,7 +1282,9 @@
     });
     updateReciteRound(0);
     if (reciteStep === MAX_BLANK_STEP) {
-      reciteSub.textContent = "전부 빈칸! 16개 단어를 모두 맞히면 녹음 단계로 넘어가요.";
+      // 16개 전체 빈칸 단계는 안내를 상태줄로 옮겨 16칸·[확인]이 판 안에 한눈에 들어오게 한다
+      reciteSub.textContent = "";
+      reciteSub.style.display = "none";
     } else {
       reciteSub.textContent = "빈칸에 알맞은 단어를 직접 타이핑하고 [확인]을 눌러 주세요.";
     }
@@ -1380,7 +1382,9 @@
           ? "16어절 전부 빈칸! 모두 타이핑해 맞히면 암송 완료로 인정돼요."
           : `빈칸 ${hideCount}개 도전! 빈칸에 단어를 직접 타이핑해 보세요.`);
       }
-      statusText.textContent = `암송 ${reciteStep}단계 · 빈칸 ${hideCount}개 — 빈칸에 단어를 입력하고 [확인]을 누르세요.`;
+      statusText.textContent = reciteStep === MAX_BLANK_STEP
+        ? "16개 단어를 모두 맞히면 암송 완료로 인정되고 녹음 단계로 넘어가요!"
+        : `암송 ${reciteStep}단계 · 빈칸 ${hideCount}개 — 빈칸에 단어를 입력하고 [확인]을 누르세요.`;
       if (!fromPass) {
         const firstInput = blankInputs.find(b => !b.el.readOnly);
         if (firstInput) firstInput.el.focus({ preventScroll: true });

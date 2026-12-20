@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="robots" content="noindex, nofollow" />
+<title>시편 1편 · 숨은 움직임 찾기 체험판</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #141712;
+    color: #f6f1e3;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100vw;
+    justify-content: space-between;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(20,23,18,0.95), rgba(20,23,18,0.75));
+    border-bottom: 1px solid rgba(255,245,215,0.08);
+    z-index: 20;
+    gap: 8px;
+  }
+  .title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #f8efd6;
+    white-space: nowrap;
+  }
+  .badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(235, 198, 108, 0.16);
+    border: 1px solid rgba(235, 198, 108, 0.45);
+    color: #f5d887;
+    white-space: nowrap;
+  }
+  .stage-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 6px;
+  }
+  .viewport {
+    position: relative;
+    width: 100%;
+    max-width: 1280px;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+    background: #1b2019;
+  }
+  .camera {
+    position: absolute;
+    inset: 0;
+    transform-origin: center center;
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .toast {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    background: rgba(20, 24, 18, 0.86);
+    border: 1px solid rgba(245, 216, 135, 0.45);
+    color: #fdf6e2;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 30;
+    white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .modal-card {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%) translateY(18px);
+    width: min(92%, 440px);
+    background: rgba(20, 24, 18, 0.92);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(245, 216, 135, 0.55);
+    border-radius: 16px;
+    padding: 14px 16px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 40;
+  }
+  .modal-card.open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+  .modal-tag {
+    font-size: 12px;
+    font-weight: 800;
+    color: #f5d887;
+  }
+  .modal-reward {
+    font-size: 11px;
+    font-weight: 700;
+    color: #a9e5b2;
+    background: rgba(120, 200, 135, 0.14);
+    border: 1px solid rgba(120, 200, 135, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .modal-verse {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #fff9ec;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .modal-note {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #d6cfbd;
+    margin-bottom: 10px;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .bottombar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    background: linear-gradient(0deg, rgba(20,23,18,0.96), rgba(20,23,18,0.75));
+    border-top: 1px solid rgba(255,245,215,0.08);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .hint-text {
+    font-size: 12px;
+    color: #d5cebc;
+    flex: 1;
+    min-width: 140px;
+  }
+  .btns {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,245,215,0.2);
+    background: rgba(255,245,215,0.08);
+    color: #f6f1e3;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  button:active { transform: scale(0.96); }
+  button.primary {
+    background: rgba(235, 198, 108, 0.24);
+    border-color: rgba(245, 216, 135, 0.65);
+    color: #fff3cf;
+  }
+  .dots {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(245, 216, 135, 0.45);
+    background: transparent;
+    transition: all 0.25s ease;
+  }
+  .dot.found {
+    background: #f5d887;
+    box-shadow: 0 0 8px rgba(245, 216, 135, 0.8);
+    border-color: #fff6d9;
+  }
+  .complete-banner {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(245,216,135,0.18), rgba(15,18,14,0.82));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    z-index: 50;
+  }
+  .complete-banner.open { opacity: 1; pointer-events: auto; }
+  .complete-box {
+    background: rgba(22, 27, 20, 0.94);
+    border: 1.5px solid rgba(245, 216, 135, 0.72);
+    border-radius: 18px;
+    padding: 20px 22px;
+    width: min(92%, 380px);
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  }
+  .complete-box h2 {
+    font-size: 18px;
+    color: #f8dfa0;
+    margin-bottom: 6px;
+  }
+  .complete-box p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #ebe4d1;
+    margin-bottom: 14px;
+  }
+  .complete-btns {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Cinematic bottom-to-top scrolling scripture reward */
+  .scroll-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 38;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: linear-gradient(180deg, rgba(16,19,14,0.08) 0%, rgba(16,19,14,0.42) 55%, rgba(16,19,14,0.68) 100%);
+  }
+  .scroll-overlay.active {
+    opacity: 1;
+  }
+  .scroll-track {
+    position: absolute;
+    left: 50%;
+    width: min(88%, 680px);
+    transform: translate(-50%, 105%);
+    text-align: center;
+    color: #fff8e4;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.88), 0 0 24px rgba(245,216,135,0.5);
+  }
+  .scroll-overlay.active .scroll-track {
+    animation: riseScripture 8.5s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  }
+  @keyframes riseScripture {
+    0%   { transform: translate(-50%, 110%); opacity: 0; }
+    12%  { opacity: 1; }
+    82%  { opacity: 1; }
+    100% { transform: translate(-50%, -140%); opacity: 0; }
+  }
+  .scroll-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f5d887;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .scroll-main {
+    font-size: clamp(19px, 3.3vw, 30px);
+    font-weight: 800;
+    line-height: 1.55;
+    word-break: keep-all;
+  }
+  .scroll-sub {
+    margin-top: 12px;
+    font-size: clamp(13px, 2vw, 17px);
+    font-weight: 600;
+    color: #f3e6c2;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="title">🌿 시편 1편 · 숨은 움직임 찾기</div>
+    <div class="badges">
+      <div class="dots" id="dots">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      </div>
+      <div class="pill" id="counter">0 / 4 발견</div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="viewport" id="viewport">
+      <div class="camera" id="camera">
+        <canvas id="scene" width="1280" height="720"></canvas>
+      </div>
+      <div class="toast" id="toast"></div>
+
+      <div class="scroll-overlay" id="scrollOverlay">
+        <div class="scroll-track" id="scrollTrack">
+          <div class="scroll-label" id="scrollLabel">✨ 숨은 말씀 보상</div>
+          <div class="scroll-main" id="scrollMain">여호와는 나의 목자시니<br/>내게 부족함이 없으리로다</div>
+          <div class="scroll-sub" id="scrollSub">시편 23편 1절</div>
+        </div>
+      </div>
+
+      <div class="modal-card" id="modal">
+        <div class="modal-head">
+          <div class="modal-tag" id="modalTag"></div>
+          <div class="modal-reward" id="modalReward"></div>
+        </div>
+        <div class="modal-verse" id="modalVerse"></div>
+        <div class="modal-note" id="modalNote"></div>
+        <div class="modal-actions">
+          <button id="modalClose" class="primary">전체 그림으로 돌아가기</button>
+        </div>
+      </div>
+
+      <div class="complete-banner" id="completeBanner">
+        <div class="complete-box">
+          <h2>✨ 숨은 움직임 4개 모두 발견!</h2>
+          <p>
+            축하해요! 움직이는 장면 4곳을 모두 찾았어요.<br/>
+            보상으로 <b>시편 1편 황금 묵상 배지</b>와<br/>
+            <b>보너스 하프 경음악</b>이 열렸어요.
+          </p>
+          <div class="complete-btns">
+            <button id="playBonus" class="primary">🎵 보너스 경음악 듣기</button>
+            <button id="resetAll">다시 찾기</button>
+            <button id="closeComplete">그림 감상하기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <div class="hint-text" id="statusText">그림 속 살짝 움직이는 곳 4군데를 찾아 톡 눌러 보세요!</div>
+    <div class="btns">
+      <button id="hintBtn">💡 힌트</button>
+      <button id="soundBtn">🔊 소리 켜짐</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const W = 1280, H = 720;
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const cameraEl = document.getElementById("camera");
+  const toastEl = document.getElementById("toast");
+  const counterEl = document.getElementById("counter");
+  const dotsEl = document.getElementById("dots").children;
+  const statusText = document.getElementById("statusText");
+  const modalEl = document.getElementById("modal");
+  const modalTag = document.getElementById("modalTag");
+  const modalReward = document.getElementById("modalReward");
+  const modalVerse = document.getElementById("modalVerse");
+  const modalNote = document.getElementById("modalNote");
+  const completeBanner = document.getElementById("completeBanner");
+  const scrollOverlay = document.getElementById("scrollOverlay");
+  const scrollTrack = document.getElementById("scrollTrack");
+  const scrollLabel = document.getElementById("scrollLabel");
+  const scrollMain = document.getElementById("scrollMain");
+  const scrollSub = document.getElementById("scrollSub");
+
+  let scrollTimer = null;
+  function triggerScriptureScroll(label, mainHtml, subText) {
+    scrollLabel.textContent = label;
+    scrollMain.innerHTML = mainHtml;
+    scrollSub.textContent = subText;
+    scrollOverlay.classList.remove("active");
+    // force reflow so repeated taps restart the smooth bottom-to-top scroll
+    void scrollTrack.offsetWidth;
+    scrollOverlay.classList.add("active");
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      scrollOverlay.classList.remove("active");
+    }, 8600);
+  }
+
+  let soundOn = true;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!soundOn) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playChime(freqs = [523.25, 659.25, 783.99, 1046.5]) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    freqs.forEach((f, i) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(f, now + i * 0.08);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.08 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 1.15);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now + i * 0.08);
+      osc.stop(now + i * 0.08 + 1.2);
+    });
+  }
+
+  function playBonusMelody() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const seq = [392.0, 493.88, 587.33, 783.99, 659.25, 587.33, 493.88, 587.33, 659.25, 783.99, 987.77, 1046.5];
+    const now = ac.currentTime;
+    seq.forEach((f, i) => {
+      const t = now + i * 0.24;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + 1.35);
+    });
+  }
+
+  // Hidden moving hotspots (exact v7/v8 pixel coordinates)
+  const spots = [
+    {
+      id: "fruit",
+      x: 438, y: 394, r: 44,
+      zoom: 2.2,
+      tag: "🍎 1/4 · 아이의 손끝과 열매",
+      reward: "+25 묵상 포인트",
+      verse: "“시절을 좇아 과실을 맺으며…” (시편 1:3)",
+      note: "작은 아이의 손이 살짝 뻗어 오르고 빨간 열매가 대롱대롱 흔들렸어요. 제때 맺는 풍성한 열매를 기억해 보세요.",
+      chime: [523.25, 659.25, 783.99]
+    },
+    {
+      id: "branch",
+      x: 560, y: 295, r: 58,
+      zoom: 2.0,
+      tag: "🌿 2/4 · 물가로 뻗은 나뭇가지",
+      reward: "+25 묵상 포인트",
+      verse: "“그 잎사귀가 마르지 아니함 같으니 그 행사가 다 형통하리로다” (시편 1:3)",
+      note: "시냇가 곁에 뿌리내린 나무는 바람에 부드럽게 흔들려도 잎사귀가 푸르게 살아 있어요.",
+      chime: [587.33, 739.99, 880.0]
+    },
+    {
+      id: "chaff",
+      x: 1112, y: 412, r: 68,
+      zoom: 2.2,
+      tag: "🌾 3/4 · 회오리치는 겨 3개",
+      reward: "+25 묵상 포인트",
+      verse: "“악인은 그렇지 않음이여 오직 바람에 나는 겨와 같도다” (시편 1:4)",
+      note: "운무와 같은 속도로 제자리에서 빙글빙글 도는 겨 3개를 찾으셨네요! 뿌리 있는 나무와 대조되는 장면이에요.",
+      chime: [493.88, 659.25, 987.77]
+    },
+    {
+      id: "angler",
+      x: 862, y: 408, r: 44,
+      zoom: 2.5,
+      tag: "🎣 4/4 · 물안개 속 낚시꾼",
+      reward: "+25 묵상 포인트",
+      verse: "“그 율법을 주야로 묵상하는 자로다” (시편 1:2)",
+      note: "고요한 새벽 물안개 너머에서 묵묵히 기다리는 모습처럼, 말씀을 깊이 묵상하는 평안을 떠올려 보세요.",
+      chime: [440.0, 554.37, 659.25, 880.0]
+    }
+  ];
+
+  const found = new Set();
+  let hintSpot = null;
+  let hintUntil = 0;
+  let activeZoom = false;
+  let completeShown = false;
+
+  // Burst particles (gold petals / ripples)
+  const bursts = [];
+  function spawnBurst(x, y) {
+    for (let i = 0; i < 28; i++) {
+      const a = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.2;
+      const sp = 1.6 + Math.random() * 4.2;
+      bursts.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 0.8,
+        life: 1.0,
+        size: 2.5 + Math.random() * 4.0,
+        hue: Math.random() > 0.35 ? "#f8df8f" : "#fff9e0"
+      });
+    }
+    bursts.push({ type: "ring", x, y, r: 8, life: 1.0 });
+  }
+
+  // Ambient sparkles (윤슬) & drifting light motes
+  const sparkles = Array.from({ length: 46 }, (_, i) => ({
+    x: 390 + ((i * 97) % 720),
+    y: 460 + ((i * 53) % 235),
+    p: i * 1.37,
+    f: 2 + (i % 3),
+    s: 3 + (i % 4)
+  }));
+  const motes = Array.from({ length: 22 }, (_, i) => ({
+    x0: (i * 0.047 + 0.03) % 1,
+    y0: (i * 0.083 + 0.05) % 0.85,
+    r: 1.8 + (i % 3) * 0.9,
+    vx: 1 + (i % 2),
+    p: i * 0.9
+  }));
+
+  // Offscreen clean background
+  const bgImg = new Image();
+  let bgLoaded = false;
+  bgImg.onload = () => { bgLoaded = true; };
+  bgImg.src = "./bg.jpg";
+
+  // Helper to draw a realistic curved watercolor chaff wisp (쭉정이/겨)
+  function drawChaffWisp(x, y, angle, len, alpha, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+
+    // Soft pale-gold body curved like real wheat chaff
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.55, 1.5);
+    ctx.quadraticCurveTo(0, -len * 0.32, len * 0.6, -1.2);
+    ctx.quadraticCurveTo(0, -len * 0.06, -len * 0.55, 1.5);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(-len * 0.6, 0, len * 0.6, 0);
+    grad.addColorStop(0, "rgba(255, 250, 224, 0.35)");
+    grad.addColorStop(0.5, "rgba(255, 248, 214, 0.96)");
+    grad.addColorStop(1, "rgba(232, 206, 138, 0.72)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Crisp sunlit spine highlight
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.45, 0.8);
+    ctx.quadraticCurveTo(0, -len * 0.22, len * 0.48, -1.0);
+    ctx.strokeStyle = "rgba(255,255,240,0.85)";
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Exact 3 swirling chaff wisps near right bank/trees, rotating at SAME speed as mist (8s = 1 full cycle)
+  const chaff3 = [
+    { rx: 46, ry: 22, phase: 0.0, len: 22, size: 1.05 },
+    { rx: 64, ry: 28, phase: (Math.PI * 2) / 3, len: 19, size: 0.96 },
+    { rx: 32, ry: 16, phase: (Math.PI * 4) / 3, len: 16, size: 0.9 }
+  ];
+
+  // Offscreen small patches for super smooth 60fps hand / apple / branch / foreground wave animation
+  const startTime = performance.now();
+
+  function render(now) {
+    const sec = (now - startTime) / 1000;
+    const period = 8.0; // exact 8s mist cycle
+    const t = (sec % period) / period;
+    const ang = t * Math.PI * 2; // exact mist speed!
+
+    ctx.clearRect(0, 0, W, H);
+    if (bgLoaded) {
+      ctx.drawImage(bgImg, 0, 0, W, H);
+
+      // 1. Subtle branch sway patch (1/3 gentle intensity)
+      const swayX = Math.sin(ang) * 1.15;
+      const swayY = Math.cos(ang + 0.4) * 0.55;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(555, 290, 92, 68, -0.15, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(bgImg, 455, 215, 200, 150, 455 + swayX, 215 + swayY, 200, 150);
+      ctx.restore();
+
+      // 2. Child's raised hand gently reaching upward (2 smooth reaches per 8s)
+      const reach = 0.5 - 0.5 * Math.cos(ang * 2);
+      const handDy = -3.4 * reach;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(437, 405, 13, 15, -0.15, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(bgImg, 422, 388, 30, 34, 422, 388 + handDy, 30, 34);
+      ctx.restore();
+
+      // 3. Low red apple gently swinging right above child's hand
+      const appDx = Math.sin(ang * 2 + 0.3) * 1.5;
+      const appDy = -1.0 * reach;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(438, 382, 13, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(bgImg, 424, 368, 28, 28, 424 + appDx, 368 + appDy, 28, 28);
+      ctx.restore();
+
+      // 4. Tiny breathing shimmer over distant angler's fishing rod tip
+      const fishSway = Math.sin(ang * 1.5) * 1.2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(845, 405, 24, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(bgImg, 820, 380, 50, 50, 820 + fishSway * 0.4, 380 + fishSway * 0.6, 50, 50);
+      ctx.restore();
+
+      // 5. Foreground gentle horizontal water wave slices
+      for (let sy = 480; sy < H; sy += 6) {
+        const strength = Math.min(1, (sy - 480) / 180);
+        const dx = Math.sin(sy * 0.09 - ang * 2) * (1.8 * strength);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(280, sy, W - 280, 6);
+        ctx.clip();
+        ctx.drawImage(bgImg, 280, sy, W - 280, 6, 280 + dx, sy, W - 280, 6);
+        ctx.restore();
+      }
+    }
+
+    // 6. Soft drifting morning mist (1 full cycle per 8s)
+    const mistDrift = (t * W * 0.25) % 420;
+    for (let k = -1; k <= 3; k++) {
+      const mx = 460 + k * 340 + mistDrift;
+      const my = 365 + Math.sin(ang + k * 1.4) * 10;
+      const mg = ctx.createRadialGradient(mx, my, 12, mx, my, 190);
+      mg.addColorStop(0, "rgba(252, 246, 228, 0.14)");
+      mg.addColorStop(0.55, "rgba(248, 242, 222, 0.07)");
+      mg.addColorStop(1, "rgba(248, 242, 222, 0)");
+      ctx.fillStyle = mg;
+      ctx.fillRect(mx - 200, my - 120, 400, 240);
+    }
+
+    // 7. Sun sparkles on water (윤슬)
+    for (const s of sparkles) {
+      const tw = Math.pow(Math.max(0, Math.sin(ang * s.f + s.p)), 3);
+      if (tw < 0.06) continue;
+      const grad = ctx.createRadialGradient(s.x, s.y, 0.5, s.x, s.y, s.s * 2.6);
+      grad.addColorStop(0, `rgba(255, 250, 215, ${tw * 0.72})`);
+      grad.addColorStop(1, "rgba(255, 240, 185, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, s.s * 2.6, s.s * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 8. Soft left-to-right golden light motes (22)
+    for (const m of motes) {
+      const px = ((m.x0 + m.vx * t + 0.015 * Math.sin(ang + m.p)) % 1) * W;
+      const py = ((m.y0 + 0.025 * Math.cos(ang * 2 + m.p)) % 0.92) * H;
+      const vis = (0.4 + 0.6 * Math.sin(ang * 2 + m.p)) * 0.55;
+      if (vis < 0.05) continue;
+      const g = ctx.createRadialGradient(px, py, 0.2, px, py, m.r * 2.4);
+      g.addColorStop(0, `rgba(255, 244, 196, ${vis})`);
+      g.addColorStop(1, "rgba(255, 232, 160, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, m.r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 9. EXACTLY 3 REALISTIC SWIRLING CHAFF WISPS in right corner, rotating at exact mist speed (1 rev / 8s)
+    const cx = 1112, cy = 412;
+    // subtle spiral wind air shimmer behind the 3 chaff wisps
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = "rgba(255, 248, 218, 0.14)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i <= 26; i++) {
+      const a = ang + i * 0.22;
+      const rr = 14 + i * 2.0;
+      const px = Math.cos(a) * rr * 1.15;
+      const py = Math.sin(a) * rr * 0.45;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    for (const w of chaff3) {
+      const theta = ang + w.phase; // same speed as mist!
+      const px = cx + Math.cos(theta) * w.rx;
+      const py = cy + Math.sin(theta) * w.ry + Math.sin(ang * 2 + w.phase) * 7;
+      const tangent = theta + Math.PI * 0.5 + Math.sin(ang * 3 + w.phase) * 0.25;
+      const depth = 0.72 + 0.28 * Math.sin(theta);
+      drawChaffWisp(px, py, tangent, w.len, depth, w.size);
+    }
+
+    // 10. Subtle check ring for already found spots
+    for (const sp of spots) {
+      if (found.has(sp.id)) {
+        const pulse = 0.5 + 0.5 * Math.sin(ang * 2);
+        ctx.save();
+        ctx.strokeStyle = `rgba(248, 223, 143, ${0.32 + pulse * 0.28})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 11. Hint ripple if active
+    if (hintSpot && now < hintUntil) {
+      const p = (now % 900) / 900;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 240, 165, ${1 - p})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(hintSpot.x, hintSpot.y, 16 + p * 54, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 12. Click burst transition particles
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      if (b.type === "ring") {
+        b.r += 4.2;
+        b.life -= 0.032;
+        if (b.life <= 0) { bursts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 243, 190, ${b.life})`;
+        ctx.lineWidth = 3.5 * b.life;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vy += 0.06;
+        b.life -= 0.022;
+        if (b.life <= 0) { bursts.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = b.life;
+        ctx.fillStyle = b.hue;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.size * b.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  function zoomTo(spot) {
+    const ox = (spot.x / W) * 100;
+    const oy = (spot.y / H) * 100;
+    cameraEl.style.transformOrigin = `${ox}% ${oy}%`;
+    cameraEl.style.transform = `scale(${spot.zoom})`;
+    activeZoom = true;
+  }
+
+  function resetZoom() {
+    cameraEl.style.transformOrigin = "center center";
+    cameraEl.style.transform = "scale(1)";
+    activeZoom = false;
+  }
+
+  function updateUI() {
+    counterEl.textContent = `${found.size} / ${spots.length} 발견`;
+    for (let i = 0; i < spots.length; i++) {
+      dotsEl[i].classList.toggle("found", found.has(spots[i].id));
+    }
+    if (found.size === spots.length) {
+      statusText.textContent = "4곳 모두 발견 완료! 언제든 다시 눌러 감상할 수 있어요.";
+    } else {
+      statusText.textContent = `${spots.length - found.size}군데가 더 숨어 있어요. 살짝 움직이는 곳을 눌러 보세요!`;
+    }
+  }
+
+  function openSpotModal(sp) {
+    modalTag.textContent = sp.tag;
+    modalReward.textContent = sp.reward;
+    modalVerse.textContent = sp.verse;
+    modalNote.textContent = sp.note;
+    modalEl.classList.add("open");
+  }
+
+  function closeSpotModal() {
+    modalEl.classList.remove("open");
+    scrollOverlay.classList.remove("active");
+    clearTimeout(scrollTimer);
+    resetZoom();
+    if (found.size === spots.length && !completeShown) {
+      completeShown = true;
+      setTimeout(() => {
+        completeBanner.classList.add("open");
+        playBonusMelody();
+      }, 320);
+    }
+  }
+
+  canvas.addEventListener("click", (e) => {
+    if (modalEl.classList.contains("open")) {
+      closeSpotModal();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * W;
+    const cy = ((e.clientY - rect.top) / rect.height) * H;
+
+    let hit = null;
+    for (const sp of spots) {
+      const dist = Math.hypot(cx - sp.x, cy - sp.y);
+      if (dist <= sp.r) { hit = sp; break; }
+    }
+
+    if (hit) {
+      const isNew = !found.has(hit.id);
+      found.add(hit.id);
+      hintSpot = null;
+      spawnBurst(hit.x, hit.y);
+      playChime(hit.chime);
+      zoomTo(hit);
+      triggerScriptureScroll(
+        "✨ 숨은 움직임 발견 보상",
+        "여호와는 나의 목자시니<br/>내게 부족함이 없으리로다",
+        "시편 23편 1절 · " + hit.tag.replace(/^\S+\s+\d\/4\s*·\s*/, "")
+      );
+      openSpotModal(hit);
+      updateUI();
+      if (isNew) showToast(`발견! ${hit.tag.replace(/^\S+\s+\d\/4\s*·\s*/, "")}`);
+    } else {
+      spawnBurst(cx, cy);
+      showToast("여긴 조용하네요! 살짝 움직이는 곳을 찾아보세요 👀");
+    }
+  });
+
+  document.getElementById("modalClose").addEventListener("click", closeSpotModal);
+  document.getElementById("hintBtn").addEventListener("click", () => {
+    const remaining = spots.filter(s => !found.has(s.id));
+    if (remaining.length === 0) {
+      showToast("4군데를 모두 찾으셨어요! 🎉");
+      return;
+    }
+    hintSpot = remaining[0];
+    hintUntil = performance.now() + 2600;
+    showToast("반짝이는 물결 링을 톡 눌러 보세요!");
+  });
+  document.getElementById("soundBtn").addEventListener("click", (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+  });
+  document.getElementById("playBonus").addEventListener("click", () => {
+    playBonusMelody();
+    showToast("🎵 시편 1편 보너스 하프 멜로디 재생 중");
+  });
+  document.getElementById("closeComplete").addEventListener("click", () => {
+    completeBanner.classList.remove("open");
+    resetZoom();
+  });
+  document.getElementById("resetAll").addEventListener("click", () => {
+    found.clear();
+    completeShown = false;
+    completeBanner.classList.remove("open");
+    resetZoom();
+    updateUI();
+    showToast("처음부터 다시 찾아보세요!");
+  });
+})();
+</script>
+</body>
+</html>

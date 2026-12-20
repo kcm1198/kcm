@@ -1015,6 +1015,7 @@
   const reciteCta = document.getElementById("reciteCta");
   const reciteReset = document.getElementById("reciteReset");
   const reciteBarFill = document.getElementById("reciteBarFill");
+  const reciteBar = recitePanel.querySelector(".recite-bar");
   const audioStage = document.getElementById("audioStage");
   const audioBtns = audioStage.querySelector(".audio-btns");
   const audioFileInput = document.getElementById("audioFileInput");
@@ -1102,6 +1103,8 @@
   function renderRecitePanel() {
     const hideCount = BLANK_COUNTS[reciteStep];
     const hidden = new Set(blankOrder.slice(0, hideCount));
+    reciteVerse.style.display = "";
+    reciteBar.style.display = "";
     reciteVerse.innerHTML = VERSE_WORDS.map((w, i) => {
       if (hidden.has(i)) {
         const wEm = Math.max(2.4, Math.min(5.2, w.length * 0.92));
@@ -1158,6 +1161,9 @@
     reciteRoundEl.textContent = `암송 ${MAX_BLANK_STEP}단계 완료 · 전체 빈칸`;
     reciteSub.textContent = "🎨 거의 다 물들었어요! 오른쪽 아래 한 조각만 남았어요.";
     reciteCta.style.display = "none";
+    // 전체 빈칸 성구는 길어서 오디오 안내가 한 화면에 들어오도록 접어 둔다
+    reciteVerse.style.display = "none";
+    reciteBar.style.display = "none";
     audioStage.classList.add("show");
     audioBtns.style.display = "";
     audioStatus.classList.remove("warn");
@@ -1177,6 +1183,8 @@
     reciteBarFill.style.width = "0%";
     recitePct.textContent = "그림 0% 물듦";
     reciteCta.style.display = "";
+    reciteVerse.style.display = "";
+    reciteBar.style.display = "";
     audioStage.classList.remove("show");
     audioBtns.style.display = "";
     audioFileInput.disabled = false;

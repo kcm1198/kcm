@@ -832,15 +832,20 @@
   /* ── 채색 클로즈업 감상 모드 ── */
   .closeup-guide {
     display: none;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
-    line-height: 1.4;
+    line-height: 1.55;
     color: #f3ead3;
     text-align: center;
-    padding: 0 14px;
+    padding: 0 12px;
     letter-spacing: -0.01em;
+    word-break: keep-all;
+    max-width: 100%;
     text-shadow: 0 1px 8px rgba(0,0,0,0.55);
   }
+  .closeup-guide .cg-part,
+  .closeup-guide .cg-sep { white-space: nowrap; }
+  .closeup-guide .cg-sep { color: rgba(245, 216, 135, 0.75); }
   body.reveal-closeup { background: #0f120d; overflow: hidden; }
   body.reveal-closeup .app {
     background: #0f120d;
@@ -1074,16 +1079,19 @@
     }
     .stage-wrap.reciting .viewport {
       width: auto;
-      height: calc(100dvh - 92px);
-      max-width: 62vw;
+      height: min(calc(100dvh - 92px), calc(54vw * 9 / 16));
+      max-width: none;
       margin: 0;
+      border-radius: 8px;
     }
     .stage-wrap.reciting .recite-panel {
-      width: min(42vw, 420px);
+      width: min(40vw, 400px);
       max-height: calc(100dvh - 60px);
       overflow-y: auto;
       margin: 0;
       padding: 8px 10px;
+      flex: 0 1 auto;
+      min-width: 0;
     }
     .recite-head { margin-bottom: 3px; }
     .recite-round { font-size: 13px; }
@@ -1127,7 +1135,8 @@
     }
     html.kbd-open:not(.kbd-pic-show) .stage-wrap.reciting .viewport { display: none; }
     html.kbd-open .recite-panel {
-      width: 100%;
+      width: min(100%, 680px);
+      margin: 0 auto;
       max-height: none;
       overflow-y: auto;
       padding: 6px 9px 7px;
@@ -1616,7 +1625,20 @@
   });
 
   function setCloseupGuide(text) {
-    closeupGuide.textContent = text;
+    closeupGuide.textContent = "";
+    const parts = String(text).split(" · ");
+    parts.forEach((part, i) => {
+      if (i > 0) {
+        const sep = document.createElement("span");
+        sep.className = "cg-sep";
+        sep.textContent = " · ";
+        closeupGuide.appendChild(sep);
+      }
+      const span = document.createElement("span");
+      span.className = "cg-part";
+      span.textContent = part;
+      closeupGuide.appendChild(span);
+    });
   }
 
   function shuffleWords() {

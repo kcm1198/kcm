@@ -1414,6 +1414,7 @@
   let bgmFadeTimer = null;
   let playMode = null;      // "chain" | "voice" | null
   let pendingChain = false; // 암송이 끝나 곡 선택을 기다리는 상태
+  let playSeq = 0;          // 재생 시작마다 바뀌는 토큰(늦게 도착한 실패 안내 무시)
   voiceAudio.loop = false;
 
   function updateVoiceButtons() {
@@ -1432,6 +1433,7 @@
   }
 
   function stopAllAudio(silent) {
+    playSeq++;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     try { voiceAudio.pause(); } catch (e) {}
     try { voiceAudio.currentTime = 0; } catch (e) {}
@@ -1462,6 +1464,7 @@
 
   function playRecitationFirst() {
     if (!recAudioUrl) return;
+    const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     pendingChain = false;
     playMode = "chain";
@@ -1494,6 +1497,7 @@
     const p = voiceAudio.play();
     if (p && p.catch) {
       p.catch(() => {
+        if (seq !== playSeq) return;
         voicePlaying = false; playMode = null;
         bgmAudio.pause(); bgmAudio.volume = MUSIC_VOLUME;
         musicToggle.textContent = "▶ 재생";
@@ -1506,6 +1510,7 @@
 
   function playVoiceOnly() {
     if (!recAudioUrl) return;
+    const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     pendingChain = false;
     playMode = "voice";
@@ -1522,6 +1527,7 @@
     const p = voiceAudio.play();
     if (p && p.catch) {
       p.catch(() => {
+        if (seq !== playSeq) return;
         voicePlaying = false; playMode = null;
         updateVoiceButtons();
         voiceStatus.classList.add("warn");
@@ -1531,6 +1537,7 @@
   }
 
   function playMusicOnly() {
+    const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     try { voiceAudio.pause(); } catch (e) {}
     voicePlaying = false; playMode = null; pendingChain = false;
@@ -1549,6 +1556,7 @@
     bgmAudio.play().then(() => {
       musicToggle.textContent = "⏸ 일시정지";
     }).catch(() => {
+      if (seq !== playSeq) return;
       musicToggle.textContent = "▶ 재생";
       voiceStatus.classList.add("warn");
       voiceStatus.textContent = "음악 재생이 막혔어요. [🎵 음악만 듣기]를 다시 눌러 주세요.";
@@ -1575,10 +1583,15 @@
     if (!bgmAudio.src || bgmAudio.src.indexOf(info.file) === -1) bgmAudio.src = info.file;
     bgmAudio.muted = !soundOn;
     if (bgmAudio.paused) {
+      const seq = playSeq;
       bgmAudio.volume = 0.12;
       const bp = bgmAudio.play();
       if (bp && bp.then) {
-        bp.then(() => fadeBgmTo(MUSIC_VOLUME, 1500)).catch(() => {
+        bp.then(() => {
+          if (seq !== playSeq) return;
+          fadeBgmTo(MUSIC_VOLUME, 1500);
+        }).catch(() => {
+          if (seq !== playSeq) return;
           voiceStatus.classList.add("warn");
           voiceStatus.textContent = "음악 재생이 막혔어요. [🎵 음악만 듣기]를 눌러 주세요.";
         });
@@ -1994,6 +2007,7 @@
   function playTrack(key) {
     const info = TRACKS[key];
     if (!info) return;
+    const seq = ++playSeq;
     currentTrackKey = key;
     document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === key));
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
@@ -2008,9 +2022,11 @@
     bgmAudio.muted = !soundOn;
     bgmAudio.volume = chaining ? 0.12 : MUSIC_VOLUME;
     bgmAudio.play().then(() => {
+      if (seq !== playSeq) return;
       musicToggle.textContent = "⏸ 일시정지";
       if (chaining) fadeBgmTo(MUSIC_VOLUME, 1500);
     }).catch(() => {
+      if (seq !== playSeq) return;
       musicToggle.textContent = "▶ 재생";
       if (chaining) {
         voiceStatus.classList.add("warn");

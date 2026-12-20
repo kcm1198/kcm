@@ -231,25 +231,75 @@
   .complete-banner {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at center, rgba(245,216,135,0.18), rgba(15,18,14,0.82));
+    background: transparent;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    padding: 18px;
+    padding: 12px 14px 16px;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.4s ease;
+    transition: opacity 0.35s ease;
     z-index: 50;
   }
-  .complete-banner.open { opacity: 1; pointer-events: auto; }
+  .complete-banner.open { opacity: 1; pointer-events: none; }
   .complete-box {
-    background: rgba(22, 27, 20, 0.94);
+    background: rgba(20, 25, 18, 0.86);
+    backdrop-filter: blur(8px);
     border: 1.5px solid rgba(245, 216, 135, 0.72);
     border-radius: 18px;
-    padding: 20px 22px;
-    width: min(92%, 380px);
+    padding: 10px 18px 16px;
+    width: min(94%, 380px);
     text-align: center;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    pointer-events: auto;
+    touch-action: none;
+    will-change: transform;
+  }
+  .drag-handle-wrap {
+    padding: 4px 0 8px;
+    cursor: grab;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .drag-handle-wrap:active { cursor: grabbing; }
+  .drag-handle {
+    width: 44px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.65);
+  }
+  .drag-hint {
+    font-size: 10.5px;
+    color: rgba(245, 216, 135, 0.78);
+  }
+  .paint-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 22px;
+    pointer-events: none;
+    z-index: 35;
+    transition: opacity 0.45s ease;
+  }
+  .paint-overlay.hidden { opacity: 0; pointer-events: none; }
+  .paint-cta {
+    pointer-events: auto;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 999px;
+    background: rgba(24, 29, 20, 0.86);
+    border: 1.5px solid #f5d887;
+    color: #fff3c7;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    cursor: pointer;
+    backdrop-filter: blur(6px);
   }
   .complete-box h2 {
     font-size: 18px;
@@ -422,8 +472,16 @@
         </div>
       </div>
 
+      <div class="paint-overlay" id="paintOverlay">
+        <button class="paint-cta" id="paintBtn">🎨 수채화로 물들이기 (시편 1편 시작)</button>
+      </div>
+
       <div class="complete-banner" id="completeBanner">
-        <div class="complete-box">
+        <div class="complete-box" id="completeBox">
+          <div class="drag-handle-wrap" id="dragHandle">
+            <div class="drag-handle"></div>
+            <div class="drag-hint">손가락으로 위·아래로 쓱 밀어 이동</div>
+          </div>
           <h2>✨ 숨은 움직임 4개 모두 발견!</h2>
           <p>
             축하해요! 원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>
@@ -444,8 +502,9 @@
             </button>
           </div>
           <div class="complete-btns">
+            <button id="replaySketch">↩ 스케치부터</button>
             <button id="resetAll">다시 찾기</button>
-            <button id="closeComplete">그림만 감상하기</button>
+            <button id="closeComplete">닫기</button>
           </div>
         </div>
       </div>
@@ -644,11 +703,48 @@
     p: i * 0.9
   }));
 
-  // Offscreen clean background
+  // Offscreen clean background & pencil sketch for Phase 1 watercolor reveal
   const bgImg = new Image();
   let bgLoaded = false;
   bgImg.onload = () => { bgLoaded = true; };
   bgImg.src = "./bg.jpg";
+
+  const sketchImg = new Image();
+  let sketchLoaded = false;
+  sketchImg.onload = () => { sketchLoaded = true; };
+  sketchImg.src = "./sketch.jpg";
+
+  const sketchCanvas = document.createElement("canvas");
+  sketchCanvas.width = W;
+  sketchCanvas.height = H;
+  const sctx = sketchCanvas.getContext("2d");
+
+  // Phase 1 state: "sketch" -> "painting" -> "live"
+  let phase = "sketch";
+  let paintStart = 0;
+  let revealProg = 0;
+  const PAINT_DUR = 5200;
+  const bloomSeeds = [
+    { x: 430, y: 310, r: 460, d: 0.00 },
+    { x: 640, y: 200, r: 520, d: 0.14 },
+    { x: 260, y: 450, r: 440, d: 0.24 },
+    { x: 860, y: 390, r: 490, d: 0.34 },
+    { x: 1110, y: 410, r: 420, d: 0.44 },
+    { x: 640, y: 560, r: 560, d: 0.50 },
+    { x: 640, y: 360, r: 920, d: 0.62 }
+  ];
+  const paintOverlay = document.getElementById("paintOverlay");
+  const paintBtn = document.getElementById("paintBtn");
+
+  function startWatercolorReveal() {
+    if (phase !== "sketch") return;
+    phase = "painting";
+    paintStart = performance.now();
+    paintOverlay.classList.add("hidden");
+    playChime([392.0, 493.88, 587.33, 783.99]);
+    statusText.textContent = "수채화 물감이 번져가고 있어요… ✨";
+  }
+  paintBtn.addEventListener("click", startWatercolorReveal);
 
   // Helper to draw a realistic curved watercolor chaff wisp (쭉정이/겨)
   function drawChaffWisp(x, y, angle, len, alpha, scale = 1) {
@@ -881,6 +977,7 @@
       }
     }
 
+    applySketchRevealOverlay(now);
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);
@@ -941,6 +1038,13 @@
   }
 
   canvas.addEventListener("click", (e) => {
+    if (phase === "sketch") {
+      startWatercolorReveal();
+      return;
+    }
+    if (phase === "painting") {
+      return;
+    }
     if (modalEl.classList.contains("open")) {
       closeSpotModal();
       return;
@@ -1049,6 +1153,82 @@
     completeBanner.classList.add("open");
   });
 
+  // Overlay watercolor reveal mask (sketch -> color bloom) when in Phase 1
+  function applySketchRevealOverlay(now) {
+    if (phase === "live" || !sketchLoaded) return;
+    if (phase === "sketch") {
+      ctx.save();
+      ctx.drawImage(sketchCanvas.width === W ? sketchImg : sketchImg, 0, 0, W, H);
+      ctx.restore();
+      return;
+    }
+    revealProg = Math.min(1, (now - paintStart) / PAINT_DUR);
+    sctx.globalCompositeOperation = "source-over";
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(sketchImg, 0, 0, W, H);
+    sctx.globalCompositeOperation = "destination-out";
+    for (const s of bloomSeeds) {
+      const local = Math.max(0, Math.min(1, (revealProg - s.d) / 0.36));
+      if (local <= 0) continue;
+      const eased = 1 - Math.pow(1 - local, 2.3);
+      const rad = s.r * eased;
+      const g = sctx.createRadialGradient(s.x, s.y, rad * 0.45, s.x, s.y, rad);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      sctx.fillStyle = g;
+      sctx.beginPath();
+      sctx.arc(s.x, s.y, rad, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    sctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(sketchCanvas, 0, 0, W, H);
+    if (revealProg >= 1) {
+      phase = "live";
+      statusText.textContent = "완성! 그림 속 살짝 움직이는 곳 4군데를 찾아 톡 눌러 보세요!";
+      showToast("🎨 수채화 완성! 이제 숨은 움직임 4곳을 찾아보세요!");
+    }
+  }
+
+  // Draggable complete box (vertical touch/mouse drag so background & scripture scroll stay clear)
+  const completeBox = document.getElementById("completeBox");
+  const dragHandle = document.getElementById("dragHandle");
+  let dragStartY = 0, boxOffsetY = 0, dragging = false;
+  function onDragStart(clientY) {
+    dragging = true;
+    dragStartY = clientY - boxOffsetY;
+  }
+  function onDragMove(clientY) {
+    if (!dragging) return;
+    const raw = clientY - dragStartY;
+    boxOffsetY = Math.max(-window.innerHeight * 0.58, Math.min(140, raw));
+    completeBox.style.transform = `translateY(${boxOffsetY}px)`;
+  }
+  function onDragEnd() { dragging = false; }
+  dragHandle.addEventListener("pointerdown", (e) => {
+    dragHandle.setPointerCapture(e.pointerId);
+    onDragStart(e.clientY);
+  });
+  dragHandle.addEventListener("pointermove", (e) => onDragMove(e.clientY));
+  dragHandle.addEventListener("pointerup", onDragEnd);
+  dragHandle.addEventListener("pointercancel", onDragEnd);
+
+  document.getElementById("replaySketch").addEventListener("click", () => {
+    bgmAudio.pause();
+    musicBar.classList.remove("open");
+    musicOpenBtn.style.display = "none";
+    found.clear();
+    completeShown = false;
+    completeBanner.classList.remove("open");
+    boxOffsetY = 0;
+    completeBox.style.transform = "translateY(0px)";
+    resetZoom();
+    updateUI();
+    phase = "sketch";
+    revealProg = 0;
+    paintOverlay.classList.remove("hidden");
+    statusText.textContent = "버튼을 눌러 흑백 스케치를 수채화로 물들여 보세요!";
+  });
+
   document.getElementById("closeComplete").addEventListener("click", () => {
     musicOpenBtn.style.display = "";
     completeBanner.classList.remove("open");
@@ -1061,6 +1241,8 @@
     found.clear();
     completeShown = false;
     completeBanner.classList.remove("open");
+    boxOffsetY = 0;
+    completeBox.style.transform = "translateY(0px)";
     resetZoom();
     updateUI();
     showToast("처음부터 다시 찾아보세요!");

@@ -268,6 +268,66 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+  .track-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 14px;
+  }
+  .track-btn {
+    width: 100%;
+    text-align: left;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(245, 216, 135, 0.10);
+    border: 1px solid rgba(245, 216, 135, 0.38);
+    color: #f8efd6;
+    font-size: 13px;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .track-btn:hover, .track-btn.active {
+    background: rgba(245, 216, 135, 0.28);
+    border-color: #f5d887;
+  }
+  .track-btn b { display: block; color: #ffe7a3; font-size: 14px; }
+  .track-btn span { color: #d9d0b8; font-size: 11.5px; }
+
+  .music-bar {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(18, 22, 16, 0.88);
+    border: 1px solid rgba(245, 216, 135, 0.55);
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45);
+    z-index: 40;
+    max-width: calc(100% - 20px);
+    backdrop-filter: blur(6px);
+  }
+  .music-bar.open { display: flex; }
+  .music-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #ffe8a8;
+    white-space: nowrap;
+  }
+  .music-bar button {
+    padding: 4px 9px;
+    font-size: 12px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.16);
+    border: 1px solid rgba(245, 216, 135, 0.45);
+    color: #f8efd6;
+    cursor: pointer;
+    white-space: nowrap;
+  }
 
   /* Cinematic bottom-to-top scrolling scripture reward */
   .scroll-overlay {
@@ -366,23 +426,44 @@
         <div class="complete-box">
           <h2>✨ 숨은 움직임 4개 모두 발견!</h2>
           <p>
-            축하해요! 움직이는 장면 4곳을 모두 찾았어요.<br/>
-            보상으로 <b>시편 1편 황금 묵상 배지</b>와<br/>
-            <b>보너스 하프 경음악</b>이 열렸어요.
+            축하해요! 원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>
+            살아 움직이는 그림을 보는 동안 노래가 흘러요.
           </p>
+          <div class="track-grid">
+            <button class="track-btn" data-track="20s">
+              <b>🎧 20대 · 로파이 어쿠스틱 CCM</b>
+              <span>부드러운 일렉피아노 · 힐링 보컬 (45초 반복)</span>
+            </button>
+            <button class="track-btn" data-track="40s">
+              <b>🎹 40~50대 · 피아노 발라드 CCM</b>
+              <span>은혜로운 피아노 · 어쿠스틱 보컬 (45초 반복)</span>
+            </button>
+            <button class="track-btn" data-track="60s">
+              <b>🎻 60대+ · 첼로·바이올린 경음악</b>
+              <span>보컬 없는 평안한 찬양 연주곡 (44초 반복)</span>
+            </button>
+          </div>
           <div class="complete-btns">
-            <button id="playBonus" class="primary">🎵 보너스 경음악 듣기</button>
             <button id="resetAll">다시 찾기</button>
-            <button id="closeComplete">그림 감상하기</button>
+            <button id="closeComplete">그림만 감상하기</button>
           </div>
         </div>
       </div>
+
+      <div class="music-bar" id="musicBar">
+        <span class="music-title" id="musicTitle">🎵 음악 대기 중</span>
+        <button id="musicToggle">⏸ 일시정지</button>
+        <button id="musicSwitch">🎼 곡 변경</button>
+        <button id="musicClose">✕</button>
+      </div>
+      <audio id="bgmAudio" loop preload="none"></audio>
     </div>
   </div>
 
   <div class="bottombar">
     <div class="hint-text" id="statusText">그림 속 살짝 움직이는 곳 4군데를 찾아 톡 눌러 보세요!</div>
     <div class="btns">
+      <button id="musicOpenBtn" style="display:none;">🎵 찬양 선택</button>
       <button id="hintBtn">💡 힌트</button>
       <button id="soundBtn">🔊 소리 켜짐</button>
     </div>
@@ -908,17 +989,75 @@
   });
   document.getElementById("soundBtn").addEventListener("click", (e) => {
     soundOn = !soundOn;
+    bgmAudio.muted = !soundOn;
     e.currentTarget.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
   });
-  document.getElementById("playBonus").addEventListener("click", () => {
-    playBonusMelody();
-    showToast("🎵 시편 1편 보너스 하프 멜로디 재생 중");
+
+  const TRACKS = {
+    "20s": { file: "track-20s.mp3", label: "🎧 20대 로파이 CCM" },
+    "40s": { file: "track-40s.mp3", label: "🎹 40~50대 피아노 CCM" },
+    "60s": { file: "track-60s.mp3", label: "🎻 60대+ 현악 경음악" },
+  };
+  const bgmAudio = document.getElementById("bgmAudio");
+  const musicBar = document.getElementById("musicBar");
+  const musicTitle = document.getElementById("musicTitle");
+  const musicToggle = document.getElementById("musicToggle");
+  const musicOpenBtn = document.getElementById("musicOpenBtn");
+  let currentTrackKey = null;
+
+  function playTrack(key) {
+    const info = TRACKS[key];
+    if (!info) return;
+    currentTrackKey = key;
+    document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === key));
+    bgmAudio.src = info.file;
+    bgmAudio.muted = !soundOn;
+    bgmAudio.volume = 0.85;
+    bgmAudio.play().then(() => {
+      musicToggle.textContent = "⏸ 일시정지";
+    }).catch(() => {
+      musicToggle.textContent = "▶ 재생";
+    });
+    musicTitle.textContent = info.label;
+    musicBar.classList.add("open");
+    musicOpenBtn.style.display = "";
+    completeBanner.classList.remove("open");
+    resetZoom();
+    showToast(`${info.label} 재생 중 — 그림과 함께 감상하세요!`);
+  }
+
+  document.querySelectorAll(".track-btn").forEach(btn => {
+    btn.addEventListener("click", () => playTrack(btn.dataset.track));
   });
+  musicToggle.addEventListener("click", () => {
+    if (bgmAudio.paused) {
+      bgmAudio.play();
+      musicToggle.textContent = "⏸ 일시정지";
+    } else {
+      bgmAudio.pause();
+      musicToggle.textContent = "▶ 재생";
+    }
+  });
+  document.getElementById("musicSwitch").addEventListener("click", () => {
+    completeBanner.classList.add("open");
+  });
+  document.getElementById("musicClose").addEventListener("click", () => {
+    bgmAudio.pause();
+    musicBar.classList.remove("open");
+  });
+  musicOpenBtn.addEventListener("click", () => {
+    completeBanner.classList.add("open");
+  });
+
   document.getElementById("closeComplete").addEventListener("click", () => {
+    musicOpenBtn.style.display = "";
     completeBanner.classList.remove("open");
     resetZoom();
   });
   document.getElementById("resetAll").addEventListener("click", () => {
+    bgmAudio.pause();
+    musicBar.classList.remove("open");
+    musicOpenBtn.style.display = "none";
     found.clear();
     completeShown = false;
     completeBanner.classList.remove("open");

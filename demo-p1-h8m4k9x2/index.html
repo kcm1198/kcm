@@ -818,6 +818,77 @@
   }
   .recite-head-btns { display: flex; align-items: center; gap: 6px; }
   .kbd-pic-toggle { display: none; }
+
+  /* 하단 버튼 묶음은 항상 오른쪽 정렬(안내 문구가 숨는 암송 단계에서도 좌측에 뜨지 않게) */
+  .btns { margin-left: auto; }
+
+  /* ── 시작(스케치) 화면: 그림 아래 캡션 + 시작 버튼, 남는 높이는 수직 중앙 균형 ── */
+  .paint-overlay {
+    position: static;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 2px 14px 0;
+    pointer-events: none;
+    z-index: 35;
+  }
+  .paint-overlay.hidden { display: none; }
+  .paint-copy { text-align: center; }
+  .paint-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #f8efd6;
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+  .paint-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: #cdc6b3;
+    margin-top: 3px;
+    word-break: keep-all;
+  }
+  .paint-cta { margin-top: 2px; }
+  body.p-sketch .stage-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: center;
+    justify-content: safe center;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0 12px;
+  }
+  @media (max-width: 600px) {
+    body.p-sketch .paint-title { font-size: 19px; }
+    body.p-sketch .paint-desc { font-size: 13.5px; }
+    body.p-sketch .paint-cta { font-size: 16px; padding: 14px 22px; }
+  }
+
+  /* ── 암송 단계: 안내 토스트는 그림 위가 아니라 화면 하단(하단 바 위)에 표시 ── */
+  .stage-wrap.reciting .toast {
+    position: fixed;
+    top: auto;
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(8px);
+    max-width: calc(100vw - 16px);
+    z-index: 60;
+  }
+  .stage-wrap.reciting .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* 세로 모드 암송: 그림+패널을 남는 높이 안에 수직 균형으로 */
+  @media (orientation: portrait) {
+    body.p-recite .stage-wrap.reciting,
+    body.p-audio .stage-wrap.reciting,
+    body.p-finalizing .stage-wrap.reciting {
+      flex: 1 1 auto;
+      min-height: 0;
+      justify-content: center;
+      justify-content: safe center;
+    }
+  }
   .recite-verse.grid4 {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1107,71 +1178,182 @@
     .audio-title { font-size: 14px; }
     .audio-desc { font-size: 12px; }
     .audio-btn { padding: 8px 6px; font-size: 13px; }
+
+    /* 가로 시작 화면: 그림을 세로 가용 높이에 맞춰 최대한 크게 + 시작 버튼은 하단 가장자리(그림 밖)로 */
+    body.p-sketch .stage-wrap { padding: 2px 6px 2px; gap: 4px; }
+    body.p-sketch .viewport {
+      height: calc(100dvh - 22px - 30px - 6px);
+      max-width: calc(100vw - 12px);
+    }
+    body.p-sketch .paint-overlay {
+      position: fixed;
+      left: 10px;
+      bottom: calc(3px + env(safe-area-inset-bottom, 0px));
+      transform: none;
+      flex-direction: row;
+      padding: 0;
+      gap: 0;
+      z-index: 60;
+    }
+    body.p-sketch .paint-copy { display: none; }
+    body.p-sketch .paint-cta {
+      margin: 0;
+      pointer-events: auto;
+      padding: 4px 12px;
+      font-size: 11.5px;
+      line-height: 1.3;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    body.p-sketch #statusText { display: none; }
+
+    /* 암송 단계 토스트는 하단 바 바로 위 */
+    .stage-wrap.reciting .toast {
+      bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+      font-size: 11px;
+      padding: 5px 12px;
+    }
   }
 
-  /* ── 가상 키보드 올라온 타이핑 화면 (max-height 580 + html.kbd-open) ── */
-  @media (max-height: 580px) {
-    html.kbd-open .topbar,
-    html.kbd-open .bottombar,
-    html.kbd-open .voice-bar { display: none !important; }
-    html.kbd-open .app { height: 100dvh; overflow: hidden; }
-    html.kbd-open .stage-wrap {
-      padding: 3px 4px 4px;
-      gap: 4px;
-      height: 100dvh;
-      overflow: hidden;
-      justify-content: flex-start;
-    }
+  /* ── 진짜 가상 키보드 열림: JS가 (입력칸 포커스 + 높이 급감)으로 판정한 html.kbd-open 에만 적용 ── */
+  html.kbd-open .topbar,
+  html.kbd-open .bottombar,
+  html.kbd-open .voice-bar,
+  html.kbd-open .toast,
+  html.kbd-open .paint-overlay,
+  html.kbd-open .modal-card,
+  html.kbd-open .music-bar { display: none !important; }
+  html.kbd-open .app { height: var(--kbd-h, 100dvh); overflow: hidden; }
+  html.kbd-open .stage-wrap {
+    padding: 3px 4px 4px;
+    gap: 4px;
+    height: var(--kbd-h, 100dvh);
+    overflow: hidden;
+    justify-content: flex-start;
+  }
+  html.kbd-open .recite-panel {
+    width: min(100%, 680px);
+    margin: 0 auto;
+    max-height: none;
+    overflow-y: auto;
+    padding: 6px 9px 7px;
+    border-radius: 12px;
+    gap: 1px;
+    -webkit-overflow-scrolling: touch;
+  }
+  html.kbd-open .recite-head { margin-bottom: 1px; flex-wrap: nowrap; }
+  html.kbd-open .recite-round { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.kbd-open .recite-reset { font-size: 11px; padding: 3px 8px; }
+  html.kbd-open .recite-ref { font-size: 11px; margin-bottom: 2px; }
+  html.kbd-open .recite-pct { font-size: 10.5px; padding: 2px 7px; }
+  html.kbd-open .recite-verse { font-size: 15px; line-height: 1.38; margin-bottom: 3px; }
+  html.kbd-open .recite-verse.grid4 { font-size: 14px; row-gap: 2px; line-height: 1.3; }
+  html.kbd-open .recite-verse .blank-input {
+    font-size: 13px;
+    height: 1.85em;
+    padding: 1px 3px;
+    margin: 1px 0;
+    min-width: 3em;
+    border-radius: 6px;
+  }
+  html.kbd-open .recite-verse.grid4 .blank-input { font-size: 13px; height: 1.85em; }
+  html.kbd-open .recite-bar { height: 4px; margin-bottom: 4px; }
+  html.kbd-open .recite-sub { display: none !important; }
+  html.kbd-open .recite-feedback { font-size: 12px; margin: 0 0 2px; }
+  html.kbd-open .recite-actions { gap: 6px; }
+  html.kbd-open .recite-cta { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
+  html.kbd-open .recite-hint-btn { padding: 6px 9px; font-size: 12px; border-radius: 10px; }
+  html.kbd-open .audio-stage { gap: 5px; }
+  html.kbd-open .audio-title { font-size: 14px; }
+  html.kbd-open .audio-desc { font-size: 12.5px; }
+  html.kbd-open .audio-btn { padding: 7px 6px; font-size: 13px; }
+
+  /* 세로 + 진짜 키보드: 작은 16:9 그림(약 110~160px) + 암송 패널을 남는 높이에 함께 (거대 검은 공백 없음) */
+  @media (orientation: portrait) {
+    html.kbd-open .kbd-pic-toggle { display: inline-block; }
     html.kbd-open .stage-wrap.reciting {
       flex-direction: column;
       align-items: center;
+      justify-content: flex-start;
       padding: 3px 4px 4px;
       gap: 4px;
+      height: var(--kbd-h, 100dvh);
     }
     html.kbd-open .stage-wrap.reciting .viewport {
-      width: 120px;
-      height: auto;
-      max-width: 120px;
+      display: block;
+      width: auto;
+      height: clamp(110px, 28dvh, 160px);
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
       border-radius: 7px;
       box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      flex: 0 0 auto;
     }
-    html.kbd-open:not(.kbd-pic-show) .stage-wrap.reciting .viewport { display: none; }
-    html.kbd-open .recite-panel {
-      width: min(100%, 680px);
-      margin: 0 auto;
+    html.kbd-open.kbd-pic-hide .stage-wrap.reciting .viewport { display: none; }
+    html.kbd-open .stage-wrap.reciting .recite-panel {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: none;
       max-height: none;
+      margin: 0;
       overflow-y: auto;
-      padding: 6px 9px 7px;
-      border-radius: 12px;
-      gap: 1px;
     }
-    html.kbd-open .recite-head { margin-bottom: 1px; }
-    html.kbd-open .recite-round { font-size: 13px; }
-    html.kbd-open .recite-reset { font-size: 11px; padding: 3px 8px; }
-    html.kbd-open .kbd-pic-toggle { display: inline-block; }
-    html.kbd-open .recite-ref { font-size: 11px; margin-bottom: 2px; }
-    html.kbd-open .recite-pct { font-size: 10.5px; padding: 2px 7px; }
-    html.kbd-open .recite-verse { font-size: 15px; line-height: 1.38; margin-bottom: 3px; }
-    html.kbd-open .recite-verse.grid4 { font-size: 14px; row-gap: 2px; line-height: 1.3; }
+  }
+
+  /* 가로 + 진짜 키보드: 그림·바·배지 숨기고 초슬림 암송 패널만 (vv 높이 140~180px 안에 입력칸 + 확인 버튼) */
+  @media (orientation: landscape) {
+    html.kbd-open .stage-wrap {
+      align-items: stretch;
+      justify-content: flex-start;
+      padding: 2px 6px;
+      gap: 0;
+      height: var(--kbd-h, 100dvh);
+    }
+    html.kbd-open .stage-wrap.reciting {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 2px 6px;
+      gap: 0;
+      height: var(--kbd-h, 100dvh);
+    }
+    html.kbd-open .stage-wrap.reciting .viewport { display: none !important; }
+    html.kbd-open .recite-panel {
+      width: 100%;
+      max-width: none;
+      max-height: 100%;
+      flex: 0 1 auto;
+      min-height: 0;
+      margin: 0;
+      padding: 4px 8px 5px;
+      border-radius: 10px;
+      overflow-y: auto;
+    }
+    html.kbd-open .recite-head { margin-bottom: 0; }
+    html.kbd-open .recite-round { font-size: 12.5px; }
+    html.kbd-open .recite-reset { font-size: 10.5px; padding: 2px 7px; }
+    html.kbd-open .recite-ref { display: none; }
+    html.kbd-open .recite-bar { display: none; }
+    html.kbd-open .recite-verse { font-size: 14px; line-height: 1.32; margin-bottom: 2px; }
+    html.kbd-open .recite-verse.grid4 { font-size: 13px; row-gap: 1px; line-height: 1.25; }
     html.kbd-open .recite-verse .blank-input {
-      font-size: 13px;
-      height: 1.85em;
-      padding: 1px 3px;
-      margin: 1px 0;
+      font-size: 12.5px;
+      height: 1.7em;
+      padding: 0 3px;
+      margin: 0 1px;
       min-width: 3em;
-      border-radius: 6px;
+      border-radius: 5px;
     }
-    html.kbd-open .recite-verse.grid4 .blank-input { font-size: 13px; height: 1.85em; }
-    html.kbd-open .recite-bar { height: 4px; margin-bottom: 4px; }
-    html.kbd-open .recite-sub { display: none !important; }
-    html.kbd-open .recite-feedback { font-size: 12px; margin: 0 0 2px; }
+    html.kbd-open .recite-verse.grid4 .blank-input { font-size: 12.5px; height: 1.7em; }
+    html.kbd-open .recite-feedback { font-size: 11.5px; line-height: 1.25; margin: 0 0 1px; }
     html.kbd-open .recite-actions { gap: 6px; }
-    html.kbd-open .recite-cta { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
-    html.kbd-open .recite-hint-btn { padding: 6px 9px; font-size: 12px; border-radius: 10px; }
-    html.kbd-open .audio-stage { gap: 5px; }
-    html.kbd-open .audio-title { font-size: 14px; }
-    html.kbd-open .audio-desc { font-size: 12.5px; }
-    html.kbd-open .audio-btn { padding: 7px 6px; font-size: 13px; }
+    html.kbd-open .recite-cta { padding: 4px 10px; font-size: 13.5px; border-radius: 8px; }
+    html.kbd-open .recite-hint-btn { padding: 4px 8px; font-size: 11.5px; border-radius: 8px; }
+    html.kbd-open .audio-stage { gap: 4px; }
+    html.kbd-open .audio-title { font-size: 13px; }
+    html.kbd-open .audio-desc { font-size: 11.5px; }
+    html.kbd-open .audio-btn { padding: 5px 6px; font-size: 12px; }
   }
 
   /* ── ⛶ 꽉 찬 화면 버튼 & 몰입 전체화면 (body.immersive-full) ── */
@@ -1225,7 +1407,8 @@
     display: none;
     position: fixed;
     left: 50%;
-    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
     transform: translateX(-50%);
     padding: 7px 15px;
     border-radius: 999px;
@@ -1343,10 +1526,14 @@
           <div class="scroll-sub" id="scrollSub">시편 23편 1절</div>
         </div>
       </div>
+    </div>
 
-      <div class="paint-overlay" id="paintOverlay">
-        <button class="paint-cta" id="paintBtn">🎨 암송하며 수채화 물들이기 (시편 1편 시작)</button>
+    <div class="paint-overlay" id="paintOverlay">
+      <div class="paint-copy">
+        <div class="paint-title">시편 1편 1절 · 수채화 암송</div>
+        <div class="paint-desc">말씀을 암송할 때마다 스케치에 수채화가 번져요</div>
       </div>
+      <button class="paint-cta" id="paintBtn">🎨 암송하며 수채화 물들이기 (시편 1편 시작)</button>
     </div>
 
     <div class="closeup-guide" id="closeupGuide"></div>
@@ -1374,14 +1561,14 @@
       <div class="recite-head">
         <div class="recite-round" id="reciteRound">암송 시작 · 전체 글씨</div>
         <div class="recite-head-btns">
-          <button class="recite-reset kbd-pic-toggle" id="kbdPicToggle" type="button">🖼 그림 보기</button>
+          <button class="recite-reset kbd-pic-toggle" id="kbdPicToggle" type="button">🖼 그림 숨기기</button>
           <button class="recite-reset" id="reciteReset" type="button">↩ 처음부터</button>
         </div>
       </div>
       <div class="recite-ref">📖 시편 1편 1절 <span class="recite-pct" id="recitePct">그림 0% 물듦</span></div>
       <div class="recite-verse" id="reciteVerse"></div>
       <div class="recite-bar"><div class="recite-bar-fill" id="reciteBarFill"></div></div>
-      <div class="recite-sub" id="reciteSub">글씨가 전부 보여요. 소리 내어 암송한 뒤 [첫 빈칸 도전하기 →]를 눌러 주세요.</div>
+      <div class="recite-sub" id="reciteSub">글씨가 전부 보여요. 소리 내어 읽은 뒤 아래 버튼을 눌러 주세요.</div>
       <div class="recite-feedback" id="reciteFeedback"></div>
       <div class="recite-actions" id="reciteActions">
         <button class="recite-hint-btn" id="reciteHintBtn" type="button" aria-pressed="false">💡 첫 글자 힌트</button>
@@ -1748,21 +1935,78 @@
     updateKeyboardMode();
   }
 
-  function updateKeyboardMode() {
-    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
-    const typing = phase === "recite" && reciteStep >= 1 && !closeupMode && !immersiveFull;
-    const on = typing && vh <= 580;
-    document.documentElement.classList.toggle("kbd-open", on);
-    if (!on) document.documentElement.classList.remove("kbd-pic-show");
-    if (kbdPicToggle) kbdPicToggle.textContent = document.documentElement.classList.contains("kbd-pic-show") ? "🖼 그림 숨기기" : "🖼 그림 보기";
+  // ── 진짜 가상 키보드 감지: orientation별 기준 높이 대비 130px 이상(또는 비율 이하) 줄고, 입력칸에 포커스가 있을 때만 kbd-open ──
+  const baseHeightByOrient = { portrait: 0, landscape: 0 };
+  function currentOrient() {
+    return window.innerWidth > window.innerHeight ? "landscape" : "portrait";
   }
-  window.addEventListener("resize", updateKeyboardMode);
-  if (window.visualViewport) window.visualViewport.addEventListener("resize", updateKeyboardMode);
+  function currentViewportHeight() {
+    return (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+  }
+  function isTypingElement(el) {
+    if (!el) return false;
+    if (el.classList && el.classList.contains("blank-input")) return true;
+    const tag = (el.tagName || "").toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA";
+  }
+  function rememberBaseHeight() {
+    const vh = currentViewportHeight();
+    if (!(vh > 0)) return;
+    if (isTypingElement(document.activeElement)) return;
+    if (document.documentElement.classList.contains("kbd-open")) return;
+    const orient = currentOrient();
+    if (vh > baseHeightByOrient[orient]) baseHeightByOrient[orient] = vh;
+  }
+  function clearKbdClasses() {
+    const root = document.documentElement;
+    root.classList.remove("kbd-open", "kbd-pic-hide");
+    root.style.removeProperty("--kbd-h");
+  }
+
+  function updateKeyboardMode() {
+    const root = document.documentElement;
+    const orient = currentOrient();
+    const vh = currentViewportHeight();
+    const typing = phase === "recite" && reciteStep >= 1 && !closeupMode && !immersiveFull;
+    const focusedField = isTypingElement(document.activeElement);
+    const baseH = baseHeightByOrient[orient] || vh;
+    const shrunk = vh > 0 && baseH > 0 && (
+      vh <= baseH - 130 ||
+      vh <= baseH * (orient === "portrait" ? 0.72 : 0.65)
+    );
+    const on = !!(typing && focusedField && shrunk);
+    root.classList.toggle("kbd-open", on);
+    if (on) {
+      root.style.setProperty("--kbd-h", Math.round(vh) + "px");
+    } else {
+      root.style.removeProperty("--kbd-h");
+      root.classList.remove("kbd-pic-hide");
+    }
+    if (kbdPicToggle) kbdPicToggle.textContent = root.classList.contains("kbd-pic-hide") ? "🖼 그림 보기" : "🖼 그림 숨기기";
+  }
+  function handleViewportChange() {
+    rememberBaseHeight();
+    updateKeyboardMode();
+  }
+  window.addEventListener("resize", handleViewportChange);
+  window.addEventListener("orientationchange", () => {
+    setTimeout(handleViewportChange, 60);
+    setTimeout(handleViewportChange, 350);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", handleViewportChange);
+    window.visualViewport.addEventListener("scroll", updateKeyboardMode);
+  }
+  document.addEventListener("focusin", updateKeyboardMode);
+  document.addEventListener("focusout", () => {
+    setTimeout(() => { rememberBaseHeight(); updateKeyboardMode(); }, 150);
+  });
   kbdPicToggle.addEventListener("click", (e) => {
     e.stopPropagation();
-    document.documentElement.classList.toggle("kbd-pic-show");
+    document.documentElement.classList.toggle("kbd-pic-hide");
     updateKeyboardMode();
   });
+  rememberBaseHeight();
 
   function setCloseupGuide(text) {
     closeupGuide.textContent = "";
@@ -1850,7 +2094,8 @@
     const hideCount = BLANK_COUNTS[reciteStep];
     const hidden = new Set(blankOrder.slice(0, hideCount));
     recitePanel.scrollTop = 0;
-    document.documentElement.classList.remove("kbd-pic-show");
+    document.documentElement.classList.remove("kbd-pic-hide");
+    document.documentElement.style.removeProperty("--kbd-h");
     reciteVerse.style.display = "";
     reciteBar.style.display = "";
     reciteSub.style.display = "";
@@ -1867,7 +2112,7 @@
       reciteVerse.classList.remove("grid4");
       reciteVerse.innerHTML = VERSE_WORDS.map(w => `<span class="word">${w}</span>`).join(" ");
       reciteRoundEl.textContent = "암송 시작 · 전체 글씨";
-      reciteSub.textContent = "글씨가 전부 보여요. 소리 내어 암송한 뒤 [첫 빈칸 도전하기 →]를 눌러 주세요.";
+      reciteSub.textContent = "글씨가 전부 보여요. 소리 내어 읽은 뒤 아래 버튼을 눌러 주세요.";
       reciteCta.textContent = "첫 빈칸 도전하기 →";
       reciteHintBtn.style.display = "none";
       return;
@@ -1902,7 +2147,16 @@
         else gradeBlanks();
       });
       b.el.addEventListener("focus", () => {
-        b.el.scrollIntoView({ block: "center", behavior: "smooth" });
+        const reveal = () => {
+          if (document.documentElement.classList.contains("kbd-open")) {
+            b.el.scrollIntoView({ block: "nearest" });
+          } else {
+            b.el.scrollIntoView({ block: "center", behavior: "smooth" });
+          }
+        };
+        reveal();
+        setTimeout(reveal, 120);
+        setTimeout(reveal, 320);
       });
       b.el.addEventListener("input", () => {
         b.el.classList.remove("wrong", "shake");
@@ -1973,7 +2227,7 @@
     stepLocked = true;
     closeupMode = true;
     closeupNext = doneStep < MAX_BLANK_STEP ? "step" : "audio";
-    document.documentElement.classList.remove("kbd-open", "kbd-pic-show");
+    clearKbdClasses();
     document.body.classList.add("reveal-closeup");
     reciteFeedback.className = "recite-feedback ok";
     reciteFeedback.textContent = "";
@@ -2051,7 +2305,7 @@
     stepLocked = false;
     closeupMode = false; closeupNext = null;
     document.body.classList.remove("reveal-closeup");
-    document.documentElement.classList.remove("kbd-open", "kbd-pic-show");
+    clearKbdClasses();
     phase = "recite";
     reciteStep = 0;
     blankOrder = shuffleWords();
@@ -3262,7 +3516,7 @@
     musicOpenBtn.style.display = "none";
     closeupMode = false; closeupNext = null;
     document.body.classList.remove("reveal-closeup");
-    document.documentElement.classList.remove("kbd-open", "kbd-pic-show");
+    clearKbdClasses();
     appEl.classList.remove("spot-open");
     found.clear();
     completeShown = false;
@@ -3421,6 +3675,7 @@
   document.addEventListener("webkitfullscreenchange", onFsChange);
 
   // 초기 상태 반영
+  rememberBaseHeight();
   applyPhaseClasses();
   updateBgmLabels();
   updateKeyboardMode();

@@ -3214,6 +3214,11 @@
     setHintOn(!hintOn);
   });
   reciteReset.addEventListener("click", (e) => { e.stopPropagation(); resetRecitation(); });
+  // 키보드가 열린 채로 [첫 글자 힌트]/[확인]을 눌러도 입력칸 포커스(키보드)가 유지되게
+  // (포커스가 빠지면 kbd-open 레이아웃이 접혀 버튼이 손가락 밑에서 움직여 탭이 씹힌다)
+  [reciteHintBtn, reciteCta].forEach((btn) => {
+    if (btn) btn.addEventListener("mousedown", (e) => e.preventDefault());
+  });
   if (reciteOrderToggle) {
     reciteOrderToggle.addEventListener("mousedown", (e) => e.preventDefault());
     reciteOrderToggle.addEventListener("click", (e) => {

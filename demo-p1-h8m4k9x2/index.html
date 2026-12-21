@@ -2315,11 +2315,11 @@
     if (firstWrong) firstWrong.el.focus();
   }
 
-  // 단계 통과 → 자동 가로 전체화면 + 10.5초 천천히 채색 감상
+  // 단계 통과 → CSS 전용 전체화면 클로즈업 + 10.5초 천천히 채색 감상
   function passCurrentStep() {
     const doneStep = reciteStep;
     const ae = document.activeElement;
-    if (ae && typeof ae.blur === "function") ae.blur(); // 가상 키보드 내리기 — Fullscreen 호출 직전 동기 처리
+    if (ae && typeof ae.blur === "function") ae.blur(); // 가상 키보드 내리기 — 클로즈업 전환 직전 동기 처리
     clearTimeout(stepAdvanceTimer); stepAdvanceTimer = null;
     stepLocked = true;
     closeupMode = true;
@@ -2329,8 +2329,6 @@
     closeupPct = Math.round(target * 100);
     clearKbdClasses();
     document.body.classList.add("reveal-closeup");
-    // 브라우저 전체화면 + 가로 방향 잠금(막히면 CSS 풀스크린으로 그대로 동작) — 사용자 제스처 안에서 동기 호출
-    requestFullscreenLandscapeSafe();
     if (!closeupHistoryPushed) {
       try {
         history.pushState({ closeupFull: true }, "");
@@ -2361,7 +2359,6 @@
     closeupDone = false;
     document.body.classList.remove("reveal-closeup");
     if (closeupProgressFill) closeupProgressFill.style.width = "0%";
-    leaveFullscreenLandscapeSafe();
     if (closeupHistoryPushed) {
       closeupHistoryPushed = false;
       if (!fromPop) { try { history.back(); } catch (e) {} }
@@ -3695,41 +3692,7 @@
     showToast("처음부터 다시 찾아보세요!");
   });
 
-  // ── ⛶ 꽉 찬 화면 / 자동 가로 전체화면 공용 Fullscreen·orientation 보조 (막혀도 조용히 무시) ──
-  function lockLandscapeSafe() {
-    try {
-      const so = screen.orientation;
-      if (so && typeof so.lock === "function") {
-        const q = so.lock("landscape");
-        if (q && typeof q.catch === "function") q.catch(() => {});
-      }
-    } catch (e) {}
-  }
-  function requestFullscreenLandscapeSafe() {
-    try {
-      const de = document.documentElement;
-      if (typeof de.requestFullscreen === "function" && !document.fullscreenElement) {
-        const pr = de.requestFullscreen({ navigationUI: "hide" });
-        if (pr && typeof pr.then === "function") pr.then(lockLandscapeSafe).catch(() => {});
-        else lockLandscapeSafe();
-      } else if (!document.fullscreenElement) {
-        lockLandscapeSafe();
-      }
-    } catch (e) {}
-  }
-  function leaveFullscreenLandscapeSafe() {
-    try {
-      if (screen.orientation && typeof screen.orientation.unlock === "function") screen.orientation.unlock();
-    } catch (e) {}
-    try {
-      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
-        const pr = document.exitFullscreen();
-        if (pr && typeof pr.catch === "function") pr.catch(() => {});
-      }
-    } catch (e) {}
-  }
-
-  // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 풀스크린 + Fullscreen API 보조 ──
+  // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 전용 풀스크린 (Fullscreen API 미사용) ──
   function showImmersiveHint() {
     if (!fsHintEl) return;
     clearTimeout(fsHintTimer);
@@ -3745,8 +3708,6 @@
     document.body.classList.add("immersive-full");
     if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
     updateKeyboardMode();
-    // 보조: 브라우저 주소창까지 숨기는 Fullscreen API(막혀도 CSS 풀스크린으로 100% 표시)
-    requestFullscreenLandscapeSafe();
     try {
       if (!immersiveHistoryPushed) {
         history.pushState({ immersive: true }, "");
@@ -3762,7 +3723,6 @@
     document.body.classList.remove("immersive-full");
     clearTimeout(fsHintTimer);
     if (fsHintEl) fsHintEl.classList.remove("show");
-    leaveFullscreenLandscapeSafe();
     if (immersiveHistoryPushed) {
       immersiveHistoryPushed = false;
       if (!fromPop) { try { history.back(); } catch (e) {} }
@@ -3803,15 +3763,6 @@
     immersiveHistoryPushed = false;
     closeupHistoryPushed = false;
   });
-  // 브라우저 전체화면이 풀리면(body에서 Esc/시스템 제스처로) 클로즈업·몰입 화면도 함께 해제
-  const onFsChange = () => {
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
-    if (closeupMode) exitCloseup();
-    else if (immersiveFull) exitImmersive();
-  };
-  document.addEventListener("fullscreenchange", onFsChange);
-  document.addEventListener("webkitfullscreenchange", onFsChange);
-
   // 초기 상태 반영
   rememberBaseHeight();
   applyPhaseClasses();

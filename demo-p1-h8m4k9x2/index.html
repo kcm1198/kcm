@@ -905,28 +905,59 @@
   .recite-verse.grid4 .word { text-align: center; }
   .recite-verse.grid4 .blank-input { margin: 0; font-size: 15px; height: 2em; }
 
-  /* ── 채색 클로즈업 감상 모드 ── */
-  .closeup-guide {
+  /* ── 채색 클로즈업 감상 모드 (자동 가로 전체화면 + 10.5초 천천히 채색) ── */
+  .closeup-hud {
     display: none;
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 600;
+    width: min(92vw, 560px);
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .closeup-guide {
     font-size: 12px;
     font-weight: 700;
     line-height: 1.55;
     color: #f3ead3;
     text-align: center;
-    padding: 0 12px;
+    padding: 6px 14px;
     letter-spacing: -0.01em;
     word-break: keep-all;
     max-width: 100%;
+    border-radius: 14px;
+    background: rgba(10, 12, 9, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
     text-shadow: 0 1px 8px rgba(0,0,0,0.55);
   }
   .closeup-guide .cg-part,
   .closeup-guide .cg-sep { white-space: nowrap; }
   .closeup-guide .cg-sep { color: rgba(245, 216, 135, 0.75); }
-  body.reveal-closeup { background: #0f120d; overflow: hidden; }
-  body.reveal-closeup .app {
-    background: #0f120d;
-    height: 100dvh;
+  .closeup-progress {
+    width: min(58vw, 260px);
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
     overflow: hidden;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+  }
+  .closeup-progress-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(245, 216, 135, 0.55), #f5d887);
+  }
+  body.reveal-closeup { background: #000 !important; overflow: hidden !important; }
+  body.reveal-closeup .app {
+    background: #000 !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
   }
   body.reveal-closeup .topbar,
   body.reveal-closeup .voice-bar,
@@ -935,40 +966,54 @@
   body.reveal-closeup .toast,
   body.reveal-closeup .paint-overlay,
   body.reveal-closeup .modal-card,
-  body.reveal-closeup .music-bar { display: none !important; }
+  body.reveal-closeup .music-bar,
+  body.reveal-closeup .complete-banner,
+  body.reveal-closeup .scroll-overlay { display: none !important; }
   body.reveal-closeup .stage-wrap {
-    position: fixed;
-    inset: 0;
-    z-index: 120;
-    width: 100vw;
-    height: 100dvh;
-    padding: 0;
-    gap: 12px;
-    justify-content: center;
-    align-items: center;
-    overflow: hidden;
-    background: radial-gradient(90% 70% at 50% 45%, #1d231a 0%, #0f120d 72%);
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 500 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    justify-content: center !important;
+    align-items: center !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    flex: none !important;
   }
   body.reveal-closeup .stage-wrap .viewport {
-    width: min(100vw, calc((100dvh - 62px) * 16 / 9));
+    position: relative !important;
+    width: min(100vw, calc(100vh * 16 / 9)) !important;
+    width: min(100vw, calc(100dvh * 16 / 9)) !important;
     height: auto !important;
-    max-width: none;
-    max-height: none;
-    aspect-ratio: 16 / 9;
-    margin: 0;
-    border-radius: 0;
-    box-shadow: none;
-    flex: 0 0 auto;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    aspect-ratio: 16 / 9 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #000 !important;
+    flex: 0 0 auto !important;
+    overflow: hidden !important;
   }
   body.reveal-closeup .camera { transform: none !important; }
-  body.reveal-closeup .closeup-guide {
-    display: block;
+  body.reveal-closeup .fs-close { display: flex; }
+  body.reveal-closeup .closeup-hud {
+    display: flex;
     pointer-events: none;
-    animation: guideIn 0.6s ease both;
+    animation: guideInX 0.6s ease both;
   }
-  @keyframes guideIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
+  @keyframes guideInX {
+    from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
   }
 
   /* ── 발견 모달: 그림 바깥 아래(흐름 배치) — 말씀 스크롤과 절대 비겹침 ── */
@@ -1450,7 +1495,7 @@
   body.immersive-full .paint-overlay,
   body.immersive-full .modal-card,
   body.immersive-full .music-bar,
-  body.immersive-full .closeup-guide,
+  body.immersive-full .closeup-hud,
   body.immersive-full .complete-banner,
   body.immersive-full .scroll-overlay { display: none !important; }
   body.immersive-full .stage-wrap {
@@ -1541,7 +1586,10 @@
       <button class="paint-cta" id="paintBtn">🎨 암송하며 수채화 물들이기 (시편 1편 시작)</button>
     </div>
 
-    <div class="closeup-guide" id="closeupGuide"></div>
+    <div class="closeup-hud" id="closeupHud">
+      <div class="closeup-guide" id="closeupGuide"></div>
+      <div class="closeup-progress" id="closeupProgress" aria-hidden="true"><div class="closeup-progress-fill" id="closeupProgressFill"></div></div>
+    </div>
 
     <div class="modal-card" id="modal">
       <div class="modal-head">
@@ -1873,6 +1921,7 @@
   const voiceRerecord = document.getElementById("voiceRerecord");
   const bgmTitleEl = document.getElementById("bgmTitle");
   const closeupGuide = document.getElementById("closeupGuide");
+  const closeupProgressFill = document.getElementById("closeupProgressFill");
   const kbdPicToggle = document.getElementById("kbdPicToggle");
   const appEl = document.querySelector(".app");
   const voiceAudio = document.getElementById("voiceAudio");
@@ -1883,8 +1932,14 @@
   let recLabel = "";
   let recDur = "";
   let voicePlaying = false;
-  let closeupMode = false;   // 채색 클로즈업 감상 모드
+  let closeupMode = false;   // 채색 클로즈업 감상 모드(자동 가로 전체화면 + 10.5초 채색)
   let closeupNext = null;    // "step" = 다음 빈칸 단계로, "audio" = 녹음/파일 단계로
+  let closeupHistoryPushed = false;
+  let closeupDone = false;       // 10.5초 채색 완료 여부
+  let closeupPct = 0;            // 이번 단계 목표 %(16/33/50/68/90)
+  let closeupAnimStart = 0;
+  let closeupAnimDur = 10500;
+  const CLOSEUP_REVEAL_DUR = 10500; // 단계 통과 후 천천히 물드는 시간 10.5초
   let immersiveFull = false;       // ⛶ 꽉 찬 화면(그림만 화면 가득)
   let immersiveHistoryPushed = false;
   let fsHintTimer = null;
@@ -2037,6 +2092,30 @@
       span.textContent = part;
       closeupGuide.appendChild(span);
     });
+  }
+
+  function closeupGuideDuringText() {
+    return `완벽해요! ${closeupPct}%까지 천천히 물들고 있어요 · 톡 누르면 건너뛰기`;
+  }
+
+  function closeupGuideDoneText() {
+    const dest = closeupNext === "audio" ? "녹음 단계로" : "다음 단계로";
+    return `완벽해요! 그림이 ${closeupPct}% 물들었어요 · 화면을 터치하면 ${dest}`;
+  }
+
+  // 클로즈업 10.5초 채색 진행: 상단 안내 전환 + 얇은 진행 표시줄
+  function updateCloseupHud(now) {
+    if (!closeupMode) return;
+    const p = Math.max(0, Math.min(1, (now - closeupAnimStart) / closeupAnimDur));
+    const e = 0.5 * (1 - Math.cos(Math.PI * p)); // easeInOutSine
+    if (closeupProgressFill) closeupProgressFill.style.width = (e * 100).toFixed(1) + "%";
+    if (p >= 1 && !closeupDone) {
+      closeupDone = true;
+      revealCur = revealTarget;
+      revealAnim = null;
+      if (closeupProgressFill) closeupProgressFill.style.width = "100%";
+      setCloseupGuide(closeupGuideDoneText());
+    }
   }
 
   function shuffleWords() {
@@ -2232,37 +2311,57 @@
     if (firstWrong) firstWrong.el.focus();
   }
 
-  // 단계 통과 → 그림 클로즈업 감상 모드 (사용자가 그림을 터치할 때까지 기다린다)
+  // 단계 통과 → 자동 가로 전체화면 + 10.5초 천천히 채색 감상
   function passCurrentStep() {
     const doneStep = reciteStep;
     const ae = document.activeElement;
-    if (ae && typeof ae.blur === "function") ae.blur();
+    if (ae && typeof ae.blur === "function") ae.blur(); // 가상 키보드 내리기 — Fullscreen 호출 직전 동기 처리
     clearTimeout(stepAdvanceTimer); stepAdvanceTimer = null;
     stepLocked = true;
     closeupMode = true;
+    closeupDone = false;
     closeupNext = doneStep < MAX_BLANK_STEP ? "step" : "audio";
+    const target = closeupNext === "audio" ? MAIN_REVEAL_FULL : STEP_REVEAL_TARGETS[doneStep];
+    closeupPct = Math.round(target * 100);
     clearKbdClasses();
     document.body.classList.add("reveal-closeup");
+    // 브라우저 전체화면 + 가로 방향 잠금(막히면 CSS 풀스크린으로 그대로 동작) — 사용자 제스처 안에서 동기 호출
+    requestFullscreenLandscapeSafe();
+    if (!closeupHistoryPushed) {
+      try {
+        history.pushState({ closeupFull: true }, "");
+        closeupHistoryPushed = true;
+      } catch (e) {}
+    }
     reciteFeedback.className = "recite-feedback ok";
     reciteFeedback.textContent = "";
+    if (closeupProgressFill) closeupProgressFill.style.width = "0%";
+    animateReveal(target, CLOSEUP_REVEAL_DUR);
+    closeupAnimStart = revealAnim.start;
+    closeupAnimDur = revealAnim.dur;
+    setCloseupGuide(closeupGuideDuringText());
     if (closeupNext === "step") {
-      const pct = Math.round(STEP_REVEAL_TARGETS[doneStep] * 100);
-      setCloseupGuide(`완벽해요! 그림이 ${pct}% 물들었어요 · 그림을 터치하면 다음 단계로`);
-      animateReveal(STEP_REVEAL_TARGETS[doneStep], 2000);
       playChime([523.25, 659.25, 783.99, 1046.5]);
     } else {
-      // 16어절 전체 빈칸 통과 → 90%까지 물들이며 클로즈업 감상
-      setCloseupGuide("완벽하게 외우셨어요! 암송 완료로 인정됩니다 · 그림을 터치하면 녹음 단계로");
-      animateReveal(MAIN_REVEAL_FULL, 2200);
       playChime([523.25, 659.25, 783.99, 1046.5, 1318.5]);
     }
   }
 
-  // 클로즈업 감상 종료 → 사용자가 그림을 터치하면 다음 단계로 복귀
-  function exitCloseup() {
+  // 클로즈업 감상 종료 → 터치·✕·Escape·뒤로가기 어느 경로든 목표 %까지 즉시 완성 후 다음 단계로 복귀
+  function exitCloseup(fromPop) {
     if (!closeupMode) return;
+    // 10.5초 진행 중이어도 남은 채색은 건너뛰고 목표 %까지 완성
+    revealCur = revealTarget;
+    revealAnim = null;
     closeupMode = false;
+    closeupDone = false;
     document.body.classList.remove("reveal-closeup");
+    if (closeupProgressFill) closeupProgressFill.style.width = "0%";
+    leaveFullscreenLandscapeSafe();
+    if (closeupHistoryPushed) {
+      closeupHistoryPushed = false;
+      if (!fromPop) { try { history.back(); } catch (e) {} }
+    }
     const next = closeupNext;
     closeupNext = null;
     stepLocked = false;
@@ -2317,7 +2416,7 @@
     if (recording) stopRecording();
     clearTimeout(stepAdvanceTimer); stepAdvanceTimer = null;
     stepLocked = false;
-    closeupMode = false; closeupNext = null;
+    closeupMode = false; closeupNext = null; closeupDone = false;
     document.body.classList.remove("reveal-closeup");
     clearKbdClasses();
     phase = "recite";
@@ -3014,6 +3113,7 @@
     }
 
     applySketchRevealOverlay(now);
+    updateCloseupHud(now);
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);
@@ -3461,7 +3561,7 @@
     }
     if (revealAnim) {
       const p = Math.min(1, (now - revealAnim.start) / revealAnim.dur);
-      const e = 1 - Math.pow(1 - p, 2.4);
+      const e = 0.5 - 0.5 * Math.cos(Math.PI * p); // easeInOutSine — 10.5초 동안 천천히 스르륵
       revealCur = revealAnim.from + (revealAnim.to - revealAnim.from) * e;
       if (p >= 1) { revealCur = revealAnim.to; revealAnim = null; }
     } else {
@@ -3528,7 +3628,7 @@
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "none";
-    closeupMode = false; closeupNext = null;
+    closeupMode = false; closeupNext = null; closeupDone = false;
     document.body.classList.remove("reveal-closeup");
     clearKbdClasses();
     appEl.classList.remove("spot-open");
@@ -3591,6 +3691,40 @@
     showToast("처음부터 다시 찾아보세요!");
   });
 
+  // ── ⛶ 꽉 찬 화면 / 자동 가로 전체화면 공용 Fullscreen·orientation 보조 (막혀도 조용히 무시) ──
+  function lockLandscapeSafe() {
+    try {
+      const so = screen.orientation;
+      if (so && typeof so.lock === "function") {
+        const q = so.lock("landscape");
+        if (q && typeof q.catch === "function") q.catch(() => {});
+      }
+    } catch (e) {}
+  }
+  function requestFullscreenLandscapeSafe() {
+    try {
+      const de = document.documentElement;
+      if (typeof de.requestFullscreen === "function" && !document.fullscreenElement) {
+        const pr = de.requestFullscreen({ navigationUI: "hide" });
+        if (pr && typeof pr.then === "function") pr.then(lockLandscapeSafe).catch(() => {});
+        else lockLandscapeSafe();
+      } else if (!document.fullscreenElement) {
+        lockLandscapeSafe();
+      }
+    } catch (e) {}
+  }
+  function leaveFullscreenLandscapeSafe() {
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") screen.orientation.unlock();
+    } catch (e) {}
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        const pr = document.exitFullscreen();
+        if (pr && typeof pr.catch === "function") pr.catch(() => {});
+      }
+    } catch (e) {}
+  }
+
   // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 풀스크린 + Fullscreen API 보조 ──
   function showImmersiveHint() {
     if (!fsHintEl) return;
@@ -3608,25 +3742,7 @@
     if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
     updateKeyboardMode();
     // 보조: 브라우저 주소창까지 숨기는 Fullscreen API(막혀도 CSS 풀스크린으로 100% 표시)
-    const tryLockLandscape = () => {
-      try {
-        const so = screen.orientation;
-        if (so && typeof so.lock === "function") {
-          const q = so.lock("landscape");
-          if (q && typeof q.catch === "function") q.catch(() => {});
-        }
-      } catch (e) {}
-    };
-    try {
-      const de = document.documentElement;
-      if (typeof de.requestFullscreen === "function" && !document.fullscreenElement) {
-        const pr = de.requestFullscreen({ navigationUI: "hide" });
-        if (pr && typeof pr.then === "function") pr.then(tryLockLandscape).catch(() => {});
-        else tryLockLandscape();
-      } else if (!document.fullscreenElement) {
-        tryLockLandscape();
-      }
-    } catch (e) {}
+    requestFullscreenLandscapeSafe();
     try {
       if (!immersiveHistoryPushed) {
         history.pushState({ immersive: true }, "");
@@ -3642,15 +3758,7 @@
     document.body.classList.remove("immersive-full");
     clearTimeout(fsHintTimer);
     if (fsHintEl) fsHintEl.classList.remove("show");
-    try {
-      if (screen.orientation && typeof screen.orientation.unlock === "function") screen.orientation.unlock();
-    } catch (e) {}
-    try {
-      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
-        const pr = document.exitFullscreen();
-        if (pr && typeof pr.catch === "function") pr.catch(() => {});
-      }
-    } catch (e) {}
+    leaveFullscreenLandscapeSafe();
     if (immersiveHistoryPushed) {
       immersiveHistoryPushed = false;
       if (!fromPop) { try { history.back(); } catch (e) {} }
@@ -3665,25 +3773,37 @@
   });
   fsCloseBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    exitImmersive();
+    if (closeupMode) exitCloseup();
+    else exitImmersive();
   });
   // 그림 바깥 검은 여백을 톡 눌러도 복귀(그림 안쪽 터치는 canvas 클릭 핸들러가 처리)
   stageWrap.addEventListener("click", (e) => {
+    if (closeupMode) {
+      if (e.target && e.target.closest && e.target.closest(".viewport")) return;
+      exitCloseup();
+      return;
+    }
     if (!immersiveFull) return;
     if (e.target && e.target.closest && e.target.closest(".viewport")) return;
     exitImmersive();
   });
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && immersiveFull) exitImmersive();
+    if (e.key !== "Escape") return;
+    if (closeupMode) exitCloseup();
+    else if (immersiveFull) exitImmersive();
   });
-  // 폰 뒤로가기 → 깔끔히 해제
+  // 폰 뒤로가기 → 깔끔히 해제 (클로즈업 전체화면 → 몰입 화면 순)
   window.addEventListener("popstate", () => {
-    if (immersiveFull) exitImmersive(true);
-    else immersiveHistoryPushed = false;
+    if (closeupMode) { exitCloseup(true); return; }
+    if (immersiveFull) { exitImmersive(true); return; }
+    immersiveHistoryPushed = false;
+    closeupHistoryPushed = false;
   });
-  // 브라우저 전체화면이 풀리면(body에서 Esc/시스템 제스처로) 몰입 화면도 함께 해제
+  // 브라우저 전체화면이 풀리면(body에서 Esc/시스템 제스처로) 클로즈업·몰입 화면도 함께 해제
   const onFsChange = () => {
-    if (!document.fullscreenElement && !document.webkitFullscreenElement && immersiveFull) exitImmersive();
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (closeupMode) exitCloseup();
+    else if (immersiveFull) exitImmersive();
   };
   document.addEventListener("fullscreenchange", onFsChange);
   document.addEventListener("webkitfullscreenchange", onFsChange);

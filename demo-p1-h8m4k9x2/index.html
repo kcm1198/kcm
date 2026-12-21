@@ -591,6 +591,7 @@
     line-height: 1.5;
     color: #e6dfcc;
     margin-bottom: 10px;
+    word-break: keep-all;
   }
   .recite-cta {
     width: 100%;
@@ -693,6 +694,8 @@
   .audio-status.warn { color: #ffcf9a; }
   .audio-file-input {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     opacity: 0;
@@ -1999,14 +2002,24 @@
     window.visualViewport.addEventListener("resize", handleViewportChange);
     window.visualViewport.addEventListener("scroll", updateKeyboardMode);
   }
-  document.addEventListener("focusin", updateKeyboardMode);
-  document.addEventListener("focusout", () => {
+  let lastBlankInput = null;
+  document.addEventListener("focusin", (e) => {
+    if (e.target && e.target.classList && e.target.classList.contains("blank-input")) lastBlankInput = e.target;
+    updateKeyboardMode();
+  });
+  document.addEventListener("focusout", (e) => {
+    if (e.relatedTarget && e.relatedTarget.id === "kbdPicToggle") return;
     setTimeout(() => { rememberBaseHeight(); updateKeyboardMode(); }, 150);
   });
+  // 키보드가 열린 채로 [그림 숨기기]를 눌러도 포커스가 풀리지 않게 (입력칸 포커스 유지)
+  kbdPicToggle.addEventListener("mousedown", (e) => e.preventDefault());
   kbdPicToggle.addEventListener("click", (e) => {
     e.stopPropagation();
     document.documentElement.classList.toggle("kbd-pic-hide");
     updateKeyboardMode();
+    if (document.documentElement.classList.contains("kbd-open") && lastBlankInput && lastBlankInput.isConnected && document.activeElement !== lastBlankInput) {
+      try { lastBlankInput.focus({ preventScroll: true }); } catch (err) {}
+    }
   });
   rememberBaseHeight();
 

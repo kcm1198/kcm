@@ -517,6 +517,37 @@
     padding: 3px 9px;
     white-space: nowrap;
   }
+  /* 빈칸 방식 토글: 🔀 랜덤 ↔ ➡️ 순서대로 (헤더의 시편 표시 줄 가운데 미니 필) */
+  .recite-order-toggle {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    color: #f5d887;
+    background: rgba(245, 216, 135, 0.10);
+    border: 1px solid rgba(245, 216, 135, 0.42);
+    border-radius: 999px;
+    padding: 2px 9px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .recite-order-toggle[aria-pressed="true"] {
+    background: rgba(235, 198, 108, 0.28);
+    border-color: #f5d887;
+    color: #fff3cf;
+  }
+  .recite-order-toggle:active { transform: scale(0.97); }
+  /* 마지막 빈칸까지 다 채웠을 때 [확인] 버튼 살짝 강조 */
+  @keyframes ctaNudge {
+    0% { box-shadow: 0 0 0 0 rgba(245, 216, 135, 0.55); }
+    100% { box-shadow: 0 0 0 10px rgba(245, 216, 135, 0); }
+  }
+  .recite-cta.ready-nudge {
+    border-color: #ffe6a3;
+    background: rgba(235, 198, 108, 0.42);
+    animation: ctaNudge 0.9s ease-out 2;
+  }
   .recite-verse {
     font-size: 20px;
     line-height: 1.7;
@@ -1227,6 +1258,7 @@
     }
     .recite-head { margin-bottom: 3px; }
     .recite-round { font-size: 13px; }
+    .recite-order-toggle { font-size: 10.5px; padding: 1px 7px; }
     .recite-verse { font-size: 15px; line-height: 1.45; }
     .recite-verse.grid4 { font-size: 14px; row-gap: 2px; }
     .recite-verse .blank-input { font-size: 13px; height: 1.9em; }
@@ -1288,18 +1320,38 @@
     gap: 4px;
     height: var(--kbd-h, 100dvh);
     overflow: hidden;
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
   html.kbd-open .stage-wrap .recite-panel {
+    display: flex;
+    flex-direction: column;
     width: min(100%, 680px);
     margin: 0 auto;
-    max-height: none;
-    overflow-y: auto;
+    flex: 0 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: 100%;
+    overflow: hidden;
     padding: 6px 9px 7px;
     border-radius: 12px;
     gap: 1px;
-    -webkit-overflow-scrolling: touch;
   }
+  /* 키보드 열림: 상단 헤더 줄·하단 버튼 줄은 고정, 가운데 문장(빈칸) 영역만 내부 세로 스크롤 */
+  html.kbd-open .recite-head,
+  html.kbd-open .recite-ref,
+  html.kbd-open .recite-bar,
+  html.kbd-open .recite-feedback,
+  html.kbd-open .recite-actions,
+  html.kbd-open .audio-stage { flex: 0 0 auto; }
+  html.kbd-open .recite-verse {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  html.kbd-open .recite-order-toggle { display: none !important; }
   html.kbd-open .recite-head { margin-bottom: 1px; flex-wrap: nowrap; }
   html.kbd-open .recite-round { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html.kbd-open .recite-reset { font-size: 11px; padding: 3px 8px; }
@@ -1327,13 +1379,13 @@
   html.kbd-open .audio-desc { font-size: 12.5px; }
   html.kbd-open .audio-btn { padding: 7px 6px; font-size: 13px; }
 
-  /* 세로 + 진짜 키보드: 작은 16:9 그림(약 110~160px) + 암송 패널을 남는 높이에 함께 (거대 검은 공백 없음) */
+  /* 세로 + 진짜 키보드: 남는 위쪽 공간은 수채화(16:9)가 크게 차지, 암송 카드는 내용 높이 그대로 키보드 상단에 밀착 */
   @media (orientation: portrait) {
     html.kbd-open .kbd-pic-toggle { display: inline-block; }
     html.kbd-open .stage-wrap.reciting {
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
+      justify-content: flex-end;
       padding: 3px 4px 4px;
       gap: 4px;
       height: var(--kbd-h, 100dvh);
@@ -1341,27 +1393,29 @@
     html.kbd-open .stage-wrap.reciting .viewport {
       display: block;
       width: auto;
-      height: clamp(110px, 28dvh, 160px);
+      height: auto;
+      flex: 1 1 0;
+      min-height: 0;
       max-width: 100%;
+      max-height: calc((100vw - 9px) * 9 / 16);
       aspect-ratio: 16 / 9;
       margin: 0 auto;
       border-radius: 7px;
       box-shadow: 0 3px 10px rgba(0,0,0,0.5);
-      flex: 0 0 auto;
     }
     html.kbd-open.kbd-pic-hide .stage-wrap.reciting .viewport { display: none; }
     html.kbd-open .stage-wrap.reciting .recite-panel {
-      flex: 1 1 auto;
+      flex: 0 1 auto;
       min-height: 0;
       width: 100%;
       max-width: none;
-      max-height: none;
+      max-height: 100%;
       margin: 0;
-      overflow-y: auto;
+      overflow: hidden;
     }
   }
 
-  /* 가로 + 진짜 키보드: 그림·바·배지 숨기고 초슬림 암송 패널만 (vv 높이 140~180px 안에 입력칸 + 확인 버튼) */
+  /* 가로 + 진짜 키보드: 그림·바·배지 숨기고 초슬림 암송 카드가 가시 영역 전체를 채운다 (헤더 위 고정 · 문장 가운데 내부 스크롤 · 버튼 하단 고정) */
   @media (orientation: landscape) {
     html.kbd-open .stage-wrap {
       align-items: stretch;
@@ -1373,6 +1427,7 @@
     html.kbd-open .stage-wrap.reciting {
       flex-direction: column;
       align-items: stretch;
+      justify-content: flex-start;
       padding: 2px 6px;
       gap: 0;
       height: var(--kbd-h, 100dvh);
@@ -1382,12 +1437,14 @@
       width: 100%;
       max-width: none;
       max-height: 100%;
-      flex: 0 1 auto;
+      flex: 1 1 auto;
       min-height: 0;
+      height: auto;
       margin: 0;
       padding: 4px 8px 5px;
       border-radius: 10px;
-      overflow-y: auto;
+      overflow: hidden;
+      justify-content: space-between;
     }
     html.kbd-open .recite-head { margin-bottom: 0; }
     html.kbd-open .recite-round { font-size: 12.5px; }
@@ -1759,7 +1816,7 @@
           <button class="recite-reset" id="reciteReset" type="button">↩ 처음부터</button>
         </div>
       </div>
-      <div class="recite-ref">📖 시편 1편 1절 <span class="recite-pct" id="recitePct">그림 0% 물듦</span></div>
+      <div class="recite-ref"><span class="recite-ref-label">📖 시편 1편 1절</span><button class="recite-order-toggle" id="reciteOrderToggle" type="button" aria-pressed="false" title="빈칸이 무작위로 나와요 (눌러서 순서대로)">🔀 랜덤</button><span class="recite-pct" id="recitePct">그림 0% 물듦</span></div>
       <div class="recite-verse" id="reciteVerse"></div>
       <div class="recite-bar"><div class="recite-bar-fill" id="reciteBarFill"></div></div>
       <div class="recite-sub" id="reciteSub">글씨가 전부 보여요. 소리 내어 읽은 뒤 아래 버튼을 눌러 주세요.</div>
@@ -2053,6 +2110,7 @@
   const reciteActions = document.getElementById("reciteActions");
   const reciteHintBtn = document.getElementById("reciteHintBtn");
   const reciteReset = document.getElementById("reciteReset");
+  const reciteOrderToggle = document.getElementById("reciteOrderToggle");
   const reciteBarFill = document.getElementById("reciteBarFill");
   const reciteBar = recitePanel.querySelector(".recite-bar");
   const audioStage = document.getElementById("audioStage");
@@ -2129,6 +2187,21 @@
 
   let reciteStep = 0;       // 0 = 전체 글씨, 1..5 = 빈칸 단계
   let blankOrder = [];
+  let orderMode = "random";   // "random" = 무작위 누적(기본), "sequential" = 앞에서부터 차례대로 누적
+  function buildBlankOrder() {
+    return orderMode === "sequential"
+      ? VERSE_WORDS.map((_, i) => i)
+      : shuffleWords();
+  }
+  function updateOrderToggleLabel() {
+    if (!reciteOrderToggle) return;
+    const seq = orderMode === "sequential";
+    reciteOrderToggle.textContent = seq ? "➡️ 순서대로" : "🔀 랜덤";
+    reciteOrderToggle.setAttribute("aria-pressed", seq ? "true" : "false");
+    reciteOrderToggle.title = seq
+      ? "빈칸이 앞에서부터 순서대로 나와요 (눌러서 랜덤)"
+      : "빈칸이 무작위로 나와요 (눌러서 순서대로)";
+  }
   let blankInputs = [];     // 현재 단계의 빈칸 입력칸 [{ el, word }]
   let hintOn = false;       // 첫 글자 힌트 토글(기본 꺼짐)
   let stepLocked = false;   // 단계 통과 후 다음 단계로 넘어가는 동안 중복 채점 방지
@@ -2285,7 +2358,7 @@
     if (phase !== "sketch") return;
     phase = "recite";
     reciteStep = 0;
-    blankOrder = shuffleWords();
+    blankOrder = buildBlankOrder();
     stageWrap.classList.add("reciting");
     paintOverlay.classList.add("hidden");
     revealCur = 0; revealTarget = 0; revealAnim = null;
@@ -2337,9 +2410,85 @@
     applyHintPlaceholders();
   }
 
+  // ── 빈칸 자동 커서 이동 (삼성 천지인 등 한글 조합 안전) ─────────────
+  function blankMatches(b) {
+    const typed = cleanToken(b.el.value);
+    return typed !== "" && typed === cleanToken(b.word);
+  }
+  function nextUnfinishedBlankIndex(fromIdx) {
+    for (let j = fromIdx + 1; j < blankInputs.length; j++) {
+      const nb = blankInputs[j];
+      if (!nb.el.readOnly && cleanToken(nb.el.value) !== cleanToken(nb.word)) return j;
+    }
+    for (let j = 0; j < fromIdx; j++) {
+      const nb = blankInputs[j];
+      if (!nb.el.readOnly && cleanToken(nb.el.value) !== cleanToken(nb.word)) return j;
+    }
+    return -1;
+  }
+  // kbd-open 에서는 카드 전체가 아니라 문장 영역(reciteVerse)만 스크롤한다
+  function revealBlankInVerse(el) {
+    if (!el || !reciteVerse) return;
+    const er = el.getBoundingClientRect();
+    const br = reciteVerse.getBoundingClientRect();
+    const pad = 8;
+    if (er.top < br.top + pad) reciteVerse.scrollTop -= (br.top + pad) - er.top;
+    else if (er.bottom > br.bottom - pad) reciteVerse.scrollTop += er.bottom - (br.bottom - pad);
+  }
+  function nudgeConfirmButton() {
+    reciteCta.classList.remove("ready-nudge");
+    void reciteCta.offsetWidth;
+    reciteCta.classList.add("ready-nudge");
+    clearTimeout(nudgeConfirmButton._t);
+    nudgeConfirmButton._t = setTimeout(() => reciteCta.classList.remove("ready-nudge"), 1500);
+  }
+  function focusBlankAt(idx) {
+    const nb = blankInputs[idx];
+    if (!nb) return;
+    try { nb.el.focus({ preventScroll: true }); } catch (err) { nb.el.focus(); }
+    if (document.documentElement.classList.contains("kbd-open")) revealBlankInVerse(nb.el);
+    try { const len = nb.el.value.length; nb.el.setSelectionRange(len, len); } catch (err) {}
+  }
+  function clearBlanksAdvTimers() {
+    blankInputs.forEach((b) => {
+      if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+    });
+  }
+  // 정답이면 다음 미완성 빈칸으로 자동 이동. 오답이면 제자리.
+  // - 한글 조합 중에는 절대 즉시 이동하지 않는다(조합이 끊기면 천지인 입력이 깨짐).
+  // - 조합 중이거나 1글자 정답은 150ms 디바운스: 그 사이 추가 입력이 들어오면 취소·재예약.
+  // - 조합이 끝난 2글자 이상 정답은 즉시(setTimeout 0) 이동.
+  function scheduleAutoAdvance(b, forceImmediate) {
+    if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+    if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
+    if (!b.el.isConnected || b.el.readOnly) return;
+    if (b.el.value === b.lastAutoVal) return;   // 값이 새로 바뀐 경우에만
+    if (!blankMatches(b)) return;
+    const wordLen = Array.from(cleanToken(b.word)).length;
+    let delay;
+    if (b.composing) delay = 150;               // 조합 중: 잠시 멈췄을 때만 이동
+    else if (forceImmediate) delay = 0;
+    else delay = wordLen >= 2 ? 0 : 150;
+    b.advTimer = setTimeout(() => {
+      b.advTimer = null;
+      if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
+      if (b.composing || !b.el.isConnected || b.el.readOnly) return;
+      if (document.activeElement !== b.el) return;
+      if (b.el.value === b.lastAutoVal) return;
+      if (!blankMatches(b)) return;
+      const idx = blankInputs.indexOf(b);
+      if (idx < 0) return;
+      b.lastAutoVal = b.el.value;
+      const nextIdx = nextUnfinishedBlankIndex(idx);
+      if (nextIdx < 0) { nudgeConfirmButton(); return; }   // 마지막 빈칸: 이동 않고 [확인] 강조
+      focusBlankAt(nextIdx);
+    }, delay);
+  }
+
   function renderRecitePanel() {
     const hideCount = BLANK_COUNTS[reciteStep];
     const hidden = new Set(blankOrder.slice(0, hideCount));
+    clearBlanksAdvTimers();
     recitePanel.scrollTop = 0;
     document.documentElement.classList.remove("kbd-pic-hide");
     document.documentElement.style.removeProperty("--kbd-h");
@@ -2380,23 +2529,49 @@
         ` aria-label="빈칸 ${blankNo}" />`;
     }).join(useGrid ? "" : " ");
     const inputEls = Array.from(reciteVerse.querySelectorAll("input.blank-input"));
-    blankInputs = inputEls.map((el, k) => ({ el, word: VERSE_WORDS[hiddenIdx[k]] }));
+    blankInputs = inputEls.map((el, k) => ({
+      el, word: VERSE_WORDS[hiddenIdx[k]],
+      composing: false, lastVal: "", lastAutoVal: null, advTimer: null
+    }));
+    if (reciteVerse) reciteVerse.scrollTop = 0;
     blankInputs.forEach((b, k) => {
+      b.el.addEventListener("compositionstart", () => {
+        b.composing = true;
+        if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+      });
+      b.el.addEventListener("compositionend", () => {
+        b.composing = false;
+        b.lastVal = b.el.value;
+        scheduleAutoAdvance(b, true);
+      });
       b.el.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        if (stepLocked) return;
-        let next = null;
-        for (let j = k + 1; j < blankInputs.length; j++) {
-          if (!blankInputs[j].el.readOnly) { next = blankInputs[j].el; break; }
+        if (e.key === "Enter") {
+          if (e.isComposing || b.composing) return;
+          e.preventDefault();
+          if (stepLocked) return;
+          let next = null;
+          for (let j = k + 1; j < blankInputs.length; j++) {
+            if (!blankInputs[j].el.readOnly) { next = blankInputs[j].el; break; }
+          }
+          if (next) next.focus();
+          else gradeBlanks();
+          return;
         }
-        if (next) next.focus();
-        else gradeBlanks();
+        if (e.key === " " || e.key === "Spacebar") {
+          if (e.isComposing || b.composing) return;
+          if (stepLocked || !blankMatches(b)) return;
+          e.preventDefault();
+          if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+          b.lastAutoVal = b.el.value;
+          const nextIdx = nextUnfinishedBlankIndex(k);
+          if (nextIdx < 0) nudgeConfirmButton();
+          else focusBlankAt(nextIdx);
+        }
       });
       b.el.addEventListener("focus", () => {
         const reveal = () => {
           if (document.documentElement.classList.contains("kbd-open")) {
-            b.el.scrollIntoView({ block: "nearest" });
+            revealBlankInVerse(b.el);
           } else {
             b.el.scrollIntoView({ block: "center", behavior: "smooth" });
           }
@@ -2405,8 +2580,20 @@
         setTimeout(reveal, 120);
         setTimeout(reveal, 320);
       });
-      b.el.addEventListener("input", () => {
+      b.el.addEventListener("input", (e) => {
         b.el.classList.remove("wrong", "shake");
+        reciteCta.classList.remove("ready-nudge");
+        const curVal = b.el.value;
+        const changed = curVal !== b.lastVal;
+        b.lastVal = curVal;
+        if (!changed) return;
+        b.lastAutoVal = null;     // 값이 새로 바뀌었으니 다시 판정
+        if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+        if (e.isComposing || b.composing) {
+          scheduleAutoAdvance(b, false);   // 조합 중: 150ms 디바운스(즉시 이동 안 함)
+          return;
+        }
+        scheduleAutoAdvance(b, false);
       });
     });
     updateReciteRound(0);
@@ -2572,7 +2759,7 @@
     clearKbdClasses();
     phase = "recite";
     reciteStep = 0;
-    blankOrder = shuffleWords();
+    blankOrder = buildBlankOrder();
     revealCur = 0; revealTarget = 0; revealAnim = null;
     finalReveal = 0; finalAnim = null; lastPct = -1;
     reciteBarFill.style.width = "0%";
@@ -3027,8 +3214,24 @@
     setHintOn(!hintOn);
   });
   reciteReset.addEventListener("click", (e) => { e.stopPropagation(); resetRecitation(); });
+  if (reciteOrderToggle) {
+    reciteOrderToggle.addEventListener("mousedown", (e) => e.preventDefault());
+    reciteOrderToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      orderMode = orderMode === "random" ? "sequential" : "random";
+      updateOrderToggleLabel();
+      blankOrder = buildBlankOrder();
+      // 진행 중인 빈칸 단계가 있으면 같은 단계를 새 순서로 즉시 다시 그린다(그림 진행도는 유지)
+      if (phase === "recite" && reciteStep >= 1 && !closeupMode && !stepLocked) {
+        renderRecitePanel();
+      }
+      showToast(orderMode === "sequential"
+        ? "➡️ 순서대로: 앞에서부터 차례대로 빈칸이 나와요"
+        : "🔀 랜덤: 무작위로 빈칸이 나와요");
+    });
+  }
   recitePanel.addEventListener("click", (e) => {
-    if (e.target.closest(".audio-stage") || e.target.closest("#reciteReset") || e.target.closest("#reciteCta") || e.target.closest("#reciteHintBtn") || e.target.closest("#kbdPicToggle") || e.target.closest(".blank-input")) return;
+    if (e.target.closest(".audio-stage") || e.target.closest("#reciteReset") || e.target.closest("#reciteOrderToggle") || e.target.closest("#reciteCta") || e.target.closest("#reciteHintBtn") || e.target.closest("#kbdPicToggle") || e.target.closest(".blank-input")) return;
     if (phase === "recite" && reciteStep === 0) advanceReciteStep();
   });
 
@@ -4001,6 +4204,7 @@
 
   // 초기 상태 반영
   rememberBaseHeight();
+  updateOrderToggleLabel();
   applyPhaseClasses();
   updateBgmLabels();
   updateKeyboardMode();

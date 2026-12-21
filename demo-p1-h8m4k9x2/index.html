@@ -1011,6 +1011,10 @@
     pointer-events: none;
     animation: guideInX 0.6s ease both;
   }
+  /* 좁은 화면에서는 우상단 ✕ 버튼(44px)과 안내가 겹치지 않도록 안내를 그 아래 상단 중앙에 둔다 */
+  @media (max-width: 700px) {
+    .closeup-hud { top: calc(60px + env(safe-area-inset-top, 0px)); }
+  }
   @keyframes guideInX {
     from { opacity: 0; transform: translateX(-50%) translateY(6px); }
     to { opacity: 1; transform: translateX(-50%) translateY(0); }

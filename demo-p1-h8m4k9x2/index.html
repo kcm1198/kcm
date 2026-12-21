@@ -2455,9 +2455,11 @@
     });
   }
   // 정답이면 다음 미완성 빈칸으로 자동 이동. 오답이면 제자리.
-  // - 한글 조합 중에는 절대 즉시 이동하지 않는다(조합이 끊기면 천지인 입력이 깨짐).
-  // - 조합 중이거나 1글자 정답은 150ms 디바운스: 그 사이 추가 입력이 들어오면 취소·재예약.
-  // - 조합이 끝난 2글자 이상 정답은 즉시(setTimeout 0) 이동.
+  // - 한글 조합 중에는 즉시 이동하지 않는다(조합이 끊기면 천지인 입력이 깨짐).
+  // - 조합 중: 150ms 동안 추가 입력이 없을 때만 이동 (조합을 닫지 않고도 정답 완성 시 이동,
+  //   이어서 글자를 더 치면 input 이벤트가 타이머를 취소·재예약하므로 끊기지 않는다).
+  // - 조합이 끝난 순간(compositionend): 2글자 이상 정답은 즉시(setTimeout 0) 이동.
+  // - 조합 없이 입력된 1글자 정답은 150ms 디바운스 뒤 이동.
   function scheduleAutoAdvance(b, forceImmediate) {
     if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
     if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
@@ -2466,13 +2468,13 @@
     if (!blankMatches(b)) return;
     const wordLen = Array.from(cleanToken(b.word)).length;
     let delay;
-    if (b.composing) delay = 150;               // 조합 중: 잠시 멈췄을 때만 이동
-    else if (forceImmediate) delay = 0;
+    if (forceImmediate) delay = 0;
+    else if (b.composing) delay = 150;          // 조합 중: 잠시 멈췄을 때만 이동
     else delay = wordLen >= 2 ? 0 : 150;
     b.advTimer = setTimeout(() => {
       b.advTimer = null;
       if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
-      if (b.composing || !b.el.isConnected || b.el.readOnly) return;
+      if (!b.el.isConnected || b.el.readOnly) return;
       if (document.activeElement !== b.el) return;
       if (b.el.value === b.lastAutoVal) return;
       if (!blankMatches(b)) return;

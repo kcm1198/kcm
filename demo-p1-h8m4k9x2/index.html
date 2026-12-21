@@ -1142,12 +1142,14 @@
     .complete-btns button { padding: 4px 9px; font-size: 11px; }
     /* 가로 모드의 빈칸 암송/녹음 단계: 그림(왼쪽) + 패널(오른쪽) 나란히 */
     .stage-wrap.reciting {
+      flex: 1 1 auto;
+      min-height: 0;
       flex-direction: row;
       align-items: flex-start;
       justify-content: center;
       gap: 8px;
       padding: 2px 8px 0;
-      height: calc(100dvh - 56px);
+      height: auto;
       overflow: hidden;
     }
     .stage-wrap.reciting .viewport {
@@ -1182,7 +1184,7 @@
     /* 가로 시작 화면: 그림을 세로 가용 높이에 맞춰 최대한 크게 + 시작 버튼은 하단 가장자리(그림 밖)로 */
     body.p-sketch .stage-wrap { padding: 2px 6px 2px; gap: 4px; }
     body.p-sketch .viewport {
-      height: calc(100dvh - 22px - 30px - 6px);
+      height: calc(100dvh - 24px - 33px - 8px);
       max-width: calc(100vw - 12px);
     }
     body.p-sketch .paint-overlay {
@@ -1231,7 +1233,7 @@
     overflow: hidden;
     justify-content: flex-start;
   }
-  html.kbd-open .recite-panel {
+  html.kbd-open .stage-wrap .recite-panel {
     width: min(100%, 680px);
     margin: 0 auto;
     max-height: none;
@@ -1319,7 +1321,7 @@
       height: var(--kbd-h, 100dvh);
     }
     html.kbd-open .stage-wrap.reciting .viewport { display: none !important; }
-    html.kbd-open .recite-panel {
+    html.kbd-open .stage-wrap .recite-panel {
       width: 100%;
       max-width: none;
       max-height: 100%;

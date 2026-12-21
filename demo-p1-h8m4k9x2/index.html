@@ -1957,9 +1957,8 @@
   function rememberBaseHeight() {
     const vh = currentViewportHeight();
     if (!(vh > 0)) return;
-    if (isTypingElement(document.activeElement)) return;
-    if (document.documentElement.classList.contains("kbd-open")) return;
     const orient = currentOrient();
+    // 키보드가 열리면 높이는 줄기만 한다 → 이전 최대치보다 커진 높이는 키보드 닫힘(회전 포함) 높이다
     if (vh > baseHeightByOrient[orient]) baseHeightByOrient[orient] = vh;
   }
   function clearKbdClasses() {
@@ -1990,8 +1989,8 @@
     if (kbdPicToggle) kbdPicToggle.textContent = root.classList.contains("kbd-pic-hide") ? "🖼 그림 보기" : "🖼 그림 숨기기";
   }
   function handleViewportChange() {
-    rememberBaseHeight();
     updateKeyboardMode();
+    rememberBaseHeight();
   }
   window.addEventListener("resize", handleViewportChange);
   window.addEventListener("orientationchange", () => {
@@ -2009,7 +2008,7 @@
   });
   document.addEventListener("focusout", (e) => {
     if (e.relatedTarget && e.relatedTarget.id === "kbdPicToggle") return;
-    setTimeout(() => { rememberBaseHeight(); updateKeyboardMode(); }, 150);
+    setTimeout(() => { updateKeyboardMode(); rememberBaseHeight(); }, 150);
   });
   // 키보드가 열린 채로 [그림 숨기기]를 눌러도 포커스가 풀리지 않게 (입력칸 포커스 유지)
   kbdPicToggle.addEventListener("mousedown", (e) => e.preventDefault());

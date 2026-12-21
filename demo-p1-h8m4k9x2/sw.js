@@ -2,7 +2,7 @@
 // 전략: 네트워크 우선(network-first) + 오프라인 시 캐시 폴백
 // (온라인일 때는 항상 최신 파일을 받고, 받은 응답으로 캐시를 갱신하므로 업데이트된 파일이 구버전에 갇히지 않는다)
 const CACHE_PREFIX = "psalm1-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const CACHE_ASSETS = [
   "./",
   "./index.html",
@@ -16,11 +16,15 @@ const CACHE_ASSETS = [
   "./track-60s.mp3"
 ];
 
+function cacheOne(cache, url) {
+  // 한 파일이 일시적으로 실패해도 나머지 자산은 캐시되도록 개별 캐시 (+ 1회 재시도)
+  return cache.add(url).catch(() => cache.add(url).catch(() => {}));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(CACHE_ASSETS))
-      .catch(() => {})
+      .then((cache) => Promise.all(CACHE_ASSETS.map((url) => cacheOne(cache, url))))
       .then(() => self.skipWaiting())
   );
 });

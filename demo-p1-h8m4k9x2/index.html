@@ -191,6 +191,8 @@
   .btns {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 7px;
   }
   button {
@@ -1171,6 +1173,134 @@
     html.kbd-open .audio-desc { font-size: 12.5px; }
     html.kbd-open .audio-btn { padding: 7px 6px; font-size: 13px; }
   }
+
+  /* ── ⛶ 꽉 찬 화면 버튼 & 몰입 전체화면 (body.immersive-full) ── */
+  #fullscreenBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 7px 11px;
+    line-height: 1.2;
+  }
+  #fullscreenBtn .fs-ico { font-size: 14px; line-height: 1; }
+  @media (max-width: 560px) {
+    #fullscreenBtn .fs-label { display: none; }
+    #fullscreenBtn { padding: 8px 11px; min-width: 40px; min-height: 34px; font-size: 15px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #fullscreenBtn { padding: 4px 8px; font-size: 11px; min-width: 0; min-height: 0; }
+    #fullscreenBtn .fs-ico { font-size: 12px; }
+  }
+  html.kbd-open #fullscreenBtn { display: none !important; }
+
+  .fs-close {
+    display: none;
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(12, 14, 11, 0.52);
+    border: 1.5px solid rgba(255, 255, 255, 0.42);
+    color: #fff;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    z-index: 600;
+    touch-action: manipulation;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .fs-hint {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: rgba(10, 12, 9, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: rgba(255, 250, 235, 0.94);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 600;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  body.immersive-full .fs-close { display: flex; }
+  body.immersive-full .fs-hint { display: block; }
+  body.immersive-full .fs-hint.show { opacity: 1; }
+
+  body.immersive-full { background: #000 !important; overflow: hidden !important; }
+  body.immersive-full .app {
+    background: #000 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  body.immersive-full .topbar,
+  body.immersive-full .voice-bar,
+  body.immersive-full .bottombar,
+  body.immersive-full .recite-panel,
+  body.immersive-full .toast,
+  body.immersive-full .paint-overlay,
+  body.immersive-full .modal-card,
+  body.immersive-full .music-bar,
+  body.immersive-full .closeup-guide,
+  body.immersive-full .complete-banner,
+  body.immersive-full .scroll-overlay { display: none !important; }
+  body.immersive-full .stage-wrap {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 500 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    flex: none !important;
+  }
+  body.immersive-full .stage-wrap .viewport {
+    position: static !important;
+    width: min(100vw, calc(100vh * 16 / 9)) !important;
+    width: min(100vw, calc(100dvh * 16 / 9)) !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    aspect-ratio: 16 / 9 !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #000 !important;
+    overflow: hidden !important;
+  }
+  body.immersive-full .stage-wrap .viewport .camera { transform: none !important; }
 </style>
 </head>
 <body>
@@ -1276,6 +1406,7 @@
       <button id="musicOpenBtn" style="display:none;">🎵 찬양 선택</button>
       <button id="hintBtn">💡 힌트</button>
       <button id="soundBtn">🔊 소리 켜짐</button>
+      <button id="fullscreenBtn" type="button" aria-label="꽉 찬 화면으로 보기" title="그림만 꽉 찬 화면으로 보기"><span class="fs-ico">⛶</span><span class="fs-label"> 꽉 찬 화면</span></button>
     </div>
   </div>
 </div>
@@ -1312,6 +1443,9 @@
     </div>
   </div>
 </div>
+
+<button class="fs-close" id="fsCloseBtn" type="button" aria-label="꽉 찬 화면 닫기">✕</button>
+<div class="fs-hint" id="fsHint" aria-hidden="true">터치 · ✕ · 뒤로가기로 돌아오기</div>
 
 <input class="audio-file-input" id="audioFileInput" type="file" accept="audio/*" />
 <input class="audio-file-input" id="musicFileInput" type="file" accept="audio/*" />
@@ -1550,12 +1684,18 @@
   const kbdPicToggle = document.getElementById("kbdPicToggle");
   const appEl = document.querySelector(".app");
   const voiceAudio = document.getElementById("voiceAudio");
+  const fullscreenBtn = document.getElementById("fullscreenBtn");
+  const fsCloseBtn = document.getElementById("fsCloseBtn");
+  const fsHintEl = document.getElementById("fsHint");
   let recAudioUrl = null;
   let recLabel = "";
   let recDur = "";
   let voicePlaying = false;
   let closeupMode = false;   // 채색 클로즈업 감상 모드
   let closeupNext = null;    // "step" = 다음 빈칸 단계로, "audio" = 녹음/파일 단계로
+  let immersiveFull = false;       // ⛶ 꽉 찬 화면(그림만 화면 가득)
+  let immersiveHistoryPushed = false;
+  let fsHintTimer = null;
 
   function openCompleteBanner(forTracksOnly) {
     if (forTracksOnly && found.size < spots.length) {
@@ -1610,7 +1750,7 @@
 
   function updateKeyboardMode() {
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
-    const typing = phase === "recite" && reciteStep >= 1 && !closeupMode;
+    const typing = phase === "recite" && reciteStep >= 1 && !closeupMode && !immersiveFull;
     const on = typing && vh <= 580;
     document.documentElement.classList.toggle("kbd-open", on);
     if (!on) document.documentElement.classList.remove("kbd-pic-show");
@@ -2668,6 +2808,11 @@
   }
 
   canvas.addEventListener("click", (e) => {
+    if (immersiveFull) {
+      // 꽉 찬 화면에선 그림 감상 전용 — 아무 데나 톡 누르면 원래 화면으로 복귀(숨은 움직임 찾기와 충돌 없음)
+      exitImmersive();
+      return;
+    }
     if (closeupMode) {
       exitCloseup();
       return;
@@ -3177,6 +3322,103 @@
     updateUI();
     showToast("처음부터 다시 찾아보세요!");
   });
+
+  // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 풀스크린 + Fullscreen API 보조 ──
+  function showImmersiveHint() {
+    if (!fsHintEl) return;
+    clearTimeout(fsHintTimer);
+    fsHintEl.classList.remove("show");
+    void fsHintEl.offsetWidth;
+    fsHintEl.classList.add("show");
+    fsHintTimer = setTimeout(() => fsHintEl.classList.remove("show"), 2500);
+  }
+
+  function enterImmersive() {
+    if (immersiveFull || closeupMode) return;
+    immersiveFull = true;
+    document.body.classList.add("immersive-full");
+    if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
+    updateKeyboardMode();
+    // 보조: 브라우저 주소창까지 숨기는 Fullscreen API(막혀도 CSS 풀스크린으로 100% 표시)
+    const tryLockLandscape = () => {
+      try {
+        const so = screen.orientation;
+        if (so && typeof so.lock === "function") {
+          const q = so.lock("landscape");
+          if (q && typeof q.catch === "function") q.catch(() => {});
+        }
+      } catch (e) {}
+    };
+    try {
+      const de = document.documentElement;
+      if (typeof de.requestFullscreen === "function" && !document.fullscreenElement) {
+        const pr = de.requestFullscreen({ navigationUI: "hide" });
+        if (pr && typeof pr.then === "function") pr.then(tryLockLandscape).catch(() => {});
+        else tryLockLandscape();
+      } else if (!document.fullscreenElement) {
+        tryLockLandscape();
+      }
+    } catch (e) {}
+    try {
+      if (!immersiveHistoryPushed) {
+        history.pushState({ immersive: true }, "");
+        immersiveHistoryPushed = true;
+      }
+    } catch (e) {}
+    showImmersiveHint();
+  }
+
+  function exitImmersive(fromPop) {
+    if (!immersiveFull) return;
+    immersiveFull = false;
+    document.body.classList.remove("immersive-full");
+    clearTimeout(fsHintTimer);
+    if (fsHintEl) fsHintEl.classList.remove("show");
+    try {
+      if (screen.orientation && typeof screen.orientation.unlock === "function") screen.orientation.unlock();
+    } catch (e) {}
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        const pr = document.exitFullscreen();
+        if (pr && typeof pr.catch === "function") pr.catch(() => {});
+      }
+    } catch (e) {}
+    if (immersiveHistoryPushed) {
+      immersiveHistoryPushed = false;
+      if (!fromPop) { try { history.back(); } catch (e) {} }
+    }
+    updateKeyboardMode();
+  }
+
+  fullscreenBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (immersiveFull) exitImmersive();
+    else enterImmersive();
+  });
+  fsCloseBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    exitImmersive();
+  });
+  // 그림 바깥 검은 여백을 톡 눌러도 복귀(그림 안쪽 터치는 canvas 클릭 핸들러가 처리)
+  stageWrap.addEventListener("click", (e) => {
+    if (!immersiveFull) return;
+    if (e.target && e.target.closest && e.target.closest(".viewport")) return;
+    exitImmersive();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && immersiveFull) exitImmersive();
+  });
+  // 폰 뒤로가기 → 깔끔히 해제
+  window.addEventListener("popstate", () => {
+    if (immersiveFull) exitImmersive(true);
+    else immersiveHistoryPushed = false;
+  });
+  // 브라우저 전체화면이 풀리면(body에서 Esc/시스템 제스처로) 몰입 화면도 함께 해제
+  const onFsChange = () => {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && immersiveFull) exitImmersive();
+  };
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
 
   // 초기 상태 반영
   applyPhaseClasses();

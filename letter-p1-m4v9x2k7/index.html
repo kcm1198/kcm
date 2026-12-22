@@ -1703,7 +1703,7 @@
     // 시작 위치(첫 글자 위)로 미리 옮겨 둔다
     var firstIt = items[0];
     var firstY = firstIt.top + firstIt.h * 0.60;
-    placePen(firstIt.left - 24, firstY - 26, baseTilt - 5, sc);
+    placePen(firstIt.left - 6, firstY - 7, baseTilt - 2.2, sc);
 
     var tick = function(now){
       if (token !== writeToken || phase !== 'writing') return;
@@ -1723,13 +1723,13 @@
       var px, py, rot, bound, lifted = false;
 
       if (seg.type === 'enter'){
-        // 첫 글자 위로 살며시 내려앉는 동작
+        // 첫 글자에 살며시 내려앉는 동작 (편지지·상단바를 가리지 않을 만큼만)
         var eE = p * p * (3 - 2 * p);
         bound = 0;
-        px = it.left - 24 * (1 - eE);
-        py = baseY - 26 * (1 - eE) - Math.sin(Math.PI * p) * 3;
-        rot = baseTilt - 5 * (1 - eE);
-        lifted = p < 0.62;
+        px = it.left - 6 * (1 - eE);
+        py = baseY - 7 * (1 - eE) - Math.sin(Math.PI * p) * 1.6;
+        rot = baseTilt - 2.2 * (1 - eE);
+        lifted = p < 0.55;
       } else if (seg.type === 'glyph'){
         // 글자 중앙~끝으로 완만하게 흐르는 곡선(경계 여유 속도 유지) + 손글씨 상하 리듬
         var eG = 0.5 * p + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * p));

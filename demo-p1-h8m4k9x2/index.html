@@ -3819,23 +3819,24 @@
     return { mix, sampleRate: EXPORT_SR, voiceDur, tailDur, totalDur, hasBgm: !!bgmBuf };
   }
 
-  async function pickWebCodecsAudioConfig() {
-    if (typeof AudioEncoder === "undefined") return null;
+  async function listWebCodecsAudioConfigs() {
+    if (typeof AudioEncoder === "undefined") return [];
     const candidates = [
       { codec: "mp4a.40.2", muxCodec: "aac", codecLabel: "AAC 128k", bitrate: 128000 },
       { codec: "opus", muxCodec: "opus", codecLabel: "Opus 112k", bitrate: 112000 }
     ];
+    const out = [];
     for (const c of candidates) {
       try {
         const cfg = { codec: c.codec, sampleRate: EXPORT_SR, numberOfChannels: 1, bitrate: c.bitrate };
         const sup = await AudioEncoder.isConfigSupported(cfg);
-        if (sup && sup.supported) return { cfg, muxCodec: c.muxCodec, codecLabel: c.codecLabel };
+        if (sup && sup.supported) out.push({ cfg, muxCodec: c.muxCodec, codecLabel: c.codecLabel });
       } catch (e) {}
     }
-    return null;
+    return out;
   }
 
-  async function encodeMp4WithWebCodecs(audio, meta) {
+  async function encodeMp4WithWebCodecs(audio, meta, aPick) {
     if (typeof VideoEncoder === "undefined" || typeof AudioEncoder === "undefined" || typeof AudioData === "undefined" || !window.Mp4Muxer) {
       throw new Error("webcodecs-unavailable");
     }
@@ -3851,7 +3852,6 @@
     let vSup = null;
     try { vSup = await VideoEncoder.isConfigSupported(vCfg); } catch (e) { vSup = null; }
     if (!vSup || !vSup.supported) throw new Error("h264-encoder-unsupported");
-    const aPick = await pickWebCodecsAudioConfig();
     if (!aPick) throw new Error("audio-encoder-unsupported");
 
     const { Muxer, ArrayBufferTarget } = window.Mp4Muxer;
@@ -3968,8 +3968,8 @@
     }
   }
 
-  function pickMediaRecorderVideoMime() {
-    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return null;
+  function listMediaRecorderVideoMimes() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return [];
     const list = [
       { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4", label: "MP4 · H.264/AAC" },
       { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4", label: "MP4 · H.264/AAC" },
@@ -3978,16 +3978,10 @@
       { mime: "video/webm;codecs=vp8,opus", ext: "webm", label: "WebM · VP8/Opus" },
       { mime: "video/webm", ext: "webm", label: "WebM" }
     ];
-    for (const c of list) {
-      try { if (MediaRecorder.isTypeSupported(c.mime)) return c; } catch (e) {}
-    }
-    return null;
+    return list.filter((c) => { try { return MediaRecorder.isTypeSupported(c.mime); } catch (e) { return false; } });
   }
 
-  // fallback: 브라우저가 실제로 녹화한 포맷(mp4 또는 webm)에 정확히 맞는 확장자로 저장 (가짜 .mp4 금지)
-  async function recordVideoWithMediaRecorder(audio, meta) {
-    const pick = pickMediaRecorderVideoMime();
-    if (!pick) throw new Error("recorder-unavailable");
+  async function recordOnceWithMediaRecorder(pick, audio, meta) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) throw new Error("webaudio-unavailable");
     initExportCanvases();
@@ -4015,7 +4009,12 @@
     }
     const mimeOut = rec.mimeType || pick.mime;
     const realExt = /mp4/i.test(mimeOut) ? "mp4" : "webm";
+    let recError = null;
     const stopped = new Promise((resolve) => { rec.onstop = resolve; });
+    rec.onerror = (ev) => {
+      recError = (ev && ev.error) || new Error("recorder-error");
+      try { if (rec.state !== "inactive") rec.stop(); } catch (e) {}
+    };
     rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
     drawExportFrame(exc, 0, audio.totalDur, meta);
     const startedAt = performance.now();
@@ -4041,7 +4040,7 @@
           const pct = Math.min(96, 2 + (t / audio.totalDur) * 94);
           showExportProgress(`실시간 녹화 중 ${Math.floor(pct)}%… (${fmtDur(t)} / ${fmtDur(audio.totalDur)})`, pct);
         }
-        if (exportAbort || elapsed >= audio.totalDur) {
+        if (exportAbort || recError || elapsed >= audio.totalDur) {
           try {
             if (rec.state !== "inactive") rec.stop();
             else finish();
@@ -4058,6 +4057,7 @@
     try { ac.close(); } catch (e) {}
     detachExportCanvas();
     checkExportAbort();
+    if (recError) throw recError;
     const blob = new Blob(chunks, { type: mimeOut });
     if (!blob.size) throw new Error("empty-recording");
     return {
@@ -4067,6 +4067,26 @@
       formatLabel: realExt === "mp4" ? "MP4" : pick.label.includes("WebM") ? pick.label : "WebM",
       durationSec: audio.totalDur
     };
+  }
+
+  // fallback: 브라우저가 실제로 녹화한 포맷(mp4 또는 webm)에 정확히 맞는 확장자로 저장 (가짜 .mp4 금지)
+  //  isTypeSupported가 true여도 실제 인코더가 없는 경우가 있어(예: AAC 없는 환경) 후보를 차례로 시도한다.
+  async function recordVideoWithMediaRecorder(audio, meta) {
+    const list = listMediaRecorderVideoMimes();
+    if (!list.length) throw new Error("recorder-unavailable");
+    let lastErr = null;
+    for (const pick of list) {
+      checkExportAbort();
+      try {
+        return await recordOnceWithMediaRecorder(pick, audio, meta);
+      } catch (err) {
+        if (err && err.exportAborted) throw err;
+        console.warn("[export] MediaRecorder 시도 실패(" + pick.mime + ") → 다음 형식:", err && err.message);
+        lastErr = err;
+        detachExportCanvas();
+      }
+    }
+    throw lastErr || new Error("recorder-failed");
   }
 
   function exportErrMessage(err) {
@@ -4125,14 +4145,29 @@
     initExportCanvases();
     const meta = { bgmLabel };
 
+    // 1순위: WebCodecs + mp4-muxer → 진짜 MP4. 오디오는 AAC 우선, 실제 인코딩이 실패하면 Opus로 재시도
+    // (isConfigSupported가 true여도 AAC 인코더가 없는 환경이 있어 첫 청크에서 오류가 난다)
+    let mp4Err = null;
+    const audioPicks = await listWebCodecsAudioConfigs();
+    for (const aPick of audioPicks) {
+      checkExportAbort();
+      try {
+        return await encodeMp4WithWebCodecs(audio, meta, aPick);
+      } catch (err) {
+        if (err && err.exportAborted) throw err;
+        mp4Err = err;
+        console.warn("[export] WebCodecs MP4(" + aPick.codecLabel + ") 실패 → 다음 방식:", err && err.message);
+        detachExportCanvas();
+      }
+    }
+    if (!audioPicks.length) console.warn("[export] WebCodecs 오디오 인코더 없음 → MediaRecorder로 전환");
+    checkExportAbort();
     try {
-      return await encodeMp4WithWebCodecs(audio, meta);
+      return await recordVideoWithMediaRecorder(audio, meta);
     } catch (err) {
       if (err && err.exportAborted) throw err;
-      console.warn("[export] WebCodecs MP4 경로 실패 → MediaRecorder로 전환:", err && err.message);
+      throw (err || mp4Err);
     }
-    checkExportAbort();
-    return await recordVideoWithMediaRecorder(audio, meta);
   }
 
   async function runExportClick() {

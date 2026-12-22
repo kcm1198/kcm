@@ -390,7 +390,7 @@
     white-space: nowrap;
   }
 
-  /* Cinematic bottom-to-top scrolling scripture reward */
+  /* Cinematic bottom-to-top scrolling scripture reward — 시편 1편 1~6절 전체 */
   .scroll-overlay {
     position: absolute;
     inset: 0;
@@ -399,7 +399,7 @@
     z-index: 38;
     opacity: 0;
     transition: opacity 0.35s ease;
-    background: linear-gradient(180deg, rgba(16,19,14,0.08) 0%, rgba(16,19,14,0.42) 55%, rgba(16,19,14,0.68) 100%);
+    background: linear-gradient(180deg, rgba(16,19,14,0.18) 0%, rgba(16,19,14,0.5) 55%, rgba(16,19,14,0.74) 100%);
   }
   .scroll-overlay.active {
     opacity: 1;
@@ -407,40 +407,64 @@
   .scroll-track {
     position: absolute;
     left: 50%;
-    width: min(88%, 680px);
-    transform: translate(-50%, 105%);
+    top: 0;
+    width: min(90%, 640px);
+    transform: translate(-50%, 110%);
+    padding: 0 4px;
     text-align: center;
     color: #fff8e4;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.88), 0 0 24px rgba(245,216,135,0.5);
+    text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 22px rgba(245,216,135,0.45);
+    will-change: transform;
   }
   .scroll-overlay.active .scroll-track {
-    animation: riseScripture 8.5s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    animation: riseScripture var(--scroll-dur, 26s) linear forwards;
   }
   @keyframes riseScripture {
     0%   { transform: translate(-50%, 110%); opacity: 0; }
-    12%  { opacity: 1; }
-    82%  { opacity: 1; }
-    100% { transform: translate(-50%, -140%); opacity: 0; }
+    4%   { opacity: 1; }
+    92%  { opacity: 1; }
+    100% { transform: translate(-50%, -135%); opacity: 0; }
   }
   .scroll-label {
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 800;
     color: #f5d887;
     letter-spacing: 0.08em;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .scroll-main {
-    font-size: clamp(19px, 3.3vw, 30px);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: left;
+    font-size: clamp(14px, 2.3vw, 20px);
     font-weight: 800;
-    line-height: 1.55;
+    line-height: 1.5;
     word-break: keep-all;
   }
+  .scroll-main .sv {
+    display: block;
+    padding-left: 1.45em;
+    text-indent: -1.45em;
+  }
+  .scroll-main .sv-n {
+    display: inline-block;
+    width: 1.45em;
+    text-indent: 0;
+    color: #f5d887;
+    font-weight: 900;
+  }
+  .scroll-main .sv.hi {
+    color: #fffdf2;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.95), 0 0 20px rgba(255,225,140,0.85);
+  }
+  .scroll-main .sv.hi .sv-n { color: #ffe28f; }
   .scroll-sub {
-    margin-top: 12px;
-    font-size: clamp(13px, 2vw, 17px);
-    font-weight: 600;
+    margin-top: 8px;
+    font-size: clamp(12px, 1.8vw, 15px);
+    font-weight: 700;
     color: #f3e6c2;
-    line-height: 1.5;
+    line-height: 1.4;
   }
 
   /* ── 암송 패널 (시편 1편 1절 빈칸 암송) ── */
@@ -1056,34 +1080,61 @@
     to { opacity: 1; transform: translateX(-50%) translateY(0); }
   }
 
-  /* ── 발견 모달: 그림 바깥 아래(흐름 배치) — 말씀 스크롤과 절대 비겹침 ── */
+  /* ── 발견 모달(오버레이): 흐름에서 빠져 레이아웃을 절대 밀지 않음 ──
+     세로 일반 화면: 그림 바로 아래 빈 영역에 오버레이(그림 가리지 않음)
+     가로 일반 화면·전체화면 고정: 그림 아래쪽 위에 반투명 오버레이 */
   .modal-card {
-    position: static;
-    display: none;
-    left: auto;
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 8px);
     bottom: auto;
-    transform: none;
-    opacity: 1;
-    pointer-events: auto;
-    width: min(94%, 460px);
-    margin: 0 auto;
-    flex: 0 0 auto;
-    padding: 10px 14px 12px;
+    transform: translateX(-50%) translateY(8px);
+    display: block;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    width: min(92vw, 440px);
+    margin: 0;
+    flex: none;
+    padding: 10px 12px 10px;
     border-radius: 14px;
-    background: rgba(20, 24, 18, 0.97);
+    background: rgba(18, 22, 16, 0.88);
+    border: 1px solid rgba(245, 216, 135, 0.5);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    z-index: 40;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.24s;
+    z-index: 44;
   }
   .modal-card.open {
     display: block;
-    transform: none;
-    animation: modalIn 0.3s ease both;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+    transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
   }
-  @keyframes modalIn {
-    from { opacity: 0; transform: translateY(14px); }
-    to { opacity: 1; transform: none; }
+  .modal-head { margin-bottom: 4px; gap: 6px; }
+  .modal-tag { flex: 0 1 auto; min-width: 0; }
+  .modal-reward { flex: 0 0 auto; }
+  .modal-x {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(245, 216, 135, 0.45);
+    color: #f3ead3;
+    font-size: 12px;
+    line-height: 1;
+    touch-action: manipulation;
   }
-  .modal-head { margin-bottom: 4px; }
   .modal-verse { font-size: 13px; margin-bottom: 4px; }
   .modal-note { font-size: 12px; margin-bottom: 8px; }
   .modal-actions button { padding: 6px 11px; }
@@ -1155,10 +1206,22 @@
     font-size: 13px;
     line-height: 1.3;
     color: #f3ead3 !important;
-    -webkit-text-fill-color: #f3ead3;
+    -webkit-text-fill-color: #f3ead3 !important;
     word-break: break-all;
   }
-  .voice-info a { color: #f3ead3 !important; text-decoration: none !important; }
+  /* 삼성 갤럭시 브라우저가 파일명 속 날짜·전화번호 숫자를 자동 링크(tel:)로 감지해
+     어둡게 칠하여도 항상 밝은 색으로 보이게 한다 (a/font/span 삽입 대응) */
+  .voice-info *,
+  .voice-info a,
+  .voice-info a *,
+  .voice-info span,
+  .voice-info font {
+    color: #f3ead3 !important;
+    -webkit-text-fill-color: #f3ead3 !important;
+    text-decoration: none !important;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
   .voice-btns { gap: 5px; flex-wrap: wrap; }
   .voice-btn { font-size: 12.5px; padding: 6px 9px; }
   .voice-status { font-size: 12px; }
@@ -1189,34 +1252,32 @@
       border-radius: 6px;
       margin: 0 auto;
     }
-    .app.spot-open .viewport { height: calc(100dvh - 114px - 88px); }
     .bottombar { padding: 3px 10px; }
     .hint-text { font-size: 11px; min-width: 0; }
     button { padding: 4px 8px; font-size: 11px; }
-    .music-bar {
-      position: fixed;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      margin: 0;
-      max-width: 150px;
-      flex-direction: column;
-      flex-wrap: nowrap;
-      border-radius: 14px;
-      padding: 6px;
-      gap: 4px;
-      z-index: 45;
+    /* 가로 화면: 상단 음악 바에 듣기·정지·찬양 선택이 이미 있어 오른쪽 미니 플레이어는 중복 → 숨김 */
+    .music-bar, .music-bar.open { display: none !important; }
+    /* 가로 화면: 시편 1편 1~6절 플로팅 스크롤 — 작은 글자로 한 화면에 여유롭게 */
+    .scroll-track { width: min(88%, 560px); }
+    .scroll-label { font-size: 11px; margin-bottom: 5px; }
+    .scroll-main { font-size: 14px; line-height: 1.45; gap: 2px; }
+    .scroll-sub { font-size: 11.5px; margin-top: 5px; }
+    /* 가로 화면: 발견 모달은 그림 아래쪽 위에 반투명 오버레이 — 그림 크기·레이아웃 변동 없음 */
+    .modal-card {
+      top: auto;
+      bottom: 6px;
+      width: min(88%, 420px);
+      padding: 5px 10px 6px;
+      border-radius: 11px;
+      background: rgba(16, 20, 14, 0.84);
     }
-    .music-bar.open { display: flex; }
-    .music-title { white-space: normal; font-size: 11px; text-align: center; line-height: 1.25; }
-    .music-bar button { padding: 3px 8px; font-size: 11px; }
-    .modal-card { width: min(88%, 460px); padding: 6px 10px 7px; border-radius: 12px; }
-    .modal-head { margin-bottom: 2px; }
+    .modal-head { margin-bottom: 1px; }
     .modal-tag { font-size: 11px; }
     .modal-reward { font-size: 10px; padding: 1px 6px; }
-    .modal-verse { font-size: 12px; margin-bottom: 2px; line-height: 1.35; }
-    .modal-note { display: none; }
-    .modal-actions button { padding: 4px 9px; font-size: 11px; }
+    .modal-x { width: 20px; height: 20px; min-width: 20px; min-height: 20px; font-size: 10px; }
+    .modal-verse { font-size: 11.5px; margin-bottom: 2px; line-height: 1.3; }
+    .modal-note { font-size: 10.5px; line-height: 1.3; margin-bottom: 4px; }
+    .modal-actions button { padding: 3px 9px; font-size: 11px; }
     .complete-banner { padding: 4px; align-items: center; }
     .complete-box { max-height: 96dvh; padding: 3px 12px 7px; }
     .drag-handle-wrap { padding: 2px 0 3px; }
@@ -1559,11 +1620,9 @@
   body.immersive-full .recite-panel,
   body.immersive-full .toast,
   body.immersive-full .paint-overlay,
-  body.immersive-full .modal-card,
   body.immersive-full .music-bar,
   body.immersive-full .closeup-hud,
-  body.immersive-full .complete-banner,
-  body.immersive-full .scroll-overlay { display: none !important; }
+  body.immersive-full .complete-banner { display: none !important; }
   body.immersive-full .stage-wrap {
     position: fixed !important;
     inset: 0 !important;
@@ -1599,7 +1658,18 @@
     background: #000 !important;
     overflow: hidden !important;
   }
-  body.immersive-full .stage-wrap .viewport .camera { transform: none !important; }
+  /* 전체화면 고정에서도 숨은 그림 확대(zoomTo)가 동작해야 하므로 camera transform 강제 해제는 두지 않는다 */
+  body.immersive-full .modal-card {
+    top: auto;
+    bottom: 8px;
+    background: rgba(16, 20, 14, 0.86);
+  }
+  @media (orientation: portrait) {
+    /* 세로 전체화면: 16:9 그림이 화면 중앙에 놓이므로 그 그림 아래쪽에 카드를 붙인다 */
+    body.immersive-full .modal-card {
+      bottom: calc(50% - 100vw * 9 / 32 + 8px);
+    }
+  }
 
   /* ── 📲 앱으로 저장(PWA) 버튼 & 안내 시트 ── */
   .app-save-btn {
@@ -1845,9 +1915,9 @@
 
       <div class="scroll-overlay" id="scrollOverlay">
         <div class="scroll-track" id="scrollTrack">
-          <div class="scroll-label" id="scrollLabel">✨ 숨은 말씀 보상</div>
-          <div class="scroll-main" id="scrollMain">여호와는 나의 목자시니<br/>내게 부족함이 없으리로다</div>
-          <div class="scroll-sub" id="scrollSub">시편 23편 1절</div>
+          <div class="scroll-label" id="scrollLabel">✨ 숨은 움직임 발견 보상</div>
+          <div class="scroll-main" id="scrollMain"><span class="sv"><b class="sv-n">1</b>복 있는 사람은 악인의 꾀를 좇지 아니하며 죄인의 길에 서지 아니하며 오만한 자의 자리에 앉지 아니하고</span><span class="sv"><b class="sv-n">2</b>오직 여호와의 율법을 즐거워하여 그 율법을 주야로 묵상하는 자로다</span><span class="sv"><b class="sv-n">3</b>저는 시냇가에 심은 나무가 시절을 좇아 과실을 맺으며 그 잎사귀가 마르지 아니함 같으니 그 행사가 다 형통하리로다</span><span class="sv"><b class="sv-n">4</b>악인은 그렇지 않음이여 오직 바람에 나는 겨와 같도다</span><span class="sv"><b class="sv-n">5</b>그러므로 악인이 심판을 견디지 못하며 죄인이 의인의 회중에 들지 못하리로다</span><span class="sv"><b class="sv-n">6</b>대저 의인의 길은 여호와께서 인정하시나 악인의 길은 망하리로다</span></div>
+          <div class="scroll-sub" id="scrollSub">시편 1편 1~6절</div>
         </div>
       </div>
     </div>
@@ -1866,10 +1936,11 @@
       <div class="closeup-progress" id="closeupProgress" aria-hidden="true"><div class="closeup-progress-fill" id="closeupProgressFill"></div></div>
     </div>
 
-    <div class="modal-card" id="modal">
+    <div class="modal-card" id="modal" role="dialog" aria-label="숨은 움직임 발견 설명">
       <div class="modal-head">
         <div class="modal-tag" id="modalTag"></div>
         <div class="modal-reward" id="modalReward"></div>
+        <button class="modal-x" id="modalX" type="button" aria-label="확대 닫기">✕</button>
       </div>
       <div class="modal-verse" id="modalVerse"></div>
       <div class="modal-note" id="modalNote"></div>
@@ -2003,6 +2074,21 @@
   const scrollMain = document.getElementById("scrollMain");
   const scrollSub = document.getElementById("scrollSub");
 
+  // 시편 1편 1~6절 (개역한글) — 숨은 움직임 발견 보상 플로팅 스크롤
+  const PSALM1_VERSES = [
+    [1, "복 있는 사람은 악인의 꾀를 좇지 아니하며 죄인의 길에 서지 아니하며 오만한 자의 자리에 앉지 아니하고"],
+    [2, "오직 여호와의 율법을 즐거워하여 그 율법을 주야로 묵상하는 자로다"],
+    [3, "저는 시냇가에 심은 나무가 시절을 좇아 과실을 맺으며 그 잎사귀가 마르지 아니함 같으니 그 행사가 다 형통하리로다"],
+    [4, "악인은 그렇지 않음이여 오직 바람에 나는 겨와 같도다"],
+    [5, "그러므로 악인이 심판을 견디지 못하며 죄인이 의인의 회중에 들지 못하리로다"],
+    [6, "대저 의인의 길은 여호와께서 인정하시나 악인의 길은 망하리로다"]
+  ];
+  function psalm16Html(highlightVerse) {
+    return PSALM1_VERSES.map(([n, text]) =>
+      `<span class="sv${n === highlightVerse ? " hi" : ""}"><b class="sv-n">${n}</b>${text}</span>`
+    ).join("");
+  }
+
   let scrollTimer = null;
   function triggerScriptureScroll(label, mainHtml, subText) {
     scrollLabel.textContent = label;
@@ -2011,11 +2097,15 @@
     scrollOverlay.classList.remove("active");
     // force reflow so repeated taps restart the smooth bottom-to-top scroll
     void scrollTrack.offsetWidth;
+    // 글자 높이에 맞춰 이동 시간을 정해 일정한 읽기 속도(약 22px/s)로 1~6절이 자연스럽게 지나가게 한다
+    const trackH = scrollTrack.scrollHeight || scrollTrack.offsetHeight || 0;
+    const dur = trackH > 0 ? Math.min(34, Math.max(16, (trackH * 2.45) / 22)) : 26;
+    scrollTrack.style.setProperty("--scroll-dur", dur.toFixed(1) + "s");
     scrollOverlay.classList.add("active");
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
       scrollOverlay.classList.remove("active");
-    }, 8600);
+    }, Math.round(dur * 1000) + 500);
   }
 
   let soundOn = true;
@@ -2119,6 +2209,7 @@
   let hintSpot = null;
   let hintUntil = 0;
   let activeZoom = false;
+  let spotHistoryPushed = false;
   let completeShown = false;
 
   // Burst particles (gold petals / ripples)
@@ -3049,6 +3140,12 @@
     beginRecording("rerecord", voiceRerecord);
   });
 
+  // 파일명 속 숫자(녹음_20261222_1548 등)를 삼성 갤럭시 브라우저가 날짜/전화번호로
+  // 자동 인식해 어둡게 링크하지 못하도록, 표시용 문자열의 연속 숫자 사이에 zero-width space를 끼운다.
+  function safeDigitsForDisplay(str) {
+    return String(str).replace(/\d{2,}/g, (m) => m.split("").join("\u200b"));
+  }
+
   function audioLabelText() {
     return `🎙 내 암송: ${recLabel || "내 녹음"}${recDur ? " · " + recDur : ""}`;
   }
@@ -3084,7 +3181,7 @@
     recDur = durText || "";
     voiceAudio.src = url;
     try { voiceAudio.load(); } catch (e) {}
-    voiceTitleEl.textContent = audioLabelText();
+    voiceTitleEl.textContent = safeDigitsForDisplay(audioLabelText());
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = "새 암송으로 바꿨어요. [🎙 암송듣기]나 [▶ 전부듣기]로 들어 보세요.";
     showToast("새 암송으로 바꿨어요!");
@@ -4746,15 +4843,25 @@
     modalNote.textContent = sp.note;
     modalEl.classList.add("open");
     appEl.classList.add("spot-open");
+    // 일반 화면에서만 뒤로가기 스택에 확대 카드 항목을 푸시.
+    // 전체화면 고정 중에는 immersive 항목 위에 따로 푸시하지 않고 popstate에서 카드만 먼저 닫는다.
+    if (!immersiveFull && !spotHistoryPushed) {
+      try { history.pushState({ spot: true }, ""); spotHistoryPushed = true; } catch (e) {}
+    }
   }
 
-  function closeSpotModal() {
+  function closeSpotModal(fromPop) {
+    const wasOpen = modalEl.classList.contains("open");
     modalEl.classList.remove("open");
     appEl.classList.remove("spot-open");
     scrollOverlay.classList.remove("active");
     clearTimeout(scrollTimer);
     resetZoom();
-    if (found.size === spots.length && !completeShown) {
+    if (wasOpen && spotHistoryPushed) {
+      spotHistoryPushed = false;
+      if (!fromPop) { try { history.back(); } catch (e) {} }
+    }
+    if (wasOpen && found.size === spots.length && !completeShown) {
       completeShown = true;
       setTimeout(() => {
         openCompleteBanner(false);
@@ -4763,14 +4870,56 @@
     }
   }
 
+  function handleSpotHit(hit, cx, cy) {
+    const isNew = !found.has(hit.id);
+    found.add(hit.id);
+    hintSpot = null;
+    spawnBurst(hit.x, hit.y);
+    playChime(hit.chime);
+    zoomTo(hit);
+    const shortName = hit.tag.replace(/^\S+\s+\d\/4\s*·\s*/, "");
+    const m = hit.verse.match(/시편\s*1:([1-6])/);
+    const verseNo = m ? Number(m[1]) : 0;
+    // 그림(뷰포트) 위 플로팅 스크롤 — 전체화면 고정에서도 레이아웃 변동 없이 같은 오버레이로 표시
+    triggerScriptureScroll(
+      "✨ 숨은 움직임 발견 보상",
+      psalm16Html(verseNo),
+      "시편 1편 1~6절 · " + shortName
+    );
+    openSpotModal(hit);
+    updateUI();
+    if (isNew) showToast(`발견! ${shortName}`);
+  }
+
   canvas.addEventListener("click", (e) => {
-    if (immersiveFull) {
-      // 꽉 찬 화면에선 그림 감상 전용 — 아무 데나 톡 누르면 원래 화면으로 복귀(숨은 움직임 찾기와 충돌 없음)
-      exitImmersive();
-      return;
-    }
     if (closeupMode) {
       exitCloseup();
+      return;
+    }
+    const modalOpen = modalEl.classList.contains("open");
+    if (immersiveFull) {
+      // 전체화면 고정: 레이아웃은 그대로 두고,
+      //  · 확대 카드가 열려 있으면 먼저 카드만 닫기(전체화면 유지)
+      //  · 라이브에서 숨은 그림을 누르면 그 자리로 확대 + 설명 카드(전체화면 유지)
+      //  · 그 밖의 빈 곳 터치는 기존대로 전체화면 복귀
+      if (modalOpen) {
+        closeSpotModal();
+        return;
+      }
+      if (phase !== "live") {
+        exitImmersive();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((e.clientX - rect.left) / rect.width) * W;
+      const cy = ((e.clientY - rect.top) / rect.height) * H;
+      let hit = null;
+      for (const sp of spots) {
+        const dist = Math.hypot(cx - sp.x, cy - sp.y);
+        if (dist <= sp.r) { hit = sp; break; }
+      }
+      if (hit) handleSpotHit(hit, cx, cy);
+      else exitImmersive();
       return;
     }
     if (phase === "sketch") {
@@ -4788,7 +4937,7 @@
     if (phase === "finalizing") {
       return;
     }
-    if (modalEl.classList.contains("open")) {
+    if (modalOpen) {
       closeSpotModal();
       return;
     }
@@ -4803,27 +4952,22 @@
     }
 
     if (hit) {
-      const isNew = !found.has(hit.id);
-      found.add(hit.id);
-      hintSpot = null;
-      spawnBurst(hit.x, hit.y);
-      playChime(hit.chime);
-      zoomTo(hit);
-      triggerScriptureScroll(
-        "✨ 숨은 움직임 발견 보상",
-        "여호와는 나의 목자시니<br/>내게 부족함이 없으리로다",
-        "시편 23편 1절 · " + hit.tag.replace(/^\S+\s+\d\/4\s*·\s*/, "")
-      );
-      openSpotModal(hit);
-      updateUI();
-      if (isNew) showToast(`발견! ${hit.tag.replace(/^\S+\s+\d\/4\s*·\s*/, "")}`);
+      handleSpotHit(hit, cx, cy);
     } else {
       spawnBurst(cx, cy);
       showToast("여긴 조용하네요! 살짝 움직이는 곳을 찾아보세요 👀");
     }
   });
 
-  document.getElementById("modalClose").addEventListener("click", closeSpotModal);
+  document.getElementById("modalClose").addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeSpotModal();
+  });
+  const modalXBtn = document.getElementById("modalX");
+  if (modalXBtn) modalXBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeSpotModal();
+  });
   document.getElementById("hintBtn").addEventListener("click", () => {
     const remaining = spots.filter(s => !found.has(s.id));
     if (remaining.length === 0) {
@@ -4886,8 +5030,8 @@
     return "🎵 음악 대기 중";
   }
   function updateBgmLabels() {
-    if (bgmTitleEl) bgmTitleEl.textContent = bgmSlotLabel();
-    if (musicTitle) musicTitle.textContent = bgmMiniLabel();
+    if (bgmTitleEl) bgmTitleEl.textContent = safeDigitsForDisplay(bgmSlotLabel());
+    if (musicTitle) musicTitle.textContent = safeDigitsForDisplay(bgmMiniLabel());
     document.querySelectorAll(".track-btn").forEach(b => b.classList.toggle("active", b.dataset.track === currentTrackKey));
   }
   function clearBgmFile() {
@@ -5139,8 +5283,8 @@
     paintOverlay.classList.add("hidden");
     audioFileInput.disabled = true;
     audioFileInput.value = "";
-    voiceTitleEl.textContent = audioLabelText();
-    bgmTitleEl.textContent = bgmSlotLabel();
+    voiceTitleEl.textContent = safeDigitsForDisplay(audioLabelText());
+    bgmTitleEl.textContent = safeDigitsForDisplay(bgmSlotLabel());
     voiceBar.classList.add("show");
     musicOpenBtn.style.display = "";
     musicOpenBtn.textContent = "🎵 찬양 선택";
@@ -5225,6 +5369,7 @@
   dragHandle.addEventListener("pointercancel", onDragEnd);
 
   document.getElementById("replaySketch").addEventListener("click", () => {
+    closeSpotModal(true);
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "none";
@@ -5278,6 +5423,7 @@
     resetZoom();
   });
   document.getElementById("resetAll").addEventListener("click", () => {
+    closeSpotModal(true);
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "";
@@ -5303,6 +5449,11 @@
 
   function enterImmersive() {
     if (immersiveFull || closeupMode) return;
+    // 확대 카드가 열린 채 전체화면으로 들어가면 카드·확대를 먼저 정리(레이아웃 고정 상태 깨끗이 시작)
+    if (modalEl.classList.contains("open")) {
+      spotHistoryPushed = false;
+      closeSpotModal(true);
+    }
     immersiveFull = true;
     document.body.classList.add("immersive-full");
     if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
@@ -5320,6 +5471,10 @@
     if (!immersiveFull) return;
     immersiveFull = false;
     document.body.classList.remove("immersive-full");
+    if (modalEl.classList.contains("open")) {
+      spotHistoryPushed = false;
+      closeSpotModal(true);
+    }
     clearTimeout(fsHintTimer);
     if (fsHintEl) fsHintEl.classList.remove("show");
     if (immersiveHistoryPushed) {
@@ -5336,8 +5491,8 @@
   });
   fsCloseBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (closeupMode) exitCloseup();
-    else exitImmersive();
+    if (closeupMode) { exitCloseup(); return; }
+    if (immersiveFull) exitImmersive();
   });
   // 그림 바깥 검은 여백을 톡 눌러도 복귀(그림 안쪽 터치는 canvas 클릭 핸들러가 처리)
   stageWrap.addEventListener("click", (e) => {
@@ -5347,16 +5502,32 @@
       return;
     }
     if (!immersiveFull) return;
-    if (e.target && e.target.closest && e.target.closest(".viewport")) return;
+    if (e.target && e.target.closest && e.target.closest(".viewport, .modal-card")) return;
+    // 확대 카드가 열려 있으면 검은 여백 터치로도 카드만 먼저 닫고 전체화면은 유지
+    if (modalEl.classList.contains("open")) {
+      closeSpotModal();
+      return;
+    }
     exitImmersive();
   });
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    // 스택: 확대 카드 → 클로즈업 → 전체화면 고정 순으로 먼저 닫힌다
+    if (modalEl.classList.contains("open")) { closeSpotModal(); return; }
     if (closeupMode) exitCloseup();
     else if (immersiveFull) exitImmersive();
   });
-  // 폰 뒤로가기 → 깔끔히 해제 (클로즈업 전체화면 → 몰입 화면 순)
+  // 폰 뒤로가기 → 깔끔히 해제 (확대 카드 → 클로즈업 전체화면 → 몰입 화면 순)
   window.addEventListener("popstate", () => {
+    if (modalEl.classList.contains("open")) {
+      closeSpotModal(true);
+      // 전체화면 고정 중이었다면 방금 팝된 immersive 항목을 다시 채워 "카드만 닫고 전체화면 유지"
+      if (immersiveFull) {
+        try { history.pushState({ immersive: true }, ""); immersiveHistoryPushed = true; } catch (e) {}
+      }
+      return;
+    }
+    spotHistoryPushed = false;
     if (closeupMode) { exitCloseup(true); return; }
     if (immersiveFull) { exitImmersive(true); return; }
     immersiveHistoryPushed = false;

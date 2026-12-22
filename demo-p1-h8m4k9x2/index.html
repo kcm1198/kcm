@@ -3123,9 +3123,7 @@
   let playMode = null;      // "chain" | "voice" | null
   let pendingChain = false; // 암송이 끝나 곡 선택을 기다리는 상태
   let playSeq = 0;          // 재생 시작마다 바뀌는 토큰(늦게 도착한 실패 안내 무시)
-  // 무한 루프 금지: 두 슬롯 모두 1회 재생 후 정지한다
-  voiceAudio.loop = false;
-  bgmAudio.loop = false;
+  voiceAudio.loop = false;  // 무한 루프 금지: 1회 재생 후 정지(배경 음악 loop=false는 bgmAudio 선언부에서 설정)
 
   // ── 암송 목소리 재생 보정(부드러운 볼륨 + 아주 옅은 따뜻한 룸 리버브) ──
   //  - Web Audio 체인은 AudioContext가 사용자 클릭(재생 버튼) 안에서 running일 때만 연결한다.
@@ -3402,17 +3400,6 @@
     } else if (playMode === "voice") {
       playMode = null;
       voiceStatus.textContent = "암송 재생이 끝났어요. [▶ 전부듣기]를 누르면 처음부터 다시 들려드려요.";
-    }
-  });
-
-  // 배경 음악은 무한반복 없이 1회 재생 후 조용히 멈춘다 (loop=false)
-  bgmAudio.addEventListener("ended", () => {
-    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
-    musicToggle.textContent = "▶ 재생";
-    if (playMode === "music") {
-      playMode = null;
-      voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = "🎵 배경 음악이 끝까지 재생됐어요. 한 번만 들려드리고 멈춰요.";
     }
   });
 
@@ -4863,6 +4850,18 @@
   let bgmFile = null;           // 슬롯 B: 유저 오디오 파일 { url, name, dur }
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;
+
+  // 무한 루프 금지: 배경 음악도 1회 재생 후 조용히 멈춘다 (loop=false, 자동 반복 없음)
+  bgmAudio.loop = false;
+  bgmAudio.addEventListener("ended", () => {
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    musicToggle.textContent = "▶ 재생";
+    if (playMode === "music") {
+      playMode = null;
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "🎵 배경 음악이 끝까지 재생됐어요. 한 번만 들려드리고 멈춰요.";
+    }
+  });
 
   function bgmSlotSelected() { return !!(currentTrackKey || bgmFile); }
   function bgmSlotName() {

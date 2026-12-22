@@ -1731,6 +1731,72 @@
     .install-badge { font-size: 10px; padding: 1px 7px; }
     .install-close { padding: 6px 12px; font-size: 12px; border-radius: 10px; }
   }
+
+  /* ── 🎬 완성 영상(MP4) 저장 버튼 · 진행 카드 ── */
+  .voice-btn.export {
+    background: rgba(235, 198, 108, 0.26);
+    border-color: rgba(245, 216, 135, 0.75);
+  }
+  .voice-btn.export:disabled { opacity: 0.55; cursor: default; }
+  .export-box {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 640;
+    width: min(calc(100vw - 20px), 480px);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 12px 11px;
+    border-radius: 14px;
+    background: rgba(18, 22, 16, 0.97);
+    border: 1px solid rgba(245, 216, 135, 0.5);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    color: #f3ead3;
+  }
+  .export-box[hidden] { display: none; }
+  .export-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(245, 216, 135, 0.16);
+    overflow: hidden;
+  }
+  .export-bar-fill {
+    width: 0%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #d9b55c, #f7e3a4);
+    transition: width 0.18s linear;
+  }
+  .export-row { display: flex; align-items: center; gap: 8px; }
+  .export-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 700;
+    word-break: keep-all;
+  }
+  .export-text.warn { color: #ffcf9a; }
+  .export-actions { display: flex; gap: 5px; flex: 0 0 auto; }
+  .export-actions .voice-btn { font-size: 12px; padding: 6px 9px; }
+  .export-resave { display: inline-block; text-decoration: none; }
+  .export-resave[hidden] { display: none; }
+  .export-canvas {
+    position: fixed;
+    left: -10000px;
+    top: 0;
+    width: 1280px;
+    height: 720px;
+    pointer-events: none;
+    opacity: 0.01;
+    z-index: -1;
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .export-box { bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 7px 10px; gap: 5px; }
+    .export-text { font-size: 11.5px; }
+  }
 </style>
 </head>
 <body>
@@ -1755,8 +1821,19 @@
       <button class="voice-btn" id="voiceStopBtn" type="button">⏹ 정지</button>
       <button class="voice-btn" id="voiceRerecord" type="button">↺ 다시 녹음</button>
       <label class="voice-btn" for="musicFileInput">📁 파일 바꾸기</label>
+      <button class="voice-btn export" id="exportVideoBtn" type="button">🎬 MP4 저장</button>
     </div>
     <div class="voice-status" id="voiceStatus"></div>
+    <div class="export-box" id="exportBox" hidden>
+      <div class="export-bar" aria-hidden="true"><div class="export-bar-fill" id="exportBarFill"></div></div>
+      <div class="export-row">
+        <div class="export-text" id="exportText" role="status" aria-live="polite"></div>
+        <div class="export-actions">
+          <button class="voice-btn" id="exportCancelBtn" type="button">취소</button>
+          <a class="voice-btn primary export-resave" id="exportResave" download hidden>⬇ 다시 저장</a>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="stage-wrap">
@@ -1903,6 +1980,7 @@
 <audio id="voiceAudio" preload="auto"></audio>
 <audio id="bgmAudio" loop preload="none"></audio>
 
+<script src="./vendor/mp4-muxer.js"></script>
 <script>
 (() => {
   const W = 1280, H = 720;
@@ -2803,10 +2881,47 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
-  function recordingName() {
+  function recordingName(mime) {
     const d = new Date();
     const p = n => String(n).padStart(2, "0");
-    return `녹음_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.webm`;
+    const ext = /mp4/i.test(mime || "") ? "m4a" : "webm";
+    return `녹음_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+  }
+
+  // ── 고음질 암송 녹음: 통화용 필터(에코/노이즈/자동게인)를 끈 48kHz 원음 모노 ──
+  //  - 제약을 거부하는 구형 브라우저는 { audio: true }로 자동 fallback
+  //  - MediaRecorder는 지원되는 최고 품질 MIME + 128kbps
+  const REC_AUDIO_CONSTRAINTS = {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+    sampleRate: 48000,
+    channelCount: 1
+  };
+  const REC_MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
+
+  async function openHighQualityMic() {
+    try {
+      return await navigator.mediaDevices.getUserMedia({ audio: REC_AUDIO_CONSTRAINTS });
+    } catch (constraintErr) {
+      return await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+  }
+
+  function createHighQualityRecorder(stream) {
+    let mime = "";
+    try {
+      if (typeof MediaRecorder.isTypeSupported === "function") {
+        for (const m of REC_MIME_CANDIDATES) {
+          if (MediaRecorder.isTypeSupported(m)) { mime = m; break; }
+        }
+      }
+    } catch (e) {}
+    if (mime) {
+      try { return new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 128000 }); } catch (e) {}
+    }
+    try { return new MediaRecorder(stream, { audioBitsPerSecond: 128000 }); } catch (e) {}
+    return new MediaRecorder(stream);
   }
 
   function cleanupRecStream() {
@@ -2847,9 +2962,10 @@
       return;
     }
     try {
-      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recStream = await openHighQualityMic();
       recChunks = [];
-      const rec = new MediaRecorder(recStream);
+      const rec = createHighQualityRecorder(recStream);
+      const recMime = rec.mimeType || rec.type || "audio/webm";
       mediaRecorder = rec;
       recMode = mode;
       recBtnEl = btn;
@@ -2871,9 +2987,9 @@
           }
           return;
         }
-        const blob = new Blob(recChunks, { type: rec.type || "audio/webm" });
+        const blob = new Blob(recChunks, { type: recMime });
         const url = URL.createObjectURL(blob);
-        const recName = recordingName();
+        const recName = recordingName(recMime);
         if (doneMode === "initial" && phase === "await-audio") {
           recAudioUrl = url;
           recLabel = recName;
@@ -2892,10 +3008,10 @@
       btn.textContent = "■ 녹음 정지 (0:00)";
       if (mode === "initial") {
         audioStatus.classList.remove("warn");
-        audioStatus.textContent = "녹음 중… 시편 1편 1절을 소리 내어 마지막 암송해 주세요.";
+        audioStatus.textContent = "녹음 중(고음질 원음)… 시편 1편 1절을 소리 내어 마지막 암송해 주세요.";
       } else {
         voiceStatus.classList.remove("warn");
-        voiceStatus.textContent = "녹음 중… 시편 1편 1절을 소리 내어 다시 암송해 주세요.";
+        voiceStatus.textContent = "녹음 중(고음질 원음)… 시편 1편 1절을 소리 내어 다시 암송해 주세요.";
       }
       clearInterval(recTimer);
       recTimer = setInterval(() => {
@@ -3009,6 +3125,91 @@
   let playSeq = 0;          // 재생 시작마다 바뀌는 토큰(늦게 도착한 실패 안내 무시)
   voiceAudio.loop = false;
 
+  // ── 암송 목소리 재생 보정(부드러운 볼륨 + 아주 옅은 따뜻한 룸 리버브) ──
+  //  - Web Audio 체인은 AudioContext가 사용자 클릭(재생 버튼) 안에서 running일 때만 연결한다.
+  //  - 만들기 실패·미지원·상태 미준비면 연결하지 않고 일반 <audio> 그대로 재생(막힘 없는 fallback).
+  const VOICE_FX = {
+    threshold: -22, knee: 22, ratio: 2.6, attack: 0.005, release: 0.22,
+    makeup: 1.45, wet: 0.10, reverbSec: 1.05, reverbDecay: 3.2
+  };
+  let voiceGraph = null;
+  let voiceGraphFailed = false;
+
+  function makeRoomImpulse(ac, seconds, decay) {
+    const rate = ac.sampleRate;
+    const len = Math.max(1, Math.floor(rate * seconds));
+    const buf = ac.createBuffer(1, len, rate);
+    const d = buf.getChannelData(0);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const white = Math.random() * 2 - 1;
+      lp = lp * 0.7 + white * 0.3;              // 고역을 죽인 따뜻한 방 울림
+      const pre = Math.min(1, i / (rate * 0.014)); // 아주 짧은 초기 지연
+      d[i] = lp * Math.pow(1 - t, decay) * pre * 0.9;
+    }
+    return buf;
+  }
+
+  function buildVoiceGraph() {
+    if (voiceGraph) return voiceGraph;
+    if (voiceGraphFailed || !audioCtx) return null;
+    try {
+      const ac = audioCtx;
+      if (ac.state !== "running") return null;
+      const src = ac.createMediaElementSource(voiceAudio); // <audio> 하나에 한 번만 가능
+      const input = ac.createGain(); input.gain.value = 1.0;
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = VOICE_FX.threshold;
+      comp.knee.value = VOICE_FX.knee;
+      comp.ratio.value = VOICE_FX.ratio;
+      comp.attack.value = VOICE_FX.attack;
+      comp.release.value = VOICE_FX.release;
+      const makeup = ac.createGain(); makeup.gain.value = VOICE_FX.makeup;
+      const dry = ac.createGain(); dry.gain.value = 1.0;
+      const conv = ac.createConvolver();
+      conv.buffer = makeRoomImpulse(ac, VOICE_FX.reverbSec, VOICE_FX.reverbDecay);
+      const wet = ac.createGain(); wet.gain.value = VOICE_FX.wet;
+      const master = ac.createGain(); master.gain.value = 1.0;
+      src.connect(input);
+      input.connect(comp);
+      comp.connect(makeup);
+      makeup.connect(dry); dry.connect(master);
+      makeup.connect(conv); conv.connect(wet); wet.connect(master);
+      master.connect(ac.destination);
+      voiceGraph = { ac, src, input, comp, makeup, dry, conv, wet, master };
+      return voiceGraph;
+    } catch (err) {
+      voiceGraph = null;
+      voiceGraphFailed = true;
+      return null;
+    }
+  }
+
+  // 재생 버튼 클릭(사용자 제스처) 안에서 동기 호출: AudioContext를 깨우고 준비되면 체인 연결
+  function prepareVoiceGraphInGesture() {
+    if (voiceGraph) {
+      if (voiceGraph.ac.state !== "running") { try { voiceGraph.ac.resume().catch(() => {}); } catch (e) {} }
+      return true;
+    }
+    if (voiceGraphFailed) return false;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { voiceGraphFailed = true; return false; }
+        audioCtx = new AC();
+      }
+      if (audioCtx.state !== "running") {
+        try { audioCtx.resume().catch(() => {}); } catch (e) {}
+        return false; // 이번 재생은 일반 <audio>로 그대로, 다음 재생부터 보정 적용
+      }
+      return buildVoiceGraph() !== null;
+    } catch (e) {
+      voiceGraphFailed = true;
+      return false;
+    }
+  }
+
   function updateVoiceButtons() {
     voicePlayBtn.classList.toggle("primary", !(voicePlaying && playMode === "chain"));
   }
@@ -3044,6 +3245,7 @@
 
   function clearRecitation() {
     stopAllAudio(true);
+    closeExportUI(true); // 진행 중인 영상 저장도 함께 정리
     try { voiceAudio.removeAttribute("src"); voiceAudio.load(); } catch (e) {}
     if (recAudioUrl) { try { URL.revokeObjectURL(recAudioUrl); } catch (e) {} recAudioUrl = null; }
     recLabel = ""; recDur = "";
@@ -3073,6 +3275,7 @@
     voiceStatus.textContent = bgmSlotSelected()
       ? "🎙 내 암송을 먼저 들려드려요. 끝나면 배경 음악이 이어서 흘러요."
       : "🎙 내 암송을 먼저 들려드려요. 끝나면 배경 음악을 고를 수 있어요.";
+    prepareVoiceGraphInGesture(); // 클릭 제스처 안에서 AudioContext 준비(실패 시 일반 <audio> 재생)
     const p = voiceAudio.play();
     if (p && p.catch) {
       p.catch(() => {
@@ -3102,6 +3305,7 @@
     updateVoiceButtons();
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = "🎙 내 목소리로만 듣는 시편 1편 1절";
+    prepareVoiceGraphInGesture(); // 클릭 제스처 안에서 AudioContext 준비(실패 시 일반 <audio> 재생)
     const p = voiceAudio.play();
     if (p && p.catch) {
       p.catch(() => {
@@ -3204,6 +3408,782 @@
   musicOnlyBtn.addEventListener("click", () => playMusicOnly());
   voiceStopBtn.addEventListener("click", () => { cancelRecordingIfAny(); stopAllAudio(false); });
 
+  // ═════════════════════════════════════════════════════════════════════
+  // 🎬 MP4 저장 — 완성 수채화 + 슬롯 A(내 암송) + 슬롯 B(배경 음악)를
+  //    기기 안에서만 합성해 영상 파일로 저장한다 (개인 음성 외부 전송 0%).
+  //    1순위: WebCodecs(H.264/AAC) + mp4-muxer(vendor) → 진짜 .mp4
+  //    2순위: MediaRecorder(video/mp4 또는 video/webm) — 실제 포맷에 맞는 확장자
+  // ═════════════════════════════════════════════════════════════════════
+  const EXPORT_W = 1280, EXPORT_H = 720, EXPORT_FPS = 24;
+  const EXPORT_SR = 48000;
+  const EXPORT_INTRO = 4.0;          // 0~4초: 선화 → 수채화 번짐
+  const EXPORT_BGM_TAIL_MAX = 35;    // 암송 뒤 이어지는 CCM 최대 길이(초)
+  const EXPORT_TOTAL_MAX = 150;      // 저장 영상 최대 길이(초)
+  const EXPORT_BGM_FADE_IN = 1.5;
+  const EXPORT_BGM_FADE_OUT = 2.0;
+  const EXPORT_END_FADE = 1.4;
+  const EXPORT_SERIF = '"Noto Serif KR", "Nanum Myeongjo", "Batang", "AppleMyungjo", Georgia, serif';
+  const EXPORT_SANS = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+  const exportVideoBtn = document.getElementById("exportVideoBtn");
+  const exportBox = document.getElementById("exportBox");
+  const exportBarFill = document.getElementById("exportBarFill");
+  const exportText = document.getElementById("exportText");
+  const exportCancelBtn = document.getElementById("exportCancelBtn");
+  const exportResave = document.getElementById("exportResave");
+
+  let exportRunning = false;
+  let exportAbort = false;
+  let exportObjectUrl = null;
+  let exCanvas = null, exc = null, exTemp = null, exTempCtx = null, exMask = null, exMaskCtx = null, exMaskImg = null;
+
+  function setExportBox(open, text, pct, isWarn) {
+    if (!exportBox) return;
+    exportBox.hidden = !open;
+    if (text !== undefined && text !== null) {
+      exportText.textContent = text;
+      exportText.classList.toggle("warn", !!isWarn);
+    }
+    if (pct !== undefined && pct !== null) {
+      exportBarFill.style.width = Math.max(0, Math.min(100, pct)).toFixed(0) + "%";
+    }
+  }
+  function showExportProgress(text, pct) {
+    exportResave.hidden = true;
+    exportCancelBtn.hidden = false;
+    exportCancelBtn.textContent = "취소";
+    setExportBox(true, text, pct, false);
+  }
+  function closeExportUI(revoke) {
+    if (exportRunning) exportAbort = true;
+    setExportBox(false);
+    if (exportResave) exportResave.hidden = true;
+    if (revoke && exportObjectUrl) {
+      try { URL.revokeObjectURL(exportObjectUrl); } catch (e) {}
+      exportObjectUrl = null;
+    }
+  }
+  function exportAbortError() {
+    const e = new Error("export-cancelled");
+    e.exportAborted = true;
+    return e;
+  }
+  function checkExportAbort() { if (exportAbort) throw exportAbortError(); }
+  function nextTick() { return new Promise((resolve) => setTimeout(resolve, 0)); }
+  function exportSmooth(a, b, x) {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  }
+  function waitForExportImages(ms) {
+    return new Promise((resolve) => {
+      const start = performance.now();
+      const tick = () => {
+        if ((bgLoaded && sketchLoaded) || performance.now() - start > ms) resolve();
+        else setTimeout(tick, 80);
+      };
+      tick();
+    });
+  }
+
+  function initExportCanvases() {
+    if (!exCanvas) {
+      exCanvas = document.createElement("canvas");
+      exCanvas.width = EXPORT_W;
+      exCanvas.height = EXPORT_H;
+      exCanvas.className = "export-canvas";
+      exCanvas.setAttribute("aria-hidden", "true");
+      exc = exCanvas.getContext("2d", { alpha: false });
+      exTemp = document.createElement("canvas");
+      exTemp.width = EXPORT_W;
+      exTemp.height = EXPORT_H;
+      exTempCtx = exTemp.getContext("2d");
+      exMask = document.createElement("canvas");
+      exMask.width = MASK_W;
+      exMask.height = MASK_H;
+      exMaskCtx = exMask.getContext("2d");
+      exMaskImg = exMaskCtx.createImageData(MASK_W, MASK_H);
+    }
+    if (!exCanvas.isConnected) document.body.appendChild(exCanvas);
+  }
+  function detachExportCanvas() {
+    if (exCanvas && exCanvas.parentNode) { try { exCanvas.parentNode.removeChild(exCanvas); } catch (e) {} }
+  }
+
+  // 앱 화면과 같은 번짐 마스크(노이즈 순위장) — 내보내기 전용 마스크 캔버스 사용
+  function paintExportMask(m) {
+    const soft = 0.085;
+    const data = exMaskImg.data;
+    for (let i = 0; i < revealRank.length; i++) {
+      let a = (m * (1 + soft) - revealRank[i]) / soft;
+      a = a < 0 ? 0 : a > 1 ? 1 : a;
+      const o = i * 4;
+      data[o] = 255; data[o + 1] = 255; data[o + 2] = 255; data[o + 3] = (a * 255) | 0;
+    }
+    exMaskCtx.putImageData(exMaskImg, 0, 0);
+  }
+
+  // 앱 화면과 같은 잔잔한 움직임: 물안개 · 윤슬 · 빛 입자 · 겨 3개 (t초 기준, 8초 주기)
+  function drawExportAmbient(c, t) {
+    const period = 8.0;
+    const tt = ((t % period) + period) % period / period;
+    const ang = tt * Math.PI * 2;
+    const mistDrift = (tt * EXPORT_W * 0.25) % 420;
+    for (let k = -1; k <= 3; k++) {
+      const mx = 460 + k * 340 + mistDrift;
+      const my = 365 + Math.sin(ang + k * 1.4) * 10;
+      const mg = c.createRadialGradient(mx, my, 12, mx, my, 190);
+      mg.addColorStop(0, "rgba(252, 246, 228, 0.14)");
+      mg.addColorStop(0.55, "rgba(248, 242, 222, 0.07)");
+      mg.addColorStop(1, "rgba(248, 242, 222, 0)");
+      c.fillStyle = mg;
+      c.fillRect(mx - 200, my - 120, 400, 240);
+    }
+    for (const s of sparkles) {
+      const tw = Math.pow(Math.max(0, Math.sin(ang * s.f + s.p)), 3);
+      if (tw < 0.06) continue;
+      const grad = c.createRadialGradient(s.x, s.y, 0.5, s.x, s.y, s.s * 2.6);
+      grad.addColorStop(0, `rgba(255, 250, 215, ${tw * 0.72})`);
+      grad.addColorStop(1, "rgba(255, 240, 185, 0)");
+      c.fillStyle = grad;
+      c.beginPath();
+      c.ellipse(s.x, s.y, s.s * 2.6, s.s * 0.65, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (const m of motes) {
+      const px = ((m.x0 + m.vx * tt + 0.015 * Math.sin(ang + m.p)) % 1) * EXPORT_W;
+      const py = ((m.y0 + 0.025 * Math.cos(ang * 2 + m.p)) % 0.92) * EXPORT_H;
+      const vis = (0.4 + 0.6 * Math.sin(ang * 2 + m.p)) * 0.55;
+      if (vis < 0.05) continue;
+      const g = c.createRadialGradient(px, py, 0.2, px, py, m.r * 2.4);
+      g.addColorStop(0, `rgba(255, 244, 196, ${vis})`);
+      g.addColorStop(1, "rgba(255, 232, 160, 0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(px, py, m.r * 2.4, 0, Math.PI * 2);
+      c.fill();
+    }
+    const cx = 1112, cy = 412;
+    for (const w of chaff3) {
+      const theta = ang + w.phase;
+      const px = cx + Math.cos(theta) * w.rx;
+      const py = cy + Math.sin(theta) * w.ry + Math.sin(ang * 2 + w.phase) * 7;
+      const tangent = theta + Math.PI * 0.5 + Math.sin(ang * 3 + w.phase) * 0.25;
+      const depth = 0.72 + 0.28 * Math.sin(theta);
+      drawChaffWisp(px, py, tangent, w.len, depth, w.size, c);
+    }
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.lineTo(x + w - rr, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rr);
+    c.lineTo(x + w, y + h - rr);
+    c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    c.lineTo(x + rr, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rr);
+    c.lineTo(x, y + rr);
+    c.quadraticCurveTo(x, y, x + rr, y);
+    c.closePath();
+  }
+
+  function drawExportText(c, t, totalDur, meta) {
+    // 하단 가독성 스크림
+    const scrimH = 190;
+    const grad = c.createLinearGradient(0, EXPORT_H - scrimH, 0, EXPORT_H);
+    grad.addColorStop(0, "rgba(13,16,11,0)");
+    grad.addColorStop(1, "rgba(13,16,11,0.66)");
+    c.fillStyle = grad;
+    c.fillRect(0, EXPORT_H - scrimH, EXPORT_W, scrimH);
+
+    // 1) 인트로 타이틀 (0.45s ~ 5.0s)
+    const titleIn = exportSmooth(0.45, 1.35, t) * (1 - exportSmooth(4.1, 5.0, t));
+    if (titleIn > 0.01) {
+      c.save();
+      c.globalAlpha = titleIn;
+      const vg = c.createRadialGradient(EXPORT_W / 2, EXPORT_H * 0.48, 30, EXPORT_W / 2, EXPORT_H * 0.48, EXPORT_W * 0.56);
+      vg.addColorStop(0, "rgba(15,18,13,0.54)");
+      vg.addColorStop(0.6, "rgba(15,18,13,0.24)");
+      vg.addColorStop(1, "rgba(15,18,13,0)");
+      c.fillStyle = vg;
+      c.fillRect(0, 0, EXPORT_W, EXPORT_H);
+
+      c.textAlign = "center";
+      c.textBaseline = "alphabetic";
+      c.shadowColor = "rgba(0,0,0,0.55)";
+      c.shadowBlur = 14;
+      c.shadowOffsetY = 2;
+      c.fillStyle = "#f7e7b4";
+      c.font = `700 30px ${EXPORT_SANS}`;
+      c.fillText("시 편   1 편   1 절", EXPORT_W / 2, 292);
+      c.fillStyle = "#fff8e3";
+      c.font = `700 92px ${EXPORT_SERIF}`;
+      c.fillText("나의 암송", EXPORT_W / 2, 402);
+      c.shadowBlur = 0;
+      c.shadowOffsetY = 0;
+      c.strokeStyle = "rgba(245, 216, 135, 0.75)";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(EXPORT_W / 2 - 120, 430);
+      c.lineTo(EXPORT_W / 2 + 120, 430);
+      c.stroke();
+      c.shadowColor = "rgba(0,0,0,0.55)";
+      c.shadowBlur = 8;
+      c.shadowOffsetY = 1;
+      c.fillStyle = "rgba(255, 246, 220, 0.92)";
+      c.font = `600 27px ${EXPORT_SANS}`;
+      c.fillText("말씀이 수채화로 번지는 시간", EXPORT_W / 2, 476);
+      c.restore();
+    }
+
+    // 2) 성구 자막 (5.1s ~ 11.2s)
+    const verseIn = exportSmooth(5.1, 5.9, t) * (1 - exportSmooth(10.2, 11.2, t));
+    if (verseIn > 0.01) {
+      c.save();
+      c.globalAlpha = verseIn;
+      const lines = [
+        "복 있는 사람은 악인들의 꾀를 따르지 아니하며",
+        "죄인들의 길에 서지 아니하며",
+        "오만한 자들의 자리에 앉지 아니하고"
+      ];
+      const fontSize = 28, lineH = 42;
+      c.font = `600 ${fontSize}px ${EXPORT_SERIF}`;
+      c.textAlign = "center";
+      c.textBaseline = "alphabetic";
+      let maxW = 0;
+      for (const s of lines) maxW = Math.max(maxW, c.measureText(s).width);
+      const firstBase = 512;
+      const padX = 30, padY = 24;
+      const bw = Math.min(EXPORT_W - 60, maxW + padX * 2);
+      const bh = lineH * (lines.length - 1) + fontSize + padY * 2;
+      const bx = (EXPORT_W - bw) / 2;
+      const by = firstBase - fontSize - padY + 6;
+      c.fillStyle = "rgba(15,18,13,0.46)";
+      roundRectPath(c, bx, by, bw, bh, 18);
+      c.fill();
+      c.shadowColor = "rgba(0,0,0,0.5)";
+      c.shadowBlur = 8;
+      c.shadowOffsetY = 1;
+      c.fillStyle = "#fbf3dd";
+      for (let i = 0; i < lines.length; i++) c.fillText(lines[i], EXPORT_W / 2, firstBase + i * lineH);
+      c.restore();
+    }
+
+    // 3) 우하단 고정 라벨 (11.2s ~ 끝)
+    const labelOut = 1 - exportSmooth(totalDur - EXPORT_END_FADE, totalDur - EXPORT_END_FADE + 0.25, t);
+    const labelIn = exportSmooth(11.2, 12.1, t) * labelOut;
+    if (labelIn > 0.01) {
+      c.save();
+      c.globalAlpha = labelIn;
+      c.textAlign = "left";
+      c.textBaseline = "alphabetic";
+      c.shadowColor = "rgba(0,0,0,0.6)";
+      c.shadowBlur = 8;
+      c.shadowOffsetY = 1;
+      c.fillStyle = "rgba(255, 247, 223, 0.95)";
+      c.font = `700 24px ${EXPORT_SANS}`;
+      c.fillText("시편 1편 1절 · 나의 암송", 42, EXPORT_H - 38);
+      c.font = `600 17px ${EXPORT_SANS}`;
+      c.fillStyle = "rgba(245, 232, 200, 0.82)";
+      c.fillText(meta && meta.bgmLabel ? `♪ ${meta.bgmLabel}` : "♪ 수채화 암송", 42, EXPORT_H - 16);
+      c.restore();
+    }
+
+    // 4) 마무리 페이드아웃
+    const endOut = exportSmooth(totalDur - EXPORT_END_FADE, totalDur - 0.05, t);
+    if (endOut > 0.001) {
+      c.save();
+      c.fillStyle = `rgba(16, 19, 14, ${(endOut * 0.9).toFixed(3)})`;
+      c.fillRect(0, 0, EXPORT_W, EXPORT_H);
+      c.restore();
+    }
+  }
+
+  function drawExportFrame(c, t, totalDur, meta) {
+    c.save();
+    // 켄번즈: 아주 천천히 다가가며 숨 쉬듯 미세하게 흔들림
+    const p = Math.max(0, Math.min(1, t / totalDur));
+    const zoom = 1.02 + 0.055 * p + 0.004 * Math.sin(t * 0.52);
+    const sw = EXPORT_W / zoom, sh = EXPORT_H / zoom;
+    const panX = Math.sin(t * 0.19) * EXPORT_W * 0.008 * p;
+    const panY = Math.cos(t * 0.15) * EXPORT_H * 0.008 * p;
+    const sx = Math.max(0, Math.min(EXPORT_W - sw, (EXPORT_W - sw) / 2 + panX));
+    const sy = Math.max(0, Math.min(EXPORT_H - sh, (EXPORT_H - sh) / 2 + panY));
+
+    c.fillStyle = "#151912";
+    c.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    if (bgLoaded) {
+      if (t < EXPORT_INTRO) {
+        // 1) 선화 → 수채화 번짐: 앱과 같은 노이즈 순위장으로 스케치가 물감에 지워진다
+        const bp = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, t / EXPORT_INTRO)));
+        paintExportMask(bp);
+        exTempCtx.globalCompositeOperation = "source-over";
+        exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
+        exTempCtx.drawImage(bgImg, 0, 0, EXPORT_W, EXPORT_H);
+        exTempCtx.globalCompositeOperation = "destination-out";
+        exTempCtx.imageSmoothingEnabled = true;
+        exTempCtx.drawImage(exMask, 0, 0, EXPORT_W, EXPORT_H);
+        exTempCtx.globalCompositeOperation = "source-over";
+        c.imageSmoothingEnabled = true;
+        c.drawImage(sketchImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+        c.drawImage(exTemp, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      } else {
+        c.imageSmoothingEnabled = true;
+        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      }
+    }
+    c.restore();
+
+    // 잔잔한 움직임(안개·윤슬·입자·겨) — 번짐이 끝나는 무렵부터 부드럽게 등장
+    const ambAlpha = exportSmooth(EXPORT_INTRO * 0.7, EXPORT_INTRO * 1.15, t);
+    if (ambAlpha > 0.01) {
+      c.save();
+      c.globalAlpha = ambAlpha;
+      drawExportAmbient(c, t);
+      c.restore();
+    }
+
+    c.save();
+    drawExportText(c, t, totalDur, meta);
+    c.restore();
+  }
+
+  // 오프라인 오디오 믹스: 내 암송(볼륨 보정 + 옅은 룸 리버브) → 끝나면 CCM 1.5초 페이드인 → 끝 2초 페이드아웃
+  async function mixExportAudio(voiceAB, bgmAB) {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) throw new Error("offline-audio-unavailable");
+    const dec = new OAC(1, 1, EXPORT_SR);
+    const voiceBuf = await dec.decodeAudioData(voiceAB.slice(0));
+    let bgmBuf = null;
+    if (bgmAB) {
+      try { bgmBuf = await dec.decodeAudioData(bgmAB.slice(0)); } catch (e) { bgmBuf = null; }
+    }
+    const voiceDur = Math.max(0.2, voiceBuf.duration);
+    let tailDur = bgmBuf ? Math.max(2.5, Math.min(bgmBuf.duration, EXPORT_BGM_TAIL_MAX)) : 2.6;
+    if (voiceDur + tailDur > EXPORT_TOTAL_MAX) tailDur = Math.max(2.5, EXPORT_TOTAL_MAX - voiceDur);
+    const totalDur = voiceDur + tailDur;
+    const frames = Math.ceil(totalDur * EXPORT_SR);
+    const ac = new OAC(1, frames, EXPORT_SR);
+
+    // 슬롯 A: 내 암송 — 부드러운 볼륨 보정(DynamicsCompressor + 메이크업 게인) + 아주 옅은 룸 리버브(wet 0.10)
+    const vsrc = ac.createBufferSource();
+    vsrc.buffer = voiceBuf;
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = VOICE_FX.threshold;
+    comp.knee.value = VOICE_FX.knee;
+    comp.ratio.value = VOICE_FX.ratio;
+    comp.attack.value = VOICE_FX.attack;
+    comp.release.value = VOICE_FX.release;
+    const makeup = ac.createGain(); makeup.gain.value = VOICE_FX.makeup;
+    const dry = ac.createGain(); dry.gain.value = 1.0;
+    const conv = ac.createConvolver();
+    conv.buffer = makeRoomImpulse(ac, VOICE_FX.reverbSec, VOICE_FX.reverbDecay);
+    const wet = ac.createGain(); wet.gain.value = VOICE_FX.wet;
+    vsrc.connect(comp);
+    comp.connect(makeup);
+    makeup.connect(dry); dry.connect(ac.destination);
+    makeup.connect(conv); conv.connect(wet); wet.connect(ac.destination);
+    vsrc.start(0);
+
+    // 슬롯 B: 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 끝 2초 페이드아웃
+    if (bgmBuf) {
+      const bsrc = ac.createBufferSource();
+      bsrc.buffer = bgmBuf;
+      const bg = ac.createGain();
+      const t0 = Math.max(0, voiceDur - 0.05);
+      const fadeInEnd = Math.min(totalDur - 0.1, t0 + EXPORT_BGM_FADE_IN);
+      const fadeOutStart = Math.max(fadeInEnd + 0.1, totalDur - EXPORT_BGM_FADE_OUT);
+      bg.gain.setValueAtTime(0.0001, t0);
+      bg.gain.linearRampToValueAtTime(MUSIC_VOLUME, fadeInEnd);
+      bg.gain.setValueAtTime(MUSIC_VOLUME, fadeOutStart);
+      bg.gain.linearRampToValueAtTime(0.0001, Math.max(fadeOutStart + 0.05, totalDur - 0.03));
+      bsrc.connect(bg); bg.connect(ac.destination);
+      bsrc.start(t0);
+      bsrc.stop(totalDur);
+    }
+
+    const rendered = await ac.startRendering();
+    const mix = rendered.getChannelData(0);
+    // 피크 정리: 너무 크면 살짝 낮추고, 너무 작으면 부드럽게 올린다
+    let peak = 0;
+    for (let i = 0; i < mix.length; i++) { const a = Math.abs(mix[i]); if (a > peak) peak = a; }
+    if (peak > 0.94) {
+      const g = 0.94 / peak;
+      for (let i = 0; i < mix.length; i++) mix[i] *= g;
+    } else if (peak > 0.001 && peak < 0.55) {
+      const g = Math.min(2.6, 0.85 / peak);
+      for (let i = 0; i < mix.length; i++) mix[i] *= g;
+    }
+    for (let i = 0; i < mix.length; i++) { if (mix[i] > 0.98) mix[i] = 0.98; else if (mix[i] < -0.98) mix[i] = -0.98; }
+    return { mix, sampleRate: EXPORT_SR, voiceDur, tailDur, totalDur, hasBgm: !!bgmBuf };
+  }
+
+  async function pickWebCodecsAudioConfig() {
+    if (typeof AudioEncoder === "undefined") return null;
+    const candidates = [
+      { codec: "mp4a.40.2", muxCodec: "aac", codecLabel: "AAC 128k", bitrate: 128000 },
+      { codec: "opus", muxCodec: "opus", codecLabel: "Opus 112k", bitrate: 112000 }
+    ];
+    for (const c of candidates) {
+      try {
+        const cfg = { codec: c.codec, sampleRate: EXPORT_SR, numberOfChannels: 1, bitrate: c.bitrate };
+        const sup = await AudioEncoder.isConfigSupported(cfg);
+        if (sup && sup.supported) return { cfg, muxCodec: c.muxCodec, codecLabel: c.codecLabel };
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  async function encodeMp4WithWebCodecs(audio, meta) {
+    if (typeof VideoEncoder === "undefined" || typeof AudioEncoder === "undefined" || typeof AudioData === "undefined" || !window.Mp4Muxer) {
+      throw new Error("webcodecs-unavailable");
+    }
+    const vCfg = {
+      codec: "avc1.42001f",
+      width: EXPORT_W,
+      height: EXPORT_H,
+      bitrate: 2200000,
+      framerate: EXPORT_FPS,
+      latencyMode: "quality",
+      avc: { format: "avc" }
+    };
+    let vSup = null;
+    try { vSup = await VideoEncoder.isConfigSupported(vCfg); } catch (e) { vSup = null; }
+    if (!vSup || !vSup.supported) throw new Error("h264-encoder-unsupported");
+    const aPick = await pickWebCodecsAudioConfig();
+    if (!aPick) throw new Error("audio-encoder-unsupported");
+
+    const { Muxer, ArrayBufferTarget } = window.Mp4Muxer;
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({
+      target,
+      video: { codec: "avc", width: EXPORT_W, height: EXPORT_H, frameRate: EXPORT_FPS },
+      audio: { codec: aPick.muxCodec, numberOfChannels: 1, sampleRate: EXPORT_SR },
+      fastStart: "in-memory",
+      firstTimestampBehavior: "offset"
+    });
+
+    let encError = null;
+    const audioEnc = new AudioEncoder({
+      output: (chunk, chunkMeta) => {
+        try { muxer.addAudioChunk(chunk, chunkMeta); } catch (e) { if (!encError) encError = e; }
+      },
+      error: (e) => { if (!encError) encError = e; }
+    });
+    const videoEnc = new VideoEncoder({
+      output: (chunk, chunkMeta) => {
+        try { muxer.addVideoChunk(chunk, chunkMeta); } catch (e) { if (!encError) encError = e; }
+      },
+      error: (e) => { if (!encError) encError = e; }
+    });
+    const cleanup = () => {
+      try { audioEnc.close(); } catch (e) {}
+      try { videoEnc.close(); } catch (e) {}
+      detachExportCanvas();
+    };
+
+    try {
+      audioEnc.configure(aPick.cfg);
+      videoEnc.configure(vCfg);
+
+      // ── 오디오 인코딩 ──
+      showExportProgress("오디오를 압축하는 중…", 12);
+      const mix = audio.mix;
+      const CHUNK = 4096;
+      for (let i = 0; i < mix.length; i += CHUNK) {
+        checkExportAbort();
+        if (encError) throw encError;
+        const n = Math.min(CHUNK, mix.length - i);
+        const part = mix.slice(i, i + n);
+        const ad = new AudioData({
+          format: "f32-planar",
+          sampleRate: EXPORT_SR,
+          numberOfFrames: n,
+          numberOfChannels: 1,
+          timestamp: Math.round((i / EXPORT_SR) * 1e6),
+          data: part
+        });
+        audioEnc.encode(ad);
+        ad.close();
+        while (audioEnc.encodeQueueSize > 12) {
+          checkExportAbort();
+          if (encError) throw encError;
+          await new Promise((r) => setTimeout(r, 4));
+        }
+        if ((i / CHUNK) % 20 === 0) await nextTick();
+      }
+      await audioEnc.flush();
+      checkExportAbort();
+      if (encError) throw encError;
+
+      // ── 영상 프레임 인코딩 ──
+      const totalFrames = Math.max(1, Math.round(audio.totalDur * EXPORT_FPS));
+      let lastUi = 0;
+      for (let f = 0; f < totalFrames; f++) {
+        checkExportAbort();
+        if (encError) throw encError;
+        const t = f / EXPORT_FPS;
+        drawExportFrame(exc, t, audio.totalDur, meta);
+        const frame = new VideoFrame(exCanvas, {
+          timestamp: Math.round((f / EXPORT_FPS) * 1e6),
+          duration: Math.round(1e6 / EXPORT_FPS)
+        });
+        videoEnc.encode(frame, { keyFrame: f % (EXPORT_FPS * 2) === 0 });
+        frame.close();
+        while (videoEnc.encodeQueueSize > 6) {
+          checkExportAbort();
+          if (encError) throw encError;
+          await new Promise((r) => setTimeout(r, 6));
+        }
+        const now = performance.now();
+        if (now - lastUi > 120 || f === totalFrames - 1) {
+          lastUi = now;
+          const pct = 14 + (f / totalFrames) * 80; // 14% → 94%
+          showExportProgress(`합성 중 ${Math.floor(pct)}%… (장면 ${f + 1}/${totalFrames})`, pct);
+          await nextTick();
+        }
+      }
+      await videoEnc.flush();
+      if (encError) throw encError;
+      checkExportAbort();
+
+      showExportProgress("파일 마무리 중…", 97);
+      muxer.finalize();
+      const buf = target.buffer;
+      if (!buf || !buf.byteLength) throw new Error("empty-mp4");
+      const blob = new Blob([buf], { type: "video/mp4" });
+      cleanup();
+      const fmt = aPick.muxCodec === "aac" ? "MP4 · H.264/AAC" : "MP4 · H.264/Opus";
+      return {
+        blob,
+        fileName: "시편1편_나의암송.mp4",
+        ext: "mp4",
+        formatLabel: fmt,
+        durationSec: audio.totalDur
+      };
+    } catch (err) {
+      cleanup();
+      throw err;
+    }
+  }
+
+  function pickMediaRecorderVideoMime() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return null;
+    const list = [
+      { mime: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4", label: "MP4 · H.264/AAC" },
+      { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4", label: "MP4 · H.264/AAC" },
+      { mime: "video/mp4", ext: "mp4", label: "MP4" },
+      { mime: "video/webm;codecs=vp9,opus", ext: "webm", label: "WebM · VP9/Opus" },
+      { mime: "video/webm;codecs=vp8,opus", ext: "webm", label: "WebM · VP8/Opus" },
+      { mime: "video/webm", ext: "webm", label: "WebM" }
+    ];
+    for (const c of list) {
+      try { if (MediaRecorder.isTypeSupported(c.mime)) return c; } catch (e) {}
+    }
+    return null;
+  }
+
+  // fallback: 브라우저가 실제로 녹화한 포맷(mp4 또는 webm)에 정확히 맞는 확장자로 저장 (가짜 .mp4 금지)
+  async function recordVideoWithMediaRecorder(audio, meta) {
+    const pick = pickMediaRecorderVideoMime();
+    if (!pick) throw new Error("recorder-unavailable");
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error("webaudio-unavailable");
+    initExportCanvases();
+    const ac = new AC();
+    try { if (ac.state !== "running") await Promise.race([ac.resume(), new Promise((r) => setTimeout(r, 900))]); } catch (e) {}
+    if (ac.state !== "running") { try { ac.close(); } catch (e) {} detachExportCanvas(); throw new Error("webaudio-suspended"); }
+    const dest = ac.createMediaStreamDestination();
+    const ab = ac.createBuffer(1, audio.mix.length, EXPORT_SR);
+    ab.copyToChannel(audio.mix, 0);
+    const src = ac.createBufferSource();
+    src.buffer = ab;
+    src.connect(dest);
+    const canvasStream = exCanvas.captureStream(EXPORT_FPS);
+    const stream = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const chunks = [];
+    let rec = null;
+    try {
+      rec = new MediaRecorder(stream, { mimeType: pick.mime, videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 });
+    } catch (e) {
+      try { rec = new MediaRecorder(stream); } catch (e2) {
+        try { stream.getTracks().forEach((t) => t.stop()); ac.close(); } catch (e3) {}
+        detachExportCanvas();
+        throw new Error("recorder-init-failed");
+      }
+    }
+    const mimeOut = rec.mimeType || pick.mime;
+    const realExt = /mp4/i.test(mimeOut) ? "mp4" : "webm";
+    const stopped = new Promise((resolve) => { rec.onstop = resolve; });
+    rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    drawExportFrame(exc, 0, audio.totalDur, meta);
+    const startedAt = performance.now();
+    rec.start(500);
+    src.start();
+    let lastUi = 0;
+    await new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        resolve();
+      };
+      const tick = () => {
+        if (done) return;
+        const elapsed = (performance.now() - startedAt) / 1000;
+        const t = Math.min(audio.totalDur, elapsed);
+        drawExportFrame(exc, t, audio.totalDur, meta);
+        const now = performance.now();
+        if (now - lastUi > 140) {
+          lastUi = now;
+          const pct = Math.min(96, 2 + (t / audio.totalDur) * 94);
+          showExportProgress(`실시간 녹화 중 ${Math.floor(pct)}%… (${fmtDur(t)} / ${fmtDur(audio.totalDur)})`, pct);
+        }
+        if (exportAbort || elapsed >= audio.totalDur) {
+          try {
+            if (rec.state !== "inactive") rec.stop();
+            else finish();
+          } catch (e) { finish(); }
+        }
+      };
+      const timer = setInterval(tick, 40);
+      stopped.then(finish);
+      tick();
+    });
+    await Promise.race([stopped, new Promise((r) => setTimeout(r, 1500))]);
+    try { src.stop(); } catch (e) {}
+    try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    try { ac.close(); } catch (e) {}
+    detachExportCanvas();
+    checkExportAbort();
+    const blob = new Blob(chunks, { type: mimeOut });
+    if (!blob.size) throw new Error("empty-recording");
+    return {
+      blob,
+      fileName: `시편1편_나의암송.${realExt}`,
+      ext: realExt,
+      formatLabel: realExt === "mp4" ? "MP4" : pick.label.includes("WebM") ? pick.label : "WebM",
+      durationSec: audio.totalDur
+    };
+  }
+
+  function exportErrMessage(err) {
+    const m = (err && err.message) || "";
+    if (/memory|allocation/i.test(m)) return "메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요.";
+    if (/suspended|gesture|not allowed|NotAllowed/i.test(m)) return "브라우저가 소리 시작을 막았어요. [🎬 MP4 저장]을 한 번 더 눌러 주세요.";
+    return "브라우저가 이 형식의 영상 합성을 지원하지 않아요. 크롬·사파리 최신 버전에서 다시 시도해 주세요.";
+  }
+
+  function finishExportSuccess(result) {
+    if (exportObjectUrl) { try { URL.revokeObjectURL(exportObjectUrl); } catch (e) {} }
+    exportObjectUrl = URL.createObjectURL(result.blob);
+    exportResave.href = exportObjectUrl;
+    exportResave.download = result.fileName;
+    exportResave.hidden = false;
+    exportCancelBtn.hidden = false;
+    exportCancelBtn.textContent = "닫기";
+    const mb = result.blob.size / (1024 * 1024);
+    const sizeText = mb >= 1 ? mb.toFixed(1) + "MB" : Math.max(1, Math.round(result.blob.size / 1024)) + "KB";
+    const durText = fmtDur(result.durationSec) || (result.durationSec.toFixed(1) + "초");
+    setExportBox(true, `✅ 저장 완료 · ${result.fileName} · ${sizeText} · ${durText} · ${result.formatLabel}`, 100, false);
+    try { exportResave.click(); } catch (e) {}
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = `🎬 영상 저장 완료(${sizeText} · ${durText} · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
+  }
+
+  async function buildAndSaveVideo() {
+    checkExportAbort();
+    showExportProgress("녹음과 음악을 불러오는 중…", 4);
+    const voiceRes = await fetch(recAudioUrl);
+    const voiceAB = await voiceRes.arrayBuffer();
+    let bgmAB = null;
+    let bgmLabel = "";
+    if (bgmSlotSelected()) {
+      try {
+        const src = currentTrackKey ? TRACKS[currentTrackKey].file : (bgmFile && bgmFile.url);
+        bgmLabel = currentTrackKey ? TRACKS[currentTrackKey].name : (bgmFile ? bgmFile.name : "");
+        if (src) {
+          const r = await fetch(src);
+          if (r.ok) bgmAB = await r.arrayBuffer();
+        }
+      } catch (e) { bgmAB = null; }
+    }
+    checkExportAbort();
+    await nextTick();
+
+    showExportProgress("오디오 믹스 중…", 8);
+    const audio = await mixExportAudio(voiceAB, bgmAB);
+    checkExportAbort();
+    await nextTick();
+
+    if (!bgLoaded || !sketchLoaded) await waitForExportImages(4500);
+    if (document.fonts && document.fonts.ready) {
+      try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 800))]); } catch (e) {}
+    }
+    initExportCanvases();
+    const meta = { bgmLabel };
+
+    try {
+      return await encodeMp4WithWebCodecs(audio, meta);
+    } catch (err) {
+      if (err && err.exportAborted) throw err;
+      console.warn("[export] WebCodecs MP4 경로 실패 → MediaRecorder로 전환:", err && err.message);
+    }
+    checkExportAbort();
+    return await recordVideoWithMediaRecorder(audio, meta);
+  }
+
+  async function runExportClick() {
+    if (exportRunning) return;
+    if (phase !== "live" || !recAudioUrl) {
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "암송 녹음이 준비되면 영상으로 저장할 수 있어요.";
+      return;
+    }
+    exportRunning = true;
+    exportAbort = false;
+    exportVideoBtn.disabled = true;
+    exportVideoBtn.textContent = "🎬 합성 중…";
+    exportResave.hidden = true;
+    showExportProgress("영상 준비 중…", 2);
+    stopAllAudio(true);
+    try {
+      const result = await buildAndSaveVideo();
+      finishExportSuccess(result);
+    } catch (err) {
+      if (err && err.exportAborted) {
+        setExportBox(true, "영상 저장을 취소했어요.", 0, false);
+        exportCancelBtn.hidden = true;
+        setTimeout(() => { if (!exportRunning) setExportBox(false); }, 1600);
+      } else {
+        console.error("[export]", err);
+        detachExportCanvas();
+        setExportBox(true, "영상으로 저장하지 못했어요. " + exportErrMessage(err), 0, true);
+        exportCancelBtn.hidden = false;
+        exportCancelBtn.textContent = "닫기";
+        exportResave.hidden = true;
+      }
+    } finally {
+      exportRunning = false;
+      exportAbort = false;
+      exportVideoBtn.disabled = false;
+      exportVideoBtn.textContent = "🎬 MP4 저장";
+    }
+  }
+
+  if (exportVideoBtn) exportVideoBtn.addEventListener("click", () => { runExportClick(); });
+  if (exportCancelBtn) exportCancelBtn.addEventListener("click", () => {
+    if (exportRunning) {
+      exportAbort = true;
+      setExportBox(true, "취소하는 중…", null, false);
+    } else {
+      setExportBox(false);
+      exportResave.hidden = true;
+    }
+  });
+
   reciteCta.addEventListener("click", (e) => {
     e.stopPropagation();
     if (phase !== "recite" || closeupMode) return;
@@ -3243,36 +4223,37 @@
   });
 
   // Helper to draw a realistic curved watercolor chaff wisp (쭉정이/겨)
-  function drawChaffWisp(x, y, angle, len, alpha, scale = 1) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.scale(scale, scale);
-    ctx.globalAlpha = alpha;
+  function drawChaffWisp(x, y, angle, len, alpha, scale = 1, cctx = ctx) {
+    const g = cctx;
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.scale(scale, scale);
+    g.globalAlpha = alpha;
 
     // Soft pale-gold body curved like real wheat chaff
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.55, 1.5);
-    ctx.quadraticCurveTo(0, -len * 0.32, len * 0.6, -1.2);
-    ctx.quadraticCurveTo(0, -len * 0.06, -len * 0.55, 1.5);
-    ctx.closePath();
+    g.beginPath();
+    g.moveTo(-len * 0.55, 1.5);
+    g.quadraticCurveTo(0, -len * 0.32, len * 0.6, -1.2);
+    g.quadraticCurveTo(0, -len * 0.06, -len * 0.55, 1.5);
+    g.closePath();
 
-    const grad = ctx.createLinearGradient(-len * 0.6, 0, len * 0.6, 0);
+    const grad = g.createLinearGradient(-len * 0.6, 0, len * 0.6, 0);
     grad.addColorStop(0, "rgba(255, 250, 224, 0.35)");
     grad.addColorStop(0.5, "rgba(255, 248, 214, 0.96)");
     grad.addColorStop(1, "rgba(232, 206, 138, 0.72)");
-    ctx.fillStyle = grad;
-    ctx.fill();
+    g.fillStyle = grad;
+    g.fill();
 
     // Crisp sunlit spine highlight
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.45, 0.8);
-    ctx.quadraticCurveTo(0, -len * 0.22, len * 0.48, -1.0);
-    ctx.strokeStyle = "rgba(255,255,240,0.85)";
-    ctx.lineWidth = 1.05;
-    ctx.stroke();
+    g.beginPath();
+    g.moveTo(-len * 0.45, 0.8);
+    g.quadraticCurveTo(0, -len * 0.22, len * 0.48, -1.0);
+    g.strokeStyle = "rgba(255,255,240,0.85)";
+    g.lineWidth = 1.05;
+    g.stroke();
 
-    ctx.restore();
+    g.restore();
   }
 
   // Exact 3 swirling chaff wisps near right bank/trees, rotating at SAME speed as mist (8s = 1 full cycle)

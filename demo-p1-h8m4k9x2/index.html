@@ -3716,17 +3716,18 @@
     if (bgLoaded) {
       if (t < EXPORT_INTRO) {
         // 1) 선화 → 수채화 번짐: 앱과 같은 노이즈 순위장으로 스케치가 물감에 지워진다
+        //    (아래 배경 위에 마스크로 지운 스케치 레이어를 덮어, 시간이 갈수록 수채화가 드러남)
         const bp = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, t / EXPORT_INTRO)));
         paintExportMask(bp);
         exTempCtx.globalCompositeOperation = "source-over";
         exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
-        exTempCtx.drawImage(bgImg, 0, 0, EXPORT_W, EXPORT_H);
+        exTempCtx.drawImage(sketchImg, 0, 0, EXPORT_W, EXPORT_H);
         exTempCtx.globalCompositeOperation = "destination-out";
         exTempCtx.imageSmoothingEnabled = true;
         exTempCtx.drawImage(exMask, 0, 0, EXPORT_W, EXPORT_H);
         exTempCtx.globalCompositeOperation = "source-over";
         c.imageSmoothingEnabled = true;
-        c.drawImage(sketchImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
         c.drawImage(exTemp, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
       } else {
         c.imageSmoothingEnabled = true;
@@ -4302,6 +4303,8 @@
   const startTime = performance.now();
 
   function render(now) {
+    // 영상 합성 중에는 화면 애니메이션을 잠시 멈춰 합성에 CPU/GPU를 내준다
+    if (exportRunning) { requestAnimationFrame(render); return; }
     const sec = (now - startTime) / 1000;
     const period = 8.0; // exact 8s mist cycle
     const t = (sec % period) / period;

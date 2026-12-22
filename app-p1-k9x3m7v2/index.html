@@ -5558,7 +5558,7 @@
     closeSpotModal();
   });
   document.getElementById("hintBtn").addEventListener("click", () => {
-    if (liveEpic) { showToast("🎬 서사시 감상이 끝난 뒤에 숨은 움직임을 찾아볼 수 있어요."); return; }
+    if (liveEpic) { showToast("🎬 서사시가 재생 중이에요. [⏹ 정지]로 멈춘 뒤에 숨은 움직임을 찾아볼 수 있어요."); return; }
     const remaining = spots.filter(s => !found.has(s.id));
     if (remaining.length === 0) {
       showToast("4군데를 모두 찾으셨어요! 🎉");
@@ -5591,7 +5591,7 @@
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;
 
-  // 배경 음악 요소는 1회 재생 후 정지(loop=false). 실시간 3막은 3막 완료 후 liveEpic 루프가 1막부터 자동 반복한다(⏹ 정지로 멈춤).
+  // 배경 음악 요소는 loop=false(음악만 듣기는 끝나면 정지). 실시간 3막은 3막 완료 후 liveEpic 루프가 1막부터 자동 반복한다(⏹ 정지로 멈춤).
   bgmAudio.loop = false;
   bgmAudio.addEventListener("ended", () => {
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
@@ -5757,7 +5757,7 @@
     if (playMode === "chain") playMode = "voice";
   });
   musicOpenBtn.addEventListener("click", () => {
-    if (liveEpic) { showToast("🎬 3막 서사시가 끝난 뒤에 곡을 바꿀 수 있어요."); return; }
+    if (liveEpic) { showToast("🎬 3막 서사시가 재생 중이에요. [⏹ 정지]로 멈춘 뒤에 곡을 바꿀 수 있어요."); return; }
     openCompleteBanner(true);
   });
 

@@ -1665,9 +1665,10 @@
     background: rgba(16, 20, 14, 0.86);
   }
   @media (orientation: portrait) {
-    /* 세로 전체화면: 16:9 그림이 화면 중앙에 놓이므로 그 그림 아래쪽에 카드를 붙인다 */
+    /* 세로 전체화면: 16:9 그림이 화면 중앙에 놓이므로 그림을 가리지 않게 그 바로 아래 검은 영역에 카드를 붙인다 */
     body.immersive-full .modal-card {
-      bottom: calc(50% - 100vw * 9 / 32 + 8px);
+      top: calc(50% + 100vw * 9 / 32 + 8px);
+      bottom: auto;
     }
   }
 

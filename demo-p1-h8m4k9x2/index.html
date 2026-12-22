@@ -4302,9 +4302,13 @@
   // Offscreen small patches for super smooth 60fps hand / apple / branch / foreground wave animation
   const startTime = performance.now();
 
+  let lastExportPaintAt = 0;
   function render(now) {
-    // 영상 합성 중에는 화면 애니메이션을 잠시 멈춰 합성에 CPU/GPU를 내준다
-    if (exportRunning) { requestAnimationFrame(render); return; }
+    // 영상 합성 중에는 화면 애니메이션을 아껴(약 2.5fps) 합성에 자원을 내주면서 그림은 계속 보이게
+    if (exportRunning) {
+      if (now - lastExportPaintAt < 400) { requestAnimationFrame(render); return; }
+      lastExportPaintAt = now;
+    }
     const sec = (now - startTime) / 1000;
     const period = 8.0; // exact 8s mist cycle
     const t = (sec % period) / period;

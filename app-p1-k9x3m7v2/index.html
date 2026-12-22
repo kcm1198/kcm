@@ -1555,6 +1555,38 @@
   }
   html.kbd-open #fullscreenBtn { display: none !important; }
 
+  /* ── 💌 카드로 보내기 (완성 화면 → 손글씨 음악 편지/카드 연동) ── */
+  #cardSendBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-weight: 800;
+    line-height: 1.2;
+    background: linear-gradient(180deg, #f8dc97 0%, #e0ae53 55%, #ba822f 100%);
+    color: #3b2508;
+    border: 1px solid #f2cd80;
+    box-shadow: 0 4px 12px -4px rgba(200, 140, 50, 0.55), inset 0 1px 0 rgba(255, 252, 228, 0.78);
+  }
+  /* 완성(라이브) 화면의 하단 버튼 바에서만 보인다 */
+  body:not(.p-live) .bottombar #cardSendBtn { display: none !important; }
+  .complete-btns #completeCardSend {
+    background: linear-gradient(180deg, #f8dc97 0%, #e0ae53 55%, #ba822f 100%);
+    color: #3b2508;
+    border: 1px solid #f2cd80;
+    font-weight: 800;
+    box-shadow: 0 4px 12px -4px rgba(200, 140, 50, 0.55), inset 0 1px 0 rgba(255, 252, 228, 0.78);
+  }
+  @media (max-width: 560px) {
+    #cardSendBtn { padding: 7px 10px; font-size: 11.5px; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #cardSendBtn { padding: 4px 8px; font-size: 11px; }
+    .complete-btns #completeCardSend { padding: 4px 8px; font-size: 11px; }
+  }
+
   .fs-close {
     display: none;
     position: fixed;
@@ -2273,6 +2305,7 @@
       <button id="hintBtn">💡 힌트</button>
       <button id="soundBtn">🔊 소리 켜짐</button>
       <button id="appSaveBtn" class="app-save-btn" type="button" aria-label="앱으로 저장">📲 앱 저장</button>
+      <button id="cardSendBtn" class="card-send-btn" type="button" aria-label="손글씨 음악 편지 카드로 보내기">💌 카드로 보내기</button>
       <button id="fullscreenBtn" type="button" aria-label="꽉 찬 화면으로 보기" title="그림만 꽉 찬 화면으로 보기"><span class="fs-ico">⛶</span><span class="fs-label"> 꽉 찬 화면</span></button>
     </div>
   </div>
@@ -2304,6 +2337,7 @@
       </button>
     </div>
     <div class="complete-btns">
+      <button id="completeCardSend" class="card-send-btn" type="button">💌 카드로 보내기</button>
       <button id="replaySketch">↩ 스케치부터</button>
       <button id="resetAll">다시 찾기</button>
       <button id="closeComplete">닫기</button>
@@ -2603,7 +2637,7 @@
   let closeupAnimStart = 0;
   let closeupAnimDur = 10500;
   const CLOSEUP_REVEAL_DUR = 10500; // 단계 통과 후 천천히 물드는 시간 10.5초
-  let immersiveFull = false;       // ⛶ 꽉 찬 화면(그림만 화면 가득)
+  let immersiveFull = false;       // ⛶ 꽉 찬 화면(그림만 화면 가득) — 아래 #cardSendBtn은 p-live 하단 바에서만 노출
   let immersiveHistoryPushed = false;
   let fsHintTimer = null;
 
@@ -6095,6 +6129,24 @@
     e.stopPropagation();
     if (closeupMode) { exitCloseup(); return; }
     if (immersiveFull) exitImmersive();
+  });
+
+  // ── 💌 카드로 보내기: 현재 작품(psalm1)과 돌아오기 경로를 파라미터/해시로 넘겨 손글씨 음악 편지로 이동 ──
+  function goToLetterCard() {
+    const params = new URLSearchParams();
+    params.set("from", "app");
+    params.set("art", "p1");
+    params.set("src", "psalm1");
+    params.set("back", "../app-p1-k9x3m7v2/");
+    window.location.href = "../letter-p1-m4v9x2k7/?" + params.toString() + "#card=psalm1";
+  }
+  document.getElementById("cardSendBtn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    goToLetterCard();
+  });
+  document.getElementById("completeCardSend").addEventListener("click", (e) => {
+    e.stopPropagation();
+    goToLetterCard();
   });
   // 그림 바깥 검은 여백을 톡 눌러도 복귀(그림 안쪽 터치는 canvas 클릭 핸들러가 처리)
   stageWrap.addEventListener("click", (e) => {

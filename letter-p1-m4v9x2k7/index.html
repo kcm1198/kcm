@@ -361,6 +361,34 @@
     background:linear-gradient(180deg,#f8dc97 0%, #dba74b 60%, #bf8833 100%); color:#3b2508; font-weight:800;
     border-color:#f2cd80; box-shadow:0 4px 12px -5px rgba(230,170,70,.6), inset 0 1px 0 rgba(255,252,228,.75);
   }
+  /* 그림(작품) 선택 칩 — 카드 종류(골드)와 구분되는 세이지 그린 */
+  .work-bar{ display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; max-width:366px; }
+  .work-bar-label{ font-size:10.5px; color:#bfa77e; letter-spacing:.04em; }
+  .work-chip{
+    font-family:var(--sans); font-size:11.5px; font-weight:700; padding:6px 11px; min-height:32px;
+    border-radius:999px; border:1px solid rgba(230,191,114,.3); background:rgba(255,240,215,.04);
+    color:#e7d3ac; cursor:pointer; white-space:nowrap; transition:background .2s ease, color .2s ease, transform .1s ease, border-color .2s ease;
+  }
+  .work-chip:active{ transform:scale(.96); }
+  .work-chip.active{
+    background:linear-gradient(180deg,#e3ecd4 0%, #abc293 60%, #829d6e 100%); color:#22301a; font-weight:800;
+    border-color:#cfe0b9; box-shadow:0 4px 12px -5px rgba(90,130,70,.55), inset 0 1px 0 rgba(255,255,240,.7);
+  }
+  /* ?from=app 진입 시 상단 ‘← 시편 1편 앱’ 버튼 */
+  .app-back-btn{
+    margin-left:auto; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; text-decoration:none;
+    font-size:12px; font-weight:800; padding:7px 12px; min-height:34px; border-radius:999px;
+    color:#f8e4b8; border:1px solid rgba(230,191,114,.55); background:rgba(255,240,215,.09);
+    transition:background .2s ease;
+  }
+  .app-back-btn:hover{ background:rgba(255,240,215,.16); }
+  .app-back-mini{
+    display:inline-flex; align-items:center; white-space:nowrap; text-decoration:none;
+    font-family:var(--sans); font-size:11px; font-weight:800; padding:5px 9px; min-height:30px; border-radius:999px;
+    color:#f8e4b8; border:1px solid rgba(230,191,114,.5); background:rgba(255,240,215,.08);
+  }
+  body.from-app #envPill{ display:none; }
+  body.from-app .title-text{ display:none; }
 
   .env-actions{ display:flex; flex-direction:column; align-items:center; gap:10px; padding:0 16px; flex:0 0 auto; }
   .env-subactions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
@@ -481,10 +509,11 @@
 
   .paper-note{
     margin-top:12px; padding-top:7px; border-top:1px dashed rgba(140,105,65,.32);
-    display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+    display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 10px;
     font-family:var(--serif); font-size:10.5px; color:#9a8167; letter-spacing:.03em;
   }
-  .paper-note b{ font-family:var(--hand); font-weight:400; font-size:15px; color:#7b614c; letter-spacing:0; }
+  .paper-note b{ font-family:var(--hand); font-weight:400; font-size:15px; color:#7b614c; letter-spacing:0; flex:1 1 auto; min-width:0; line-height:1.35; }
+  .paper-note span{ flex:0 0 auto; margin-left:auto; }
 
   .share-row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding-bottom:2px; }
 
@@ -616,9 +645,25 @@
   }
   .mail-foot{ margin-top:10px; font-size:10.5px; color:#8a6e55; text-align:center; line-height:1.55; word-break:keep-all; }
 
+  /* ── 수신자(#letter= 공유 링크) 모드: 순수 감상 화면만 (편집·업로드·발송자용 버튼 숨김) ── */
+  body.recipient-mode #btnEditEnv,
+  body.recipient-mode #btnShareEnv,
+  body.recipient-mode .env-subactions,
+  body.recipient-mode #presetBar,
+  body.recipient-mode #workBar,
+  body.recipient-mode #btnEdit,
+  body.recipient-mode #btnShare,
+  body.recipient-mode .share-row,
+  body.recipient-mode .audio-row,
+  body.recipient-mode #btnBloom,
+  body.recipient-mode #btnAudioPlay,
+  body.recipient-mode .app-back-btn,
+  body.recipient-mode .app-back-mini { display:none !important; }
+  body.recipient-mode .env-actions{ padding-top:6px; }
+
   /* toast */
   .toast{
-    position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(12px);
+    position:fixed; left:50%; bottom:calc(var(--toast-bottom, 22px) + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%) translateY(12px);
     z-index:120; pointer-events:none; opacity:0; transition:opacity .25s ease, transform .25s ease;
     background:rgba(24,17,13,.92); color:#f8e9cb; border:1px solid rgba(230,191,114,.45);
     border-radius:999px; padding:9px 16px; font-size:12.5px; font-weight:600; max-width:calc(100vw - 32px);
@@ -635,6 +680,10 @@
     .env-hint{ max-width:250px; text-align:left; font-size:11.5px; }
     .preset-bar{ justify-content:flex-start; max-width:250px; }
     .preset-chip{ font-size:10.5px; padding:5px 9px; min-height:28px; }
+    .work-bar{ justify-content:flex-start; max-width:250px; gap:4px; }
+    .work-chip{ font-size:10.5px; padding:5px 9px; min-height:28px; }
+    .work-bar-label{ display:none; }
+    .app-back-btn{ padding:4px 9px; font-size:11px; min-height:28px; }
     .env-actions{ flex-direction:row; justify-content:center; padding-bottom:4px; }
     .btn-open{ min-height:46px; padding:11px 28px; font-size:15px; }
 
@@ -685,6 +734,7 @@
         <span class="brand-name">Grace Watercolor</span>
       </div>
       <span class="pill-soft" id="envPill">손글씨 음악 편지 · 시연</span>
+      <a class="app-back-btn" id="appBackBtn" href="../app-p1-k9x3m7v2/" hidden>← 시편 1편 앱</a>
     </header>
 
     <div class="env-stage">
@@ -732,6 +782,12 @@
           <button class="preset-chip" type="button" data-type="thanks">💐 감사</button>
           <button class="preset-chip" type="button" data-type="xmas">🎄 성탄·새해</button>
         </div>
+        <div class="work-bar" id="workBar" role="group" aria-label="그림(작품) 고르기">
+          <span class="work-bar-label">그림</span>
+          <button class="work-chip active" type="button" data-work="p1">시편 1편</button>
+          <button class="work-chip" type="button" data-work="p23">시편 23편</button>
+          <button class="work-chip" type="button" data-work="p52">시편 52편</button>
+        </div>
       </div>
     </div>
 
@@ -750,6 +806,7 @@
       <button class="btn-icon" id="btnBackEnv" type="button" aria-label="봉투로 돌아가기">←</button>
       <div class="letter-title">
         <span class="type-chip" id="typeChip">응원</span>
+        <a class="app-back-mini" id="appBackBtnLetter" href="../app-p1-k9x3m7v2/" hidden>← 시편 1편 앱</a>
         <span class="title-text">손글씨 음악 편지</span>
       </div>
       <div class="top-actions">
@@ -801,8 +858,8 @@
         </div>
 
         <div class="paper-note">
-          <b>복 있는 사람은 악인의 꾀를 좇지 아니하며…</b>
-          <span>시편 1편 1절 · 개역한글</span>
+          <b id="verseText">복 있는 사람은 악인의 꾀를 좇지 아니하며…</b>
+          <span id="verseRef">시편 1편 1절 · 개역한글</span>
         </div>
       </article>
 
@@ -834,6 +891,14 @@
         <button class="chip" type="button" data-type="xmas">🎄 성탄·새해</button>
       </div>
     </div>
+    <div class="field">
+      <span>그림(작품)</span>
+      <div class="type-chips" id="workChips">
+        <button class="chip" type="button" data-work="p1">시편 1편</button>
+        <button class="chip" type="button" data-work="p23">시편 23편</button>
+        <button class="chip" type="button" data-work="p52">시편 52편</button>
+      </div>
+    </div>
     <label class="field">
       <span>받는 사람</span>
       <input id="inTo" type="text" maxlength="26" autocomplete="off" />
@@ -846,7 +911,7 @@
       <span>편지 내용 <em>한 줄에 16자 내외 · 최대 4줄</em></span>
       <textarea id="inBody" rows="4" maxlength="160" autocomplete="off"></textarea>
     </label>
-    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 내용을 고쳐 써도 바로 다시 펜촉이 글을 씁니다.</p>
+    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 그림을 바꾸면 액자와 하단 성구도 함께 바뀌어요. 내용을 고쳐 써도 바로 다시 펜촉이 글을 씁니다.</p>
     <div class="sheet-actions">
       <button class="btn btn-gold" id="btnApplyWrite" type="button">✍️ 다시 쓰기</button>
       <button class="btn btn-ghost" id="btnApplyEnv" type="button">봉투부터 보기</button>
@@ -886,6 +951,7 @@
       <div class="mail-meta">
         <div><b>보낸 사람</b> 그레이스 워터컬러 <span class="mail-mail">&lt;letter@gracewatercolor&gt;</span></div>
         <div><b>받는 사람</b> <span id="mailTo">사랑하는 당신에게</span></div>
+        <div><b>그림</b> <span id="mailWork">시편 1편 · 수채화</span></div>
         <div><b>제목</b> 💌 <span id="mailSubject">사랑하는 당신에게 — 손글씨 음악 편지</span></div>
       </div>
       <div class="mail-body">
@@ -946,6 +1012,81 @@
     }
   };
 
+  /* 작품(그림) 3종 — 시편 1편(기본) · 시편 23편(v8) · 시편 52편(v2)
+     씨앗 점 좌표는 1280×720 기준, 하단 성구는 개역한글(1961) */
+  var WORKS = {
+    p1: {
+      id: 'p1', label: '시편 1편', verseRef: '시편 1편 1절 · 개역한글',
+      verse: '복 있는 사람은 악인의 꾀를 좇지 아니하며…',
+      bg: 'bg.jpg', sketch: 'sketch.jpg',
+      cheerBody: null,
+      seeds: [
+        { x: 330, y: 130, r: 225 },  // 큰 나무 윗가지
+        { x: 505, y: 228, r: 190 },  // 사과 열린 가지
+        { x: 360, y: 408, r: 150 },  // 나무 몸통·뿌리
+        { x: 422, y: 452, r: 118 },  // 엄마와 아이
+        { x: 178, y: 446, r: 112 },  // 벤치에 앉은 아빠
+        { x: 78,  y: 486, r: 104 },  // 자전거
+        { x: 122, y: 552, r: 126 },  // 왼쪽 풀숲
+        { x: 505, y: 686, r: 138 },  // 강가의 수련잎
+        { x: 640, y: 548, r: 172 },  // 반짝이는 강 한가운데
+        { x: 920, y: 600, r: 178 },  // 오른쪽 강물 반영
+        { x: 1150, y: 305, r: 200 }, // 오른쪽 큰 나무
+        { x: 1080, y: 432, r: 132 }, // 오른쪽 나무 아래
+        { x: 856, y: 420, r: 108 },  // 강가의 낚시꾼
+        { x: 760, y: 262, r: 190 }   // 안개 낀 먼 산
+      ],
+      startOrder: [6, 3, 4, 1, 8, 9, 0, 10, 2, 12, 13, 5, 11, 7]
+    },
+    p23: {
+      id: 'p23', label: '시편 23편', verseRef: '시편 23편 1절 · 개역한글',
+      verse: '여호와는 나의 목자시니 내게 부족함이 없으리로다',
+      bg: 'p23-bg.jpg', sketch: 'p23-sketch.jpg',
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n여호와는 나의 목자시니 내게 부족함이 없으리로다\n푸른 풀밭에 나를 쉬게 하시고 잔잔한 물가로\n인도하시는 그 길에 평안이 있기를.',
+      seeds: [
+        { x: 473, y: 396, r: 125 },  // 목자
+        { x: 467, y: 288, r: 90 },   // 목자 얼굴
+        { x: 190, y: 158, r: 165 },  // 왼쪽 나무
+        { x: 102, y: 288, r: 110 },  // 돌담
+        { x: 282, y: 504, r: 140 },  // 왼쪽 양 두 마리
+        { x: 563, y: 518, r: 95 },   // 목자 곁 어린 양
+        { x: 640, y: 417, r: 125 },  // 가운데 양 떼
+        { x: 857, y: 526, r: 130 },  // 물 마시는 양들
+        { x: 1088, y: 526, r: 165 }, // 오른쪽 시냇물
+        { x: 908, y: 259, r: 105 },  // 먼 나무
+        { x: 768, y: 209, r: 165 },  // 먼 산언덕
+        { x: 948, y: 108, r: 185 },  // 햇살
+        { x: 576, y: 597, r: 150 },  // 흙길
+        { x: 470, y: 660, r: 130 }   // 앞 풀숲
+      ],
+      startOrder: [4, 7, 12, 13, 5, 6, 0, 1, 3, 2, 8, 9, 10, 11]
+    },
+    p52: {
+      id: 'p52', label: '시편 52편', verseRef: '시편 52편 8절 · 개역한글',
+      verse: '오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여 하나님의 인자하심을 영원히 의지하리로다',
+      bg: 'p52-bg.jpg', sketch: 'p52-sketch.jpg',
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여\n하나님의 인자하심을 영원히 의지하리로다\n깊이 뿌리내린 그 신실함이 당신의 날마다 함께하기를.',
+      seeds: [
+        { x: 376, y: 166, r: 185 },  // 감람나무 왼쪽 수관
+        { x: 632, y: 136, r: 160 },  // 감람나무 오른쪽 수관
+        { x: 467, y: 429, r: 140 },  // 감람나무 줄기
+        { x: 467, y: 571, r: 160 },  // 둥근 돌 화단
+        { x: 124, y: 314, r: 170 },  // 왼쪽 회랑
+        { x: 162, y: 438, r: 110 },  // 계단 위 사람들
+        { x: 857, y: 95, r: 170 },   // 하늘
+        { x: 752, y: 381, r: 165 },  // 가운데 회랑
+        { x: 1076, y: 286, r: 180 }, // 오른쪽 회랑·꽃담
+        { x: 1171, y: 362, r: 155 }, // 오른쪽 기둥
+        { x: 848, y: 476, r: 150 },  // 한가운데 가족
+        { x: 1010, y: 457, r: 110 }, // 오른쪽에 앉은 사람들
+        { x: 1086, y: 590, r: 150 }, // 오른쪽 앞 꽃밭
+        { x: 95, y: 619, r: 130 }    // 왼쪽 앞 꽃밭
+      ],
+      startOrder: [13, 3, 5, 4, 6, 10, 11, 12, 2, 0, 1, 7, 8, 9]
+    }
+  };
+  var WORK_ALIASES = { p1: 'p1', psalm1: 'p1', '1': 'p1', p23: 'p23', psalm23: 'p23', '23': 'p23', p52: 'p52', psalm52: 'p52', '52': 'p52' };
+
   /* 실링 심볼 (금빛 왁스에 압인된 단색 아이콘) */
   var SEAL_ICONS = {
     cake: '<path d="M7 16.5h18v7.2a2.3 2.3 0 0 1-2.3 2.3H9.3A2.3 2.3 0 0 1 7 23.7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 20.4c1.9-1.8 3.8 1.8 5.7 0s3.8 1.8 5.7 0 3.8 1.8 5.7 0" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="16" y1="16.5" x2="16" y2="11.6" stroke="currentColor" stroke-width="1.8"/><path d="M16 5.2c-1.5 1.6-1.5 3.6 0 4.8 1.5-1.2 1.5-3.2 0-4.8z" fill="currentColor"/><path d="M4.2 9.2l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9zM27.8 6.4l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z" fill="currentColor" opacity=".85"/>',
@@ -969,19 +1110,77 @@
 
   var state = {
     type: 'cheer',
+    work: 'p1',
     to: TYPES.cheer.to,
     from: TYPES.cheer.from,
     body: TYPES.cheer.body
   };
   var phase = 'idle';       // idle | writing | ready | blooming | resting | complete
   var arrivedFromLink = false;
+  var fromApp = false;
+  var backUrl = '../app-p1-k9x3m7v2/';
+
+  /* ══════════════════════ 작품(그림) 헬퍼 ══════════════════════ */
+  function resolveWorkId(v){
+    if (typeof v !== 'string') return null;
+    var key = v.trim().toLowerCase();
+    return WORK_ALIASES[key] || null;
+  }
+  function currentWork(){ return WORKS[state.work] || WORKS.p1; }
+  function defaultBody(type, workId){
+    var t = TYPES[type] ? type : 'cheer';
+    var w = WORKS[workId] || WORKS.p1;
+    if (t === 'cheer' && w.cheerBody) return w.cheerBody;
+    return TYPES[t].body;
+  }
+  function isTemplateBody(text){
+    var norm = normalizeBody(text);
+    if (!norm) return true;
+    var found = Object.keys(TYPES).some(function(k){ return normalizeBody(TYPES[k].body) === norm; });
+    if (found) return true;
+    return Object.keys(WORKS).some(function(k){
+      return WORKS[k].cheerBody && normalizeBody(WORKS[k].cheerBody) === norm;
+    });
+  }
 
   /* ══════════════════════ 유틸 ══════════════════════ */
   function $(id){ return document.getElementById(id); }
   function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function getQueryParam(name){
+    try { return new URLSearchParams(location.search || '').get(name); } catch (e) { return null; }
+  }
+  function safeBackPath(p){
+    if (typeof p === 'string' && /^(\.\.?\/|\/)[A-Za-z0-9._~\-\/%]+$/.test(p)) return p;
+    return '../app-p1-k9x3m7v2/';
+  }
   var toastTimer = 0;
+  /* 토스트를 현재 화면 하단 버튼 바(봉투의 [편지 쓰기]/[내 편지 링크 만들기], 편지지의 share-row, 열린 모달 시트) 위로 올려 겹침 0px */
+  function placeToast(){
+    var bar = null;
+    var openModal = document.querySelector('.modal:not([hidden]) .sheet');
+    if (openModal) {
+      bar = openModal;
+    } else if ($('screenEnv').classList.contains('active')) {
+      bar = document.querySelector('#screenEnv .env-actions');
+    } else if ($('screenLetter').classList.contains('active')) {
+      var sr = document.querySelector('#screenLetter .share-row');
+      if (sr) {
+        var srect = sr.getBoundingClientRect();
+        if (srect.height > 0 && srect.top < window.innerHeight - 2) bar = sr;
+      }
+    }
+    var bottom = 22;
+    if (bar) {
+      var r = bar.getBoundingClientRect();
+      if (r.height > 0 && r.top < window.innerHeight) {
+        bottom = Math.max(bottom, Math.round(window.innerHeight - r.top + 10));
+      }
+    }
+    document.documentElement.style.setProperty('--toast-bottom', bottom + 'px');
+  }
   function toast(msg){
+    placeToast();
     var el = $('toast');
     el.textContent = msg;
     el.classList.add('on');
@@ -1034,6 +1233,16 @@
     $('mailTo').textContent = state.to;
     $('mailEnvTo').textContent = state.to;
     $('mailSubject').textContent = state.to + ' — 손글씨 음악 편지';
+    var w = currentWork();
+    if ($('verseText')) $('verseText').textContent = w.verse;
+    if ($('verseRef')) $('verseRef').textContent = w.verseRef;
+    if ($('mailWork')) $('mailWork').textContent = w.label + ' · 수채화';
+    document.querySelectorAll('#workBar .work-chip').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-work') === w.id);
+    });
+    document.querySelectorAll('#workChips .chip').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-work') === state.work);
+    });
     document.title = '💌 ' + state.to + ' · 손글씨 음악 편지';
   }
 
@@ -1300,36 +1509,30 @@
   var SC = CW / 1280;              // 1280-space → main px
   var MS = MW / 1280;              // 1280-space → mask px
 
-  // 시편 1편 그림 속 14개 씨앗 점 (1280×720 좌표)
-  var SEEDS = [
-    { x: 330, y: 130, r: 225 },  // 큰 나무 윗가지
-    { x: 505, y: 228, r: 190 },  // 사과 열린 가지
-    { x: 360, y: 408, r: 150 },  // 나무 몸통·뿌리
-    { x: 422, y: 452, r: 118 },  // 엄마와 아이
-    { x: 178, y: 446, r: 112 },  // 벤치에 앉은 아빠
-    { x: 78,  y: 486, r: 104 },  // 자전거
-    { x: 122, y: 552, r: 126 },  // 왼쪽 풀숲
-    { x: 505, y: 686, r: 138 },  // 강가의 수련잎
-    { x: 640, y: 548, r: 172 },  // 반짝이는 강 한가운데
-    { x: 920, y: 600, r: 178 },  // 오른쪽 강물 반영
-    { x: 1150, y: 305, r: 200 }, // 오른쪽 큰 나무
-    { x: 1080, y: 432, r: 132 }, // 오른쪽 나무 아래
-    { x: 856, y: 420, r: 108 },  // 강가의 낚시꾼
-    { x: 760, y: 262, r: 190 }   // 안개 낀 먼 산
-  ];
-  var START_ORDER = [6, 3, 4, 1, 8, 9, 0, 10, 2, 12, 13, 5, 11, 7];
-  SEEDS.forEach(function(s, i){
-    s.r0 = 6;
-    s.start = 0.02 + 0.42 * (START_ORDER.indexOf(i) / (SEEDS.length - 1));
-    s.dur = 0.30 + 0.16 * (s.r / 225);
-    var rng = mulberry32(1013 + i * 977);
-    s.lobes = [];
-    for (var j = 0; j < 10; j++) {
-      var ang = (j / 10) * Math.PI * 2 + (rng() - 0.5) * 0.7;
-      s.lobes.push({ ang: ang, dist: 0.46 + rng() * 0.36, rad: 0.20 + rng() * 0.21 });
-    }
-    s.phase = rng() * Math.PI * 2;
-  });
+  // 현재 작품의 14개 씨앗 점 (1280×720 좌표) — 작품을 바꾸면 SEEDS가 그 작품 것으로 교체된다
+  var SEEDS = [];
+  function prepareWorkSeeds(){
+    var bases = { p1: 1013, p23: 2313, p52: 5213 };
+    Object.keys(WORKS).forEach(function(k){
+      var w = WORKS[k];
+      var order = w.startOrder || [];
+      w.seeds.forEach(function(s, i){
+        s.r0 = 6;
+        var pos = order.indexOf(i);
+        s.start = 0.02 + 0.42 * ((pos < 0 ? i : pos) / (w.seeds.length - 1));
+        s.dur = 0.30 + 0.16 * (s.r / 225);
+        var rng = mulberry32((bases[k] || 1013) + i * 977);
+        s.lobes = [];
+        for (var j = 0; j < 10; j++) {
+          var ang = (j / 10) * Math.PI * 2 + (rng() - 0.5) * 0.7;
+          s.lobes.push({ ang: ang, dist: 0.46 + rng() * 0.36, rad: 0.20 + rng() * 0.21 });
+        }
+        s.phase = rng() * Math.PI * 2;
+      });
+    });
+  }
+  prepareWorkSeeds();
+  SEEDS = WORKS.p1.seeds;
   function mulberry32(a){
     return function(){
       a |= 0; a = a + 0x6D2B79F5 | 0;
@@ -1388,18 +1591,59 @@
   }
 
   var sketchImg = null, colorImg = null;
-  function initArt(){
-    Promise.all([loadImage('sketch.jpg'), loadImage('bg.jpg')]).then(function(arr){
-      sketchImg = arr[0]; colorImg = arr[1];
+  var artCache = {};        // workId → { sketch, color }
+  var artLoadToken = 0;
+  function loadWorkArt(workId){
+    var w = WORKS[workId] || WORKS.p1;
+    var token = ++artLoadToken;
+    var entry = artCache[w.id];
+    var p = entry ? Promise.resolve(entry) : Promise.all([loadImage(w.sketch), loadImage(w.bg)]).then(function(arr){
+      var e = { sketch: arr[0], color: arr[1] };
+      artCache[w.id] = e;
+      return e;
+    });
+    return p.then(function(e){
+      if (token !== artLoadToken) return;
+      sketchImg = e.sketch; colorImg = e.color;
+      SEEDS = w.seeds;
       buildLayers();
       artReady = true;
-      drawArt(0, performance.now());
+      drawArt(bloomP >= 0.9995 ? 1 : 0, performance.now());
       syncArtUI();
     }).catch(function(err){
+      if (token !== artLoadToken) return;
       console.warn(err);
       $('artCaption').textContent = '그림을 불러오지 못했어요';
       $('artCaptionSub').textContent = '잠시 후 다시 열어 주세요';
     });
+  }
+  function initArt(){ return loadWorkArt(state.work); }
+
+  /* 작품 전환: 상태·성구·기본 문구(템플릿일 때만)를 바꾸고 액자를 새 스케치로 되돌린다 */
+  function selectWork(workId, opts){
+    opts = opts || {};
+    var id = resolveWorkId(workId);
+    if (!id) return false;
+    var prev = state.work;
+    var w = WORKS[id];
+    state.work = id;
+    SEEDS = w.seeds;
+    if (isTemplateBody(state.body)) state.body = defaultBody(state.type, id);
+    if (!opts.skipReset) {
+      bloomToken++;
+      cancelAnimationFrame(artRAF);
+      clearTimeout(bloomTimer);
+      clearTimeout(restTimer);
+      if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
+      bloomP = 0;
+      $('artProgressBar').style.width = '0%';
+      if (!opts.keepPhase) phase = 'idle';
+    }
+    applyStateToUI();
+    syncArtUI();
+    if (!opts.skipLoad) loadWorkArt(id);
+    if (!opts.silent && prev !== id) toast(w.label + ' 그림으로 바꿨어요');
+    return true;
   }
 
   function seedProgress(s, P){
@@ -1645,20 +1889,21 @@
     $('btnReplay').hidden = !(phase === 'complete');
     $('btnAudioPlay').hidden = !(audioBlocked && phase !== 'writing');
 
+    var w = currentWork(), n = SEEDS.length;
     if (phase === 'writing' || phase === 'idle') {
-      cap.textContent = '시편 1편 · 수채화';
+      cap.textContent = w.label + ' · 수채화';
       capSub.textContent = '펜촉이 글을 쓰고 있어요';
     } else if (phase === 'ready') {
-      cap.textContent = '시편 1편 · 수채화 스케치';
-      capSub.textContent = '14개의 씨앗 점이 기다리고 있어요';
+      cap.textContent = w.label + ' · 수채화 스케치';
+      capSub.textContent = n + '개의 씨앗 점이 기다리고 있어요';
     } else if (phase === 'blooming') {
-      cap.textContent = '시편 1편 · 수채화가 번지는 중';
-      if (!audioNameStr) capSub.textContent = '14개의 씨앗 점에서 번져요';
+      cap.textContent = w.label + ' · 수채화가 번지는 중';
+      if (!audioNameStr) capSub.textContent = n + '개의 씨앗 점에서 번져요';
     } else if (phase === 'resting') {
-      cap.textContent = '시편 1편 · 수채화 완성';
+      cap.textContent = w.label + ' · 수채화 완성';
       capSub.textContent = '음악이 끝나기를 기다리는 여운…';
     } else if (phase === 'complete') {
-      cap.textContent = bloomP >= 0.999 ? '시편 1편 · 수채화 완성' : '시편 1편 · 수채화';
+      cap.textContent = bloomP >= 0.999 ? w.label + ' · 수채화 완성' : w.label + ' · 수채화';
       capSub.textContent = bloomP >= 0.999 ? '잠시 여운을 즐겨 주세요' : '여운 속에서 멈췄어요';
     }
   }
@@ -1727,7 +1972,7 @@
     return u8;
   }
   function packState(){
-    return JSON.stringify({ v: 1, t: state.type, to: state.to, fr: state.from, b: normalizeBody(state.body) });
+    return JSON.stringify({ v: 1, t: state.type, a: state.work, to: state.to, fr: state.from, b: normalizeBody(state.body) });
   }
   function makeShareUrl(){
     var base = location.origin + location.pathname;
@@ -1767,11 +2012,13 @@
     if (!o || typeof o !== 'object') return false;
     if (o.t === 'christmas') o.t = 'xmas';
     var type = TYPES[o.t] ? o.t : 'cheer';
+    var wid = resolveWorkId(o.a);
+    if (wid) { state.work = wid; SEEDS = WORKS[wid].seeds; }
     state.type = type;
     state.to = (typeof o.to === 'string' && o.to.trim()) ? o.to.trim().slice(0, 26) : TYPES[type].to;
     state.from = (typeof o.fr === 'string' && o.fr.trim()) ? o.fr.trim().slice(0, 26) : TYPES[type].from;
     var b = normalizeBody(typeof o.b === 'string' ? o.b : '');
-    state.body = b || TYPES[type].body;
+    state.body = b || defaultBody(type, state.work);
     return true;
   }
 
@@ -1796,21 +2043,26 @@
 
   /* ── 편지 쓰기 모달 ── */
   var editType = 'cheer';
-  function isTemplateText(text){
-    text = normalizeBody(text);
-    return Object.keys(TYPES).some(function(k){ return normalizeBody(TYPES[k].body) === text; });
-  }
+  var editWork = 'p1';
+  function isTemplateText(text){ return isTemplateBody(text); }
   function syncTypeChips(){
     document.querySelectorAll('#typeChips .chip').forEach(function(c){
       c.classList.toggle('active', c.getAttribute('data-type') === editType);
     });
   }
+  function syncEditWorkChips(){
+    document.querySelectorAll('#workChips .chip').forEach(function(c){
+      c.classList.toggle('active', c.getAttribute('data-work') === editWork);
+    });
+  }
   function openEditModal(){
     editType = state.type;
+    editWork = state.work;
     $('inTo').value = state.to;
     $('inFrom').value = state.from;
     $('inBody').value = normalizeBody(state.body);
     syncTypeChips();
+    syncEditWorkChips();
     openModal('editModal');
   }
   document.querySelectorAll('#typeChips .chip').forEach(function(chip){
@@ -1823,11 +2075,21 @@
       var curBody = $('inBody').value;
       var curTo = $('inTo').value.trim();
       var curFrom = $('inFrom').value.trim();
-      if (!curBody.trim() || isTemplateText(curBody)) $('inBody').value = TYPES[t].body;
+      if (!curBody.trim() || isTemplateText(curBody)) $('inBody').value = defaultBody(t, editWork);
       var isDefaultTo = Object.keys(TYPES).some(function(k){ return TYPES[k].to === curTo; });
       if (!curTo || isDefaultTo) $('inTo').value = TYPES[t].to;
       var isDefaultFrom = Object.keys(TYPES).some(function(k){ return TYPES[k].from === curFrom; });
       if (!curFrom || isDefaultFrom) $('inFrom').value = TYPES[t].from;
+    });
+  });
+  document.querySelectorAll('#workChips .chip').forEach(function(chip){
+    chip.addEventListener('click', function(){
+      var id = resolveWorkId(chip.getAttribute('data-work'));
+      if (!id || id === editWork) return;
+      editWork = id;
+      syncEditWorkChips();
+      var curBody = $('inBody').value;
+      if (!curBody.trim() || isTemplateText(curBody)) $('inBody').value = defaultBody(editType, editWork);
     });
   });
   function collectEditForm(){
@@ -1836,7 +2098,10 @@
     state.from = ($('inFrom').value.trim() || TYPES[editType].from).slice(0, 26);
     var raw = $('inBody').value;
     var norm = normalizeBody(raw);
-    state.body = norm || TYPES[editType].body;
+    state.body = norm || defaultBody(editType, editWork);
+    if (editWork !== state.work) {
+      selectWork(editWork, { silent: true, skipReset: true, skipLoad: false, keepPhase: true });
+    }
   }
 
   /* ── 봉투 화면 카드 종류 프리셋 (누르면 색감·실링·문구 즉시 변경) ── */
@@ -1845,13 +2110,21 @@
     state.type = t;
     state.to = TYPES[t].to;
     state.from = TYPES[t].from;
-    state.body = TYPES[t].body;
+    state.body = defaultBody(t, state.work);
     applyStateToUI();
     toast(TYPES[t].label + ' 카드로 바꿨어요');
   }
   document.querySelectorAll('#presetBar .preset-chip').forEach(function(btn){
     btn.addEventListener('click', function(){
       applyPreset(btn.getAttribute('data-type'));
+    });
+  });
+  /* ── 봉투 화면 그림(작품) 선택 칩 ── */
+  document.querySelectorAll('#workBar .work-chip').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var id = resolveWorkId(btn.getAttribute('data-work'));
+      if (!id || id === state.work) return;
+      selectWork(id, { keepPhase: false, silent: false });
     });
   });
   $('btnApplyWrite').addEventListener('click', function(){
@@ -1868,6 +2141,8 @@
     applyStateToUI();
     resetArtToSketch();
     phase = 'idle';
+    syncArtUI();
+    if (artReady) drawArt(0, performance.now());
     showScreen('env');
     toast('봉투에 새 편지를 넣었어요');
   });
@@ -1985,29 +2260,55 @@
   });
 
   /* ══════════════════════ 시작 ══════════════════════ */
+  function setBackLinks(){
+    var q = getQueryParam('from');
+    fromApp = (q === 'app');
+    if (!fromApp) return;
+    backUrl = safeBackPath(getQueryParam('back'));
+    document.body.classList.add('from-app');
+    [$('appBackBtn'), $('appBackBtnLetter')].forEach(function(a){
+      if (!a) return;
+      a.setAttribute('href', backUrl);
+      a.hidden = false;
+    });
+  }
   function boot(){
+    // 1) 진입 파라미터: ?from=app&art=p1&back=.., 해시 #card=psalm1 (앱에서 전달)
+    var qArt = resolveWorkId(getQueryParam('art') || getQueryParam('src') || getQueryParam('work'));
+    var hash = location.hash || '';
+    var cardM = hash.match(/(?:^|[#&])card=([A-Za-z0-9_\-]+)/);
+    var cardArt = cardM ? resolveWorkId(cardM[1]) : null;
+    if (qArt) state.work = qArt;
+    if (cardArt) state.work = cardArt;
+    SEEDS = currentWork().seeds;
+    setBackLinks();
     applyStateToUI();
-    initArt();
 
+    // 디버그 훅 (검증용, 화면에는 보이지 않음)
+    window.__LETTER__ = {
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink }; },
+      makeShareUrl: makeShareUrl,
+      setWork: function(id){ return selectWork(id, {}); }
+    };
+
+    // 2) 공유 링크(#letter=) — 받는 사람은 ‘순수 감상 모드’(recipient-mode)
     readShareHash().then(function(o){
       if (applyShared(o)) {
         arrivedFromLink = true;
+        document.body.classList.add('recipient-mode');
         applyStateToUI();
         $('envPill').textContent = '💌 보낸 편지 도착';
         $('envPill').classList.add('pill-arrive');
         $('envHint').innerHTML = '손글씨 편지가 도착했어요<br>봉인을 눌러 열어 보세요';
       }
+      applyStateToUI();
+      syncArtUI();
+      initArt();
     });
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function(){ /* 폰트 준비 완료 */ });
     }
-
-    // 디버그 훅 (검증용, 화면에는 보이지 않음)
-    window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady }; },
-      makeShareUrl: makeShareUrl
-    };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

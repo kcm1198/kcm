@@ -414,7 +414,7 @@
   .letter-scroll > *{ flex-shrink:0; }
 
   .paper{
-    position:relative; width:100%; max-width:460px; isolation:isolate; overflow:hidden;
+    position:relative; width:100%; max-width:460px; isolation:isolate; overflow:visible;
     background:var(--paper-base, var(--paper)); color:var(--ink);
     border-radius:5px 14px 6px 12px / 13px 5px 14px 6px;
     box-shadow:0 20px 46px -16px rgba(0,0,0,.8), 0 0 0 1px rgba(160,125,80,.28), inset 0 1px 0 rgba(255,255,255,.65);
@@ -517,14 +517,24 @@
 
   .share-row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding-bottom:2px; }
 
-  /* pen nib */
+  /* gold fountain pen (금촉 골드 만년필) */
   #pen{
-    position:absolute; left:0; top:0; width:34px; height:78px; z-index:6; pointer-events:none;
-    opacity:0; transition:opacity .28s ease; will-change:transform;
-    transform-origin:17px 76px;
-    filter:drop-shadow(2px 5px 3px rgba(60,40,20,.35));
+    position:absolute; left:0; top:0; width:56px; height:200px; z-index:6; pointer-events:none;
+    overflow:visible; opacity:0; transition:opacity .3s ease; will-change:transform;
+    transform-origin:0 0;
+    filter:drop-shadow(3px 5px 3.5px rgba(56,34,8,.42)) drop-shadow(0 0 6px rgba(255,214,120,.25));
   }
   #pen.on{ opacity:1; }
+  #pen .pen-spark{ opacity:.92; transition:opacity .2s ease; }
+  #pen.lift .pen-spark{ opacity:.1; }
+  #pen .spark-core{ transform-origin:0 0; animation:gwPenSpark 1.45s ease-in-out infinite; }
+  #pen .spark-small{ transform-origin:0 0; animation:gwPenSpark 1.05s ease-in-out -.45s infinite; }
+  #pen .spark-dot{ animation:gwPenDot 1.9s ease-in-out infinite; }
+  @keyframes gwPenSpark{
+    0%,100%{ opacity:.16; transform:translate(28px,197px) scale(.55) rotate(0deg) translate(-28px,-197px); }
+    50%{ opacity:.96; transform:translate(28px,197px) scale(1.06) rotate(22deg) translate(-28px,-197px); }
+  }
+  @keyframes gwPenDot{ 0%,100%{ opacity:.25; } 50%{ opacity:.9; } }
 
   /* zoom */
   .art-col.zoomed{
@@ -1264,11 +1274,14 @@
     }, 1480);
   }
 
-  /* ══════════════════════ 펜촉 손글씨 드로잉 ══════════════════════ */
+  /* ══════════════════════ 금촉 골드 만년필 손글씨 드로잉 ══════════════════════ */
   var bodyEl = $('paperBody');
   var paperEl = $('paper');
   var penEl = $('pen');
-  var writeRAF = 0, writeItems = [], writeT0 = 0, writeTotal = 0;
+  var writeRAF = 0, writeItems = [], writeSegs = [], writeT0 = 0, writeTotal = 0;
+  var writeLifted = false;
+  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1 };
+  var PEN_VIEW_W = 56, PEN_VIEW_H = 200, PEN_TIP_X = 28, PEN_TIP_Y = 199;
   var measureCanvas = document.createElement('canvas');
   var measureCtx = measureCanvas.getContext('2d');
   var FONT_STACK = "'Nanum Pen Script','Nanum Myeongjo','AppleMyungjo','Batang',serif";
@@ -1323,31 +1336,129 @@
     return { fs: 14, lines: lines.slice(0, 6) };
   }
 
+  /* ── 금촉 골드 만년필 SVG (viewBox 56×200, 펜촉 끝 = 28,199) ── */
   function createPen(){
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 34 78');
+    svg.setAttribute('viewBox', '0 0 ' + PEN_VIEW_W + ' ' + PEN_VIEW_H);
     svg.setAttribute('id', 'pen');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
     svg.innerHTML =
       '<defs>' +
-        '<linearGradient id="penBody" x1="0" y1="0" x2="1" y2="0">' +
-          '<stop offset="0" stop-color="#33231a"/><stop offset=".45" stop-color="#7b5a43"/><stop offset="1" stop-color="#2a1a12"/>' +
+        '<linearGradient id="gwPenBarrel" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#3f2a07"/><stop offset=".10" stop-color="#94691c"/><stop offset=".25" stop-color="#dfb34f"/>' +
+          '<stop offset=".37" stop-color="#fff0c0"/><stop offset=".47" stop-color="#f1cf73"/><stop offset=".64" stop-color="#bf8c30"/>' +
+          '<stop offset=".82" stop-color="#775214"/><stop offset="1" stop-color="#352305"/>' +
         '</linearGradient>' +
-        '<linearGradient id="penGold" x1="0" y1="0" x2="1" y2="0">' +
-          '<stop offset="0" stop-color="#a97a28"/><stop offset=".35" stop-color="#ffe9ad"/><stop offset=".65" stop-color="#d7a848"/><stop offset="1" stop-color="#7e5418"/>' +
+        '<linearGradient id="gwPenBarrelShade" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#fff7dc" stop-opacity=".40"/><stop offset=".25" stop-color="#ffffff" stop-opacity="0"/>' +
+          '<stop offset=".72" stop-color="#2e1c02" stop-opacity="0"/><stop offset="1" stop-color="#281701" stop-opacity=".42"/>' +
         '</linearGradient>' +
-        '<linearGradient id="penNib" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0" stop-color="#efe0bd"/><stop offset=".55" stop-color="#cbb78f"/><stop offset="1" stop-color="#937a54"/>' +
+        '<linearGradient id="gwPenSpec" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#fffdf0" stop-opacity="0"/><stop offset=".12" stop-color="#fffdf0" stop-opacity=".95"/>' +
+          '<stop offset=".55" stop-color="#fff8dc" stop-opacity=".6"/><stop offset="1" stop-color="#fff8dc" stop-opacity="0"/>' +
         '</linearGradient>' +
+        '<linearGradient id="gwPenBand" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#4a3109"/><stop offset=".13" stop-color="#a2741f"/><stop offset=".32" stop-color="#f7dc8a"/>' +
+          '<stop offset=".45" stop-color="#fff9dc"/><stop offset=".60" stop-color="#e2b246"/><stop offset=".83" stop-color="#8b5e17"/>' +
+          '<stop offset="1" stop-color="#402a06"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="gwPenSection" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#352305"/><stop offset=".15" stop-color="#835b16"/><stop offset=".33" stop-color="#e5bb57"/>' +
+          '<stop offset=".43" stop-color="#fff2c2"/><stop offset=".57" stop-color="#d9a840"/><stop offset=".80" stop-color="#825813"/>' +
+          '<stop offset="1" stop-color="#322004"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="gwPenNib" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#60410d"/><stop offset=".12" stop-color="#b28127"/><stop offset=".27" stop-color="#f0cf6c"/>' +
+          '<stop offset=".40" stop-color="#fff8d8"/><stop offset=".52" stop-color="#f4d780"/><stop offset=".72" stop-color="#c49135"/>' +
+          '<stop offset=".90" stop-color="#8a5f19"/><stop offset="1" stop-color="#523608"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="gwPenNibDepth" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#ffffff" stop-opacity=".38"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/>' +
+          '<stop offset="1" stop-color="#2f1c02" stop-opacity=".34"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="gwPenClip" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#523709"/><stop offset=".28" stop-color="#d4a644"/><stop offset=".52" stop-color="#fff1bd"/>' +
+          '<stop offset=".78" stop-color="#b48328"/><stop offset="1" stop-color="#583b0b"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="gwPenSparkHalo" cx=".5" cy=".5" r=".5">' +
+          '<stop offset="0" stop-color="#fffbe2" stop-opacity=".95"/><stop offset=".35" stop-color="#ffe28a" stop-opacity=".5"/>' +
+          '<stop offset="1" stop-color="#ffcd55" stop-opacity="0"/>' +
+        '</radialGradient>' +
       '</defs>' +
-      '<rect x="10.5" y="0" width="13" height="42" rx="6" fill="url(#penBody)"/>' +
-      '<rect x="12.6" y="6" width="2.2" height="26" rx="1.1" fill="rgba(255,255,255,.16)"/>' +
-      '<rect x="9.5" y="36" width="15" height="9" rx="2.4" fill="url(#penGold)"/>' +
-      '<path d="M8.6 44.5 H25.4 L23.6 56.5 L17 75.5 L10.4 56.5 Z" fill="url(#penGold)" stroke="rgba(90,58,18,.55)" stroke-width=".6"/>' +
-      '<path d="M10.8 55.6 H23.2 L17 77 Z" fill="url(#penNib)" stroke="rgba(80,62,36,.6)" stroke-width=".5"/>' +
-      '<line x1="17" y1="61.5" x2="17" y2="76" stroke="#5b4a2e" stroke-width=".9"/>' +
-      '<circle cx="17" cy="61.2" r="1.55" fill="#5b4a2e"/>' +
-      '<path d="M11 47.2 H23" stroke="rgba(255,255,255,.35)" stroke-width=".8"/>';
+      /* 배럴 (금빛 메탈릭 실린더 + 스페큘러 하이라이트) */
+      '<path d="M13.5 84 L13.5 21 C13.5 11 19.6 5.5 28 5.5 C36.4 5.5 42.5 11 42.5 21 L42.5 84 Z" fill="url(#gwPenBarrel)"/>' +
+      '<path d="M13.5 84 L13.5 21 C13.5 11 19.6 5.5 28 5.5 C36.4 5.5 42.5 11 42.5 21 L42.5 84 Z" fill="url(#gwPenBarrelShade)"/>' +
+      '<rect x="21.7" y="13" width="3" height="67" rx="1.5" fill="url(#gwPenSpec)" opacity=".85"/>' +
+      '<rect x="37.3" y="15" width="1.3" height="63" rx=".65" fill="url(#gwPenSpec)" opacity=".30"/>' +
+      '<path d="M14.6 21.2 C14.6 12.4 20.2 7.3 28 7.3 C35.8 7.3 41.4 12.4 41.4 21.2" fill="none" stroke="#fff7d8" stroke-width=".7" opacity=".45"/>' +
+      '<line x1="13.5" y1="24.6" x2="42.5" y2="24.6" stroke="#3c2705" stroke-width=".55" opacity=".35"/>' +
+      /* 골드 클립 + 클립 볼 */
+      '<path d="M15 21.5 C 9.1 22.2 6.9 25.6 6.9 30 L 7.3 60.6 C 7.4 64.4 8.9 66.8 11.5 67.6 L 13.4 63.6 C 11.6 62.9 11.1 61.4 11 59.4 L 10.7 31 C 10.7 27.7 12.2 25.7 15.6 25 Z" fill="url(#gwPenClip)" stroke="rgba(64,40,6,.55)" stroke-width=".45"/>' +
+      '<path d="M9.4 27.6 L 9.6 59.6" stroke="#fff8dc" stroke-width=".9" opacity=".5" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="12.6" cy="65.8" r="3" fill="url(#gwPenBand)" stroke="rgba(64,40,6,.55)" stroke-width=".45"/>' +
+      '<circle cx="11.8" cy="64.7" r=".9" fill="#fffbe8" opacity=".85"/>' +
+      /* GW 메달리온 각인 */
+      '<circle cx="28" cy="47" r="8.7" fill="rgba(56,35,4,.26)" stroke="#fbe6a6" stroke-opacity=".75" stroke-width=".75"/>' +
+      '<circle cx="28" cy="47" r="7.2" fill="none" stroke="#5c3d0a" stroke-opacity=".65" stroke-width=".5"/>' +
+      '<text x="28" y="50" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="8.2" letter-spacing=".2" fill="#5c3d0a" fill-opacity=".88">GW</text>' +
+      /* 캡 밴드 (다이아몬드 각인 링) */
+      '<rect x="10.8" y="81.5" width="34.4" height="14" rx="3" fill="url(#gwPenBand)" stroke="rgba(70,44,8,.55)" stroke-width=".55"/>' +
+      '<line x1="12.2" y1="84.5" x2="43.8" y2="84.5" stroke="rgba(70,44,8,.40)" stroke-width=".5"/>' +
+      '<line x1="12.2" y1="92.5" x2="43.8" y2="92.5" stroke="rgba(70,44,8,.40)" stroke-width=".5"/>' +
+      '<path d="M16 86.4 L17.55 88.5 L16 90.6 L14.45 88.5 Z" fill="#684610" fill-opacity=".66"/>' +
+      '<path d="M22 86.4 L23.55 88.5 L22 90.6 L20.45 88.5 Z" fill="#684610" fill-opacity=".66"/>' +
+      '<path d="M28 86.4 L29.55 88.5 L28 90.6 L26.45 88.5 Z" fill="#684610" fill-opacity=".66"/>' +
+      '<path d="M34 86.4 L35.55 88.5 L34 90.6 L32.45 88.5 Z" fill="#684610" fill-opacity=".66"/>' +
+      '<path d="M40 86.4 L41.55 88.5 L40 90.6 L38.45 88.5 Z" fill="#684610" fill-opacity=".66"/>' +
+      '<path d="M17.9 87.5 L17.55 88.5 L18.2 88.2 Z" fill="#fff6d0" opacity=".6"/>' +
+      '<path d="M23.9 87.5 L23.55 88.5 L24.2 88.2 Z" fill="#fff6d0" opacity=".6"/>' +
+      '<path d="M29.9 87.5 L29.55 88.5 L30.2 88.2 Z" fill="#fff6d0" opacity=".6"/>' +
+      '<path d="M35.9 87.5 L35.55 88.5 L36.2 88.2 Z" fill="#fff6d0" opacity=".6"/>' +
+      '<path d="M41.9 87.5 L41.55 88.5 L42.2 88.2 Z" fill="#fff6d0" opacity=".6"/>' +
+      '<rect x="12.6" y="82.4" width="30.8" height="1.5" rx="1.5" fill="#fff8dd" opacity=".55"/>' +
+      /* 그립 섹션 (홈 각인) */
+      '<path d="M13.5 94 L42.5 94 L41.5 109.5 C41.2 113.2 40 115 37.8 115 L18.2 115 C16 115 14.8 113.2 14.5 109.5 Z" fill="url(#gwPenSection)" stroke="rgba(70,44,8,.5)" stroke-width=".5"/>' +
+      '<line x1="15.8" y1="100.5" x2="40.2" y2="100.5" stroke="rgba(70,44,8,.36)" stroke-width=".55"/>' +
+      '<line x1="16.2" y1="104.6" x2="39.8" y2="104.6" stroke="rgba(70,44,8,.36)" stroke-width=".55"/>' +
+      '<line x1="16.6" y1="108.7" x2="39.4" y2="108.7" stroke="rgba(70,44,8,.36)" stroke-width=".55"/>' +
+      '<line x1="15.8" y1="99.4" x2="40.2" y2="99.4" stroke="#fff3c6" stroke-width=".4" opacity=".38"/>' +
+      '<line x1="16.2" y1="103.5" x2="39.8" y2="103.5" stroke="#fff3c6" stroke-width=".4" opacity=".38"/>' +
+      '<line x1="16.6" y1="107.6" x2="39.4" y2="107.6" stroke="#fff3c6" stroke-width=".4" opacity=".38"/>' +
+      /* 18K 금촉: 원뿔형 외곽 + 금빛 그라디언트 + 입체 음영 */
+      '<path d="M28 199 C 26.4 192.6 22.6 182.2 19.2 170.4 C 16.3 160.4 14.5 150.6 14.1 140 L 14.1 117 L 41.9 117 L 41.9 140 C 41.5 150.6 39.7 160.4 36.8 170.4 C 33.4 182.2 29.6 192.6 28 199 Z" fill="url(#gwPenNib)" stroke="rgba(84,54,10,.70)" stroke-width=".7"/>' +
+      '<path d="M28 199 C 26.4 192.6 22.6 182.2 19.2 170.4 C 16.3 160.4 14.5 150.6 14.1 140 L 14.1 117 L 41.9 117 L 41.9 140 C 41.5 150.6 39.7 160.4 36.8 170.4 C 33.4 182.2 29.6 192.6 28 199 Z" fill="url(#gwPenNibDepth)"/>' +
+      '<path d="M27.3 196.2 C 25.8 191 22.5 181.8 19.6 170.8 C 17 161.2 15.5 151.4 15.2 141" fill="none" stroke="#fffbe6" stroke-width=".75" opacity=".75" stroke-linecap="round"/>' +
+      '<path d="M40.8 141 C 40.6 151.4 39 161.2 36.4 170.8 C 34.1 179.5 31.4 188.4 29.4 194.5" fill="none" stroke="#5a3b08" stroke-width=".55" opacity=".45" stroke-linecap="round"/>' +
+      /* 펜촉 미세 각인 테두리 */
+      '<path d="M28 190.4 C 26.3 184 22.6 174.6 20.2 165.6 C 18.2 157.6 17.2 149.6 17 140.6 L 17 119.6 L 39 119.6 L 39 140.6 C 38.8 149.6 37.8 157.6 35.8 165.6 C 33.4 174.6 29.7 184 28 190.4 Z" fill="none" stroke="rgba(104,72,16,.55)" stroke-width=".55"/>' +
+      /* 각인 필리그리 + 18K */
+      '<path d="M26.7 140.3 C 23.2 139.5 20.6 137.2 21 134.6 C 21.3 132.6 23.2 132 24.3 133.2 C 25.1 134.1 25.1 135.4 24.5 136.3" fill="none" stroke="#74500f" stroke-width=".58" opacity=".66" stroke-linecap="round"/>' +
+      '<path d="M29.3 140.3 C 32.8 139.5 35.4 137.2 35 134.6 C 34.7 132.6 32.8 132 31.7 133.2 C 30.9 134.1 30.9 135.4 31.5 136.3" fill="none" stroke="#74500f" stroke-width=".58" opacity=".66" stroke-linecap="round"/>' +
+      '<circle cx="21.7" cy="141.5" r=".55" fill="#74500f" opacity=".55"/><circle cx="34.3" cy="141.5" r=".55" fill="#74500f" opacity=".55"/>' +
+      '<text x="28" y="128.4" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="6.6" letter-spacing=".4" fill="#684610" fill-opacity=".88">18K</text>' +
+      /* 하트 숨구멍 + 중앙 슬릿 + 팁 */
+      '<path d="M28 154.6 C 24.5 151.7 23.1 149.5 23.1 147.3 C 23.1 145.2 24.6 143.9 26.3 143.9 C 27.2 143.9 27.8 144.4 28 145.2 C 28.2 144.4 28.8 143.9 29.7 143.9 C 31.4 143.9 32.9 145.2 32.9 147.3 C 32.9 149.5 31.5 151.7 28 154.6 Z" fill="#3a2705" stroke="#f7d987" stroke-width=".45"/>' +
+      '<ellipse cx="26.6" cy="147.6" rx=".7" ry=".85" fill="#ffe9a8" opacity=".5"/>' +
+      '<line x1="28" y1="154.6" x2="28" y2="197.4" stroke="#352204" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<line x1="28.8" y1="158.5" x2="28.8" y2="194" stroke="#fff6cf" stroke-width=".45" opacity=".6" stroke-linecap="round"/>' +
+      '<circle cx="28" cy="198.2" r="1.5" fill="#fffbe8" stroke="rgba(84,54,10,.6)" stroke-width=".3"/>' +
+      /* 칼라 링 (펜촉이 나오는 황금 링) */
+      '<rect x="11.2" y="112.5" width="33.6" height="9.5" rx="2.6" fill="url(#gwPenBand)" stroke="rgba(70,44,8,.55)" stroke-width=".5"/>' +
+      '<line x1="12.5" y1="116.4" x2="43.5" y2="116.4" stroke="rgba(70,44,8,.42)" stroke-width=".5"/>' +
+      '<rect x="13" y="113.5" width="30" height="1.5" rx=".75" fill="#fff8dd" opacity=".55"/>' +
+      '<line x1="12.6" y1="120.7" x2="43.4" y2="120.7" stroke="rgba(60,38,6,.5)" stroke-width=".5"/>' +
+      /* 펜촉 끝 금빛 반짝임 (필기 중 트윙클) */
+      '<g class="pen-spark">' +
+        '<circle cx="28" cy="197" r="9.5" fill="url(#gwPenSparkHalo)"/>' +
+        '<g class="spark-core">' +
+          '<path d="M28 188.8 C28.7 193.6 29.6 196.6 36.2 197.4 C29.6 198.2 28.7 201.2 28 206 C27.3 201.2 26.4 198.2 19.8 197.4 C26.4 196.6 27.3 193.6 28 188.8 Z" fill="#fff6cf"/>' +
+        '</g>' +
+        '<g class="spark-small">' +
+          '<path d="M20.6 186.6 C20.9 189 21.3 189.6 23.8 189.9 C21.3 190.2 20.9 190.8 20.6 193.2 C20.3 190.8 19.9 190.2 17.4 189.9 C19.9 189.6 20.3 189 20.6 186.6 Z" fill="#ffeaa8"/>' +
+        '</g>' +
+        '<circle class="spark-dot" cx="36" cy="189" r="1.1" fill="#fff2c0"/>' +
+      '</g>';
     return svg;
   }
 
@@ -1356,6 +1467,74 @@
       penEl = createPen();
       paperEl.appendChild(penEl);
     }
+    return penEl;
+  }
+
+  /* ── 펜 크기·기울기: 세로/가로 화면에 맞춰 편지지 밖으로 덜 넘치게 ── */
+  function isLandscapePhone(){
+    return !!(window.matchMedia && window.matchMedia('(orientation:landscape) and (max-height:520px)').matches);
+  }
+  function penScale(){
+    if (isLandscapePhone()) return 0.53;
+    var vw = window.innerWidth || 390;
+    if (vw <= 340) return 0.41;
+    return 0.47;
+  }
+  function penTilt(){
+    return isLandscapePhone() ? 46 : 28.5;
+  }
+  function placePen(px, py, rot, sc){
+    penEl.style.transform = 'translate(' + px.toFixed(2) + 'px,' + py.toFixed(2) + 'px) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc + ') translate(' + (-PEN_TIP_X) + 'px,' + (-PEN_TIP_Y) + 'px)';
+  }
+
+  /* ── 줄 안 각 글자의 실제 화면 좌표(경계)를 잰다 ── */
+  function measureCharEdges(it, txtRect){
+    var text = it.text, n = text.length;
+    var e = new Array(n + 1);
+    for (var i = 0; i <= n; i++) e[i] = undefined;
+    e[0] = 0; e[n] = it.width;
+    var node = it.txt.firstChild;
+    var raw = new Array(n);
+    if (node && node.nodeType === 3 && document.createRange){
+      var range = document.createRange();
+      for (var i = 0; i < n; i++){
+        try {
+          range.setStart(node, i); range.setEnd(node, i + 1);
+          var rr = range.getBoundingClientRect();
+          raw[i] = { l: rr.left - txtRect.left, r: rr.right - txtRect.left, w: rr.width };
+        } catch (err) { raw[i] = null; }
+      }
+      if (range.detach) range.detach();
+    }
+    var prevEnd = 0;
+    for (var i = 0; i < n; i++){
+      var ch = text.charAt(i);
+      var r = raw[i];
+      if (!/\s/.test(ch) && r && r.w > 0.4){
+        var l = Math.max(prevEnd, r.l);
+        var er = Math.max(l + 0.3, r.r);
+        e[i] = l; e[i + 1] = er; prevEnd = er;
+      }
+    }
+    // 측정되지 않은 경계(공백 등)는 앞뒤 경계 사이로 비례 배분
+    var prevIdx = 0;
+    for (var i = 1; i <= n; i++){
+      if (e[i] === undefined) continue;
+      if (i - prevIdx > 1){
+        var a = e[prevIdx], b = e[i];
+        for (var j = prevIdx + 1; j < i; j++) e[j] = a + (b - a) * (j - prevIdx) / (i - prevIdx);
+      }
+      prevIdx = i;
+    }
+    // 단조 증가 + 폭 범위 보정
+    var last = 0;
+    for (var i = 0; i <= n; i++){
+      if (e[i] === undefined) e[i] = last;
+      e[i] = Math.min(it.width, Math.max(last, e[i]));
+      last = e[i];
+    }
+    e[0] = 0; e[n] = it.width;
+    return e;
   }
 
   var writeToken = 0;
@@ -1363,6 +1542,8 @@
     var token = ++writeToken;
     cancelAnimationFrame(writeRAF);
     clearTimeout(bloomTimer);
+    if (penEl) penEl.classList.remove('on', 'lift');
+    writeLifted = false;
     resetArtToSketch();
     hideVeil(false);
     // 손글씨 폰트(Nanum Pen Script)가 실제 편지 글자까지 로드된 뒤에 폭을 재도록 잠시 기다린다
@@ -1378,12 +1559,29 @@
       if (document.fonts && document.fonts.ready) {
         Promise.race([document.fonts.ready, new Promise(function(res){ setTimeout(res, 700); })]).then(function(){
           if (token !== writeToken) return;
-          beginWriting(token);
+          waitLetterSettled(token, function(){ beginWriting(token); });
         });
       } else {
-        beginWriting(token);
+        waitLetterSettled(token, function(){ beginWriting(token); });
       }
     });
+  }
+
+  // 편지지 화면 전환 애니메이션(scale)이 끝난 뒤에 글자 좌표를 재야 폭·위치가 정확하다
+  function waitLetterSettled(token, cb){
+    var scr = $('screenLetter');
+    var anims = [];
+    try {
+      if (scr && scr.getAnimations) anims = scr.getAnimations().filter(function(a){ return a.playState === 'running'; });
+    } catch (e) {}
+    var done = function(){
+      if (token !== writeToken) return;
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){ if (token === writeToken) cb(); });
+      });
+    };
+    if (!anims.length) { done(); return; }
+    Promise.all(anims.map(function(a){ return a.finished.catch(function(){}); })).then(done, done);
   }
 
   function beginWriting(token){
@@ -1421,55 +1619,182 @@
       items.push({ clip: clip, txt: txt, text: text });
     });
 
-    // 측정: 먼저 자연 폭을 읽고 0으로 되돌린다
+    // 측정: 먼저 자연 폭과 글자별 경계 좌표를 읽고 0으로 되돌린다
     void bodyEl.offsetWidth;
     var pr = paperEl.getBoundingClientRect();
-    var tAcc = 0;
     items.forEach(function(it){
       var tr = it.txt.getBoundingClientRect();
       it.width = tr.width;
       it.left = tr.left - pr.left;
       it.top = tr.top - pr.top;
       it.h = tr.height;
+      it.edges = measureCharEdges(it, tr);
       it.clip.style.width = '0px';
-      it.dur = Math.max(420, it.text.length * 82);
-      it.start = tAcc;
-      tAcc += it.dur + 150;
+      it._w = 0;
+      it._mask = 'on';
     });
+
+    // 평균 글자 폭 — 글자 하나 쓰는 시간을 실제 글자 폭에 비례시킨다
+    var wSum = 0, wCnt = 0;
+    items.forEach(function(it){
+      for (var i = 0; i < it.text.length; i++){
+        if (/\s/.test(it.text.charAt(i))) continue;
+        var w = it.edges[i + 1] - it.edges[i];
+        if (w > 0.5) { wSum += w; wCnt++; }
+      }
+    });
+    var avgW = wCnt ? wSum / wCnt : 18;
+
+    // 타임라인: 글자를 하나씩 타고 흐르며 → 공백은 가볍게 → 문장부호는 짧은 호흡 → 줄바꿈은 펜 리프트
+    var BASE_GLYPH = 226;    // 평균 폭 글자 하나 쓰는 시간(ms) — 응원 기본 문구 전체 약 19초
+    var SPACE_MS = 85;
+    var PAUSE = { ',': 240, '.': 330, '!': 310, '?': 310, ':': 270, ';': 270, '…': 230, '—': 270, '·': 230 };
+    var LIFT_MS = 460;
+    var ENTER_MS = 380;
+
+    var segs = [];
+    var tAcc = 0;
+    segs.push({ type: 'enter', li: 0, i: 0, start: 0, dur: ENTER_MS });
+    tAcc = ENTER_MS;
+
+    items.forEach(function(it, li){
+      var text = it.text, n = text.length;
+      for (var i = 0; i < n; i++){
+        var ch = text.charAt(i);
+        var x0 = it.edges[i], x1 = it.edges[i + 1];
+        var w = x1 - x0;
+        if (/\s/.test(ch)){
+          segs.push({ type: 'space', li: li, i: i, x0: x0, x1: x1, start: tAcc, dur: SPACE_MS });
+          tAcc += SPACE_MS;
+        } else {
+          var dur = BASE_GLYPH * clamp(w / avgW, 0.70, 1.35);
+          if (PAUSE[ch] !== undefined) dur *= 0.85;
+          segs.push({ type: 'glyph', li: li, i: i, ch: ch, x0: x0, x1: x1, start: tAcc, dur: dur });
+          tAcc += dur;
+          if (PAUSE[ch] !== undefined){
+            segs.push({ type: 'pause', li: li, i: i, ch: ch, x0: x1, x1: x1, start: tAcc, dur: PAUSE[ch] });
+            tAcc += PAUSE[ch];
+          }
+        }
+      }
+      if (li < items.length - 1){
+        segs.push({ type: 'lift', li: li, fromLi: li, toLi: li + 1, start: tAcc, dur: LIFT_MS });
+        tAcc += LIFT_MS;
+      }
+    });
+
     writeItems = items;
+    writeSegs = segs;
     writeTotal = tAcc;
     writeT0 = performance.now();
     phase = 'writing';
     ensurePen();
     penEl.classList.add('on');
+    penEl.classList.remove('lift');
+    writeLifted = false;
     $('signFrom').classList.remove('on');
     syncArtUI();
     drawArt(0, performance.now());
 
+    var baseTilt = penTilt();
+    var sc = penScale();
+    var segIdx = 0;
+
+    // 시작 위치(첫 글자 위)로 미리 옮겨 둔다
+    var firstIt = items[0];
+    var firstY = firstIt.top + firstIt.h * 0.60;
+    placePen(firstIt.left - 24, firstY - 26, baseTilt - 5, sc);
+
     var tick = function(now){
       if (token !== writeToken || phase !== 'writing') return;
       var t = now - writeT0;
-      var cur = null, curP = 1;
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        var p = clamp((t - it.start) / it.dur, 0, 1);
-        it.clip.style.width = (p < 1 ? (it.width * p) : it.txt.getBoundingClientRect().width) + 'px';
-        if (p < 1) {
-          if (it._mask !== 'on') { it._mask = 'on'; it.clip.style.webkitMaskImage = ''; it.clip.style.maskImage = ''; }
-        } else if (it._mask !== 'off') {
-          it._mask = 'off'; it.clip.style.webkitMaskImage = 'none'; it.clip.style.maskImage = 'none';
-        }
-        if (cur === null && p < 1) { cur = it; curP = p; }
-      }
-      if (cur) {
-        var wob = Math.sin(now * 0.045) * 1.4 + Math.sin(now * 0.011) * 0.7;
-        var px = cur.left + cur.width * curP;
-        var py = cur.top + cur.h * 0.60 + wob;
-        var rot = 33 + Math.sin(now * 0.031) * 3.2;
-        penEl.style.transform = 'translate(' + (px - 17).toFixed(2) + 'px,' + (py - 76).toFixed(2) + 'px) rotate(' + rot.toFixed(2) + 'deg)';
-      }
-      $('artProgressBar').style.width = Math.round(clamp(t / writeTotal, 0, 1) * 100) + '%';
       if (t >= writeTotal) { finishWriting(); return; }
+
+      while (segIdx < writeSegs.length - 1 && t >= writeSegs[segIdx + 1].start) segIdx++;
+      var seg = writeSegs[segIdx];
+      var p = clamp((t - seg.start) / seg.dur, 0, 1);
+      var li = seg.li;
+      var it = items[li];
+      var baseY = it.top + it.h * 0.60;
+      var A = Math.min(2.4, it.h * 0.055);
+      var ph = (seg.i || 0) * 1.9 + li * 2.3;
+      var slow = Math.sin(now * 0.006 + li * 1.1) * A * 0.3;
+
+      var px, py, rot, bound, lifted = false;
+
+      if (seg.type === 'enter'){
+        // 첫 글자 위로 살며시 내려앉는 동작
+        var eE = p * p * (3 - 2 * p);
+        bound = 0;
+        px = it.left - 24 * (1 - eE);
+        py = baseY - 26 * (1 - eE) - Math.sin(Math.PI * p) * 3;
+        rot = baseTilt - 5 * (1 - eE);
+        lifted = p < 0.62;
+      } else if (seg.type === 'glyph'){
+        // 글자 중앙~끝으로 완만하게 흐르는 곡선(경계 여유 속도 유지) + 손글씨 상하 리듬
+        var eG = 0.5 * p + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * p));
+        bound = seg.x0 + (seg.x1 - seg.x0) * eG;
+        px = it.left + bound;
+        py = baseY + Math.sin(p * Math.PI * 2 + ph) * A * 0.7 + slow;
+        rot = baseTilt + Math.sin(p * Math.PI * 2 + ph + 0.9) * 2.1 + Math.sin(now * 0.004) * 0.8;
+      } else if (seg.type === 'space'){
+        // 공백은 살짝 떠서 가볍게 건너뛴다
+        var eS = 0.5 * p + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * p));
+        bound = seg.x0 + (seg.x1 - seg.x0) * eS;
+        px = it.left + bound;
+        py = baseY - Math.sin(Math.PI * p) * Math.min(3.2, A * 1.7) + slow;
+        rot = baseTilt + Math.sin(Math.PI * p) * 1.8;
+      } else if (seg.type === 'pause'){
+        // 쉼표·마침표 뒤 아주 짧은 호흡 (펜촉이 살짝 들림)
+        bound = seg.x0;
+        px = it.left + bound;
+        py = baseY - 1.2 - Math.sin(Math.PI * p) * 1.1 + slow;
+        rot = baseTilt + Math.sin(Math.PI * p) * 1.2;
+      } else { // lift
+        var fromIt = items[seg.fromLi], toIt = items[seg.toLi];
+        var eL = p * p * (3 - 2 * p);
+        var x1 = fromIt.left + fromIt.width;
+        var y1 = fromIt.top + fromIt.h * 0.60;
+        var x2 = toIt.left;
+        var y2 = toIt.top + toIt.h * 0.60;
+        var liftH = Math.max(9, Math.min(16, it.h * 0.38));
+        bound = fromIt.width;
+        px = x1 + (x2 - x1) * eL;
+        py = y1 + (y2 - y1) * eL - Math.sin(Math.PI * p) * liftH;
+        rot = baseTilt + Math.sin(Math.PI * p) * 3.2;
+        lifted = true;
+      }
+
+      // ── 텍스트 리빌: 펜촉 끝 경계와 항상 같은 x ──
+      for (var k = 0; k < items.length; k++){
+        var itk = items[k];
+        var w, full = false;
+        if (k < li){ w = itk.width; full = true; }
+        else if (k > li){ w = 0; }
+        else if (seg.type === 'lift'){ w = itk.width; full = true; }
+        else if (bound >= itk.width - 0.05){ w = itk.width; full = true; }
+        else { w = bound; }
+        if (Math.abs(itk._w - w) > 0.03){
+          itk._w = w;
+          itk.clip.style.width = (w > 0 ? w.toFixed(2) + 'px' : '0px');
+        }
+        if (full && itk._mask !== 'off'){
+          itk._mask = 'off';
+          itk.clip.style.webkitMaskImage = 'none'; itk.clip.style.maskImage = 'none';
+        } else if (!full && itk._mask !== 'on'){
+          itk._mask = 'on';
+          itk.clip.style.webkitMaskImage = ''; itk.clip.style.maskImage = '';
+        }
+      }
+
+      if (lifted !== writeLifted){
+        writeLifted = lifted;
+        penEl.classList.toggle('lift', lifted);
+      }
+      placePen(px, py, rot, sc);
+      writeProbe = { tipX: px, tipY: py, line: li, ci: (seg.i || 0), kind: seg.type, bound: bound, rot: rot, scale: sc };
+
+      $('artProgressBar').style.width = Math.round(clamp(t / writeTotal, 0, 1) * 100) + '%';
       writeRAF = requestAnimationFrame(tick);
     };
     writeRAF = requestAnimationFrame(tick);
@@ -1484,8 +1809,11 @@
       it.clip.style.width = realW + 'px';
       it.clip.style.webkitMaskImage = 'none';
       it.clip.style.maskImage = 'none';
+      it._w = realW; it._mask = 'off';
     });
-    if (penEl) penEl.classList.remove('on');
+    if (penEl) penEl.classList.remove('on', 'lift');
+    writeLifted = false;
+    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale };
     $('signFrom').classList.add('on');
     $('artProgressBar').style.width = '100%';
     phase = 'ready';
@@ -2286,7 +2614,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length } }; },
       makeShareUrl: makeShareUrl,
       setWork: function(id){ return selectWork(id, {}); }
     };

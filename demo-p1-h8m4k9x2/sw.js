@@ -2,7 +2,7 @@
 // 전략: 네트워크 우선(network-first) + 오프라인 시 캐시 폴백
 // (온라인일 때는 항상 최신 파일을 받고, 받은 응답으로 캐시를 갱신하므로 업데이트된 파일이 구버전에 갇히지 않는다)
 const CACHE_PREFIX = "psalm1-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v7";
+const CACHE_NAME = CACHE_PREFIX + "v8";
 const CACHE_ASSETS = [
   "./",
   "./index.html",

@@ -1606,6 +1606,34 @@
   body.immersive-full .fs-close { display: flex; }
   body.immersive-full .fs-hint { display: block; }
   body.immersive-full .fs-hint.show { opacity: 1; }
+  /* 실시간 3막 서사시: 꽉 찬 화면에서도 현재 막을 상단에 표시 */
+  .fs-epic-hud {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    transform: translateX(-50%);
+    max-width: 92vw;
+    padding: 7px 15px;
+    border-radius: 999px;
+    background: rgba(10, 12, 9, 0.6);
+    border: 1px solid rgba(245, 216, 135, 0.55);
+    color: #fff3cf;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+    z-index: 610;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  body.immersive-full.epic-on .fs-epic-hud { display: block; }
+  body.immersive-full.epic-on .fs-hint { display: none !important; }
+  /* 실시간 3막 서사시 재생 중에는 미니 플레이어를 숨겨 재생이 끼어들지 않게 */
+  body.epic-on .music-bar { display: none !important; }
 
   body.immersive-full { background: #000 !important; overflow: hidden !important; }
   body.immersive-full .app {
@@ -1892,7 +1920,7 @@
       <button class="voice-btn" id="voiceStopBtn" type="button">⏹ 정지</button>
       <button class="voice-btn" id="voiceRerecord" type="button">↺ 다시 녹음</button>
       <label class="voice-btn" for="musicFileInput">📁 파일 바꾸기</label>
-      <button class="voice-btn export" id="exportVideoBtn" type="button">🎬 MP4 저장</button>
+      <button class="voice-btn export" id="exportVideoBtn" type="button">🎬 티저 MP4</button>
     </div>
     <div class="voice-status" id="voiceStatus"></div>
     <div class="export-box" id="exportBox" hidden>
@@ -2046,6 +2074,7 @@
 
 <button class="fs-close" id="fsCloseBtn" type="button" aria-label="꽉 찬 화면 닫기">✕</button>
 <div class="fs-hint" id="fsHint" aria-hidden="true">터치 · ✕ · 뒤로가기로 돌아오기</div>
+<div class="fs-epic-hud" id="fsEpicHud" aria-live="polite"></div>
 
 <input class="audio-file-input" id="audioFileInput" type="file" accept="audio/*" />
 <input class="audio-file-input" id="musicFileInput" type="file" accept="audio/*" />
@@ -2313,6 +2342,7 @@
   let recAudioUrl = null;
   let recLabel = "";
   let recDur = "";
+  let recDurSec = 0;   // 실제 길이(초) — voiceAudio.duration이 Infinity인 녹음 파일의 대체값
   let voicePlaying = false;
   let closeupMode = false;   // 채색 클로즈업 감상 모드(자동 가로 전체화면 + 10.5초 채색)
   let closeupNext = null;    // "step" = 다음 빈칸 단계로, "audio" = 녹음/파일 단계로
@@ -3087,8 +3117,10 @@
           recAudioUrl = url;
           recLabel = recName;
           recDur = fmtDur(sec);
+          recDurSec = sec;
           finishWithAudio();
         } else if (doneMode === "rerecord" && phase === "live") {
+          recDurSec = sec;
           replaceRecitation(url, recName, fmtDur(sec));
         } else {
           URL.revokeObjectURL(url);
@@ -3205,6 +3237,7 @@
       audioMetaUrl = null;
       recLabel = f.name;
       recDur = fmtDur(durSec);
+      recDurSec = (isFinite(durSec) && durSec > 0) ? durSec : 0;
       audioFileInput.value = "";
       finishWithAudio();
     };
@@ -3219,9 +3252,10 @@
   const MUSIC_VOLUME = 0.85;
   const CHAIN_SOFT_VOLUME = 0.05;
   let bgmFadeTimer = null;
-  let playMode = null;      // "chain" | "voice" | null
+  let playMode = null;      // "chain" | "voice" | "music" | "epic" | null
   let pendingChain = false; // 암송이 끝나 곡 선택을 기다리는 상태
   let playSeq = 0;          // 재생 시작마다 바뀌는 토큰(늦게 도착한 실패 안내 무시)
+  let liveEpic = null;      // 🎬 실시간 3막 서사시 상태(▶ 전부듣기)
   voiceAudio.loop = false;  // 무한 루프 금지: 1회 재생 후 정지(배경 음악 loop=false는 bgmAudio 선언부에서 설정)
 
   // ── 암송 목소리 재생 보정(부드러운 볼륨 + 아주 옅은 따뜻한 룸 리버브) ──
@@ -3310,7 +3344,7 @@
   }
 
   function updateVoiceButtons() {
-    voicePlayBtn.classList.toggle("primary", !(voicePlaying && playMode === "chain"));
+    voicePlayBtn.classList.toggle("primary", !(liveEpic || (voicePlaying && playMode === "chain")));
   }
 
   function fadeBgmTo(targetVol, durMs) {
@@ -3335,6 +3369,7 @@
     voicePlaying = false;
     playMode = null;
     pendingChain = false;
+    if (liveEpic) endLiveEpic();   // 실시간 3막 서사시도 즉시 종료 → 다음 프레임에 100% 라이브 화면 복귀
     updateVoiceButtons();
     if (!silent && phase === "live") {
       voiceStatus.classList.remove("warn");
@@ -3347,7 +3382,7 @@
     closeExportUI(true); // 진행 중인 영상 저장도 함께 정리
     try { voiceAudio.removeAttribute("src"); voiceAudio.load(); } catch (e) {}
     if (recAudioUrl) { try { URL.revokeObjectURL(recAudioUrl); } catch (e) {} recAudioUrl = null; }
-    recLabel = ""; recDur = "";
+    recLabel = ""; recDur = ""; recDurSec = 0;
     voiceBar.classList.remove("show");
     voiceStatus.textContent = "";
     voiceStatus.classList.remove("warn");
@@ -3390,6 +3425,7 @@
   function playVoiceOnly() {
     if (!recAudioUrl) return;
     cancelRecordingIfAny();
+    if (liveEpic) endLiveEpic();   // 단일 듣기는 그림 유지 — 진행 중인 서사시만 정리
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     pendingChain = false;
@@ -3419,6 +3455,7 @@
 
   function playMusicOnly() {
     cancelRecordingIfAny();
+    if (liveEpic) endLiveEpic();   // 단일 듣기는 그림 유지 — 진행 중인 서사시만 정리
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     try { voiceAudio.pause(); } catch (e) {}
@@ -3493,7 +3530,10 @@
   voiceAudio.addEventListener("ended", () => {
     voicePlaying = false;
     updateVoiceButtons();
-    if (playMode === "chain") {
+    if (playMode === "epic") {
+      // 실시간 3막 서사시: 1막(암송)이 끝나면 바로 2막(노래 + 수채화 번짐)으로
+      liveEpicEnterAct2();
+    } else if (playMode === "chain") {
       playMode = null;
       chainStartMusic();
     } else if (playMode === "voice") {
@@ -3502,25 +3542,32 @@
     }
   });
 
-  voicePlayBtn.addEventListener("click", () => playRecitationFirst());
+  voicePlayBtn.addEventListener("click", () => startLiveEpicPlayback());
   voiceOnlyBtn.addEventListener("click", () => playVoiceOnly());
   musicOnlyBtn.addEventListener("click", () => playMusicOnly());
   voiceStopBtn.addEventListener("click", () => { cancelRecordingIfAny(); stopAllAudio(false); });
 
   // ═════════════════════════════════════════════════════════════════════
-  // 🎬 MP4 저장 — 완성 수채화 + 슬롯 A(내 암송) + 슬롯 B(배경 음악)를
-  //    기기 안에서만 합성해 영상 파일로 저장한다 (개인 음성 외부 전송 0%).
+  // 🎬 티저 MP4 저장 — 완성 수채화 + 슬롯 A(내 암송) + 슬롯 B(배경 음악)를
+  //    기기 안에서만 합성해 홍보·공유용 티저 영상(1막+2막)으로 저장한다.
+  //    (정식 웹의 복제 방지 정책: 3막 무음 감상 여백이 포함된 풀버전은 잠금)
   //    1순위: WebCodecs(H.264/AAC) + mp4-muxer(vendor) → 진짜 .mp4
   //    2순위: MediaRecorder(video/mp4 또는 video/webm) — 실제 포맷에 맞는 확장자
   // ═════════════════════════════════════════════════════════════════════
   const EXPORT_W = 1280, EXPORT_H = 720, EXPORT_FPS = 24;
   const EXPORT_SR = 48000;
-  // ── 3막 서사시 타임라인 ────────────────────────────────────────────
+  // ── 3막 서사시 타임라인 (실시간 웹 재생 ▶ 전부듣기 공용) ──
   //  1막 [0 ~ tVoice]          암송 — 밝은 화선지에 흑백 스케치가 그려지며 완성
   //  2막 [tVoice ~ tStory]     노래 — 완성된 스케치 위로 풀컬러 수채화가 끝까지 번짐
   //  3막 [tStory ~ totalDur]   감상 여백 — 완성 그림(무음), 본편과 같은 길이로 조용히 머묾
-  const EXPORT_BGM_MAX = 45;         // 2막(노래) 최대 길이(초) — 모바일 메모리 안전
-  const EXPORT_TOTAL_MAX = 200;      // 저장 영상 최대 길이(초) — 본편 + 감상 여백
+  const EXPORT_BGM_MAX = 45;         // 실시간 3막 2막(노래) 최대 길이(초)
+  const EXPORT_TOTAL_MAX = 200;      // 실시간 3막 전체 최대 길이(초) — 본편 + 감상 여백
+  // ── 티저 MP4 타임라인 (1막+2막만 — 3막 감상 여백 제거) ──
+  //  전체 약 48초 선: tVoice는 보장하고 2막(노래)만 최소 10초·최대 34초·48초 선으로 캡
+  //  (예: 14초 암송 + 34초 노래 = 약 48초 티저)
+  const EXPORT_TEASER_MAX = 48;      // 티저 전체 목표 길이(초)
+  const EXPORT_TEASER_BGM_MAX = 34;  // 티저 2막(노래) 최대 길이(초)
+  const EXPORT_TEASER_BGM_MIN = 10;  // 티저 2막(노래) 최소 길이(초)
   const EXPORT_BGM_FADE_IN = 1.5;
   const EXPORT_BGM_FADE_OUT = 2.0;
   const EXPORT_END_FADE = 1.4;
@@ -3579,8 +3626,8 @@
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   }
-  // 용량 예산에 맞춘 720p24 H.264 비트레이트 — 길이가 길어져도 파일이 과도하게 커지지 않게 조절
-  // (3막 감상 여백은 완성 그림을 저변화로 유지해 압축이 잘 되고, 영상 약 12MB + 오디오 약 1.6MB 안팎)
+  // 용량 예산에 맞춘 720p24 H.264 비트레이트 — 길이에 맞춰 파일이 과도하게 커지지 않게 조절
+  // (티저 약 48초 기준: 영상 약 12MB + 오디오 약 0.8MB 안팎)
   function exportVideoBitrate(totalDur) {
     const budgetBits = 12 * 1024 * 1024 * 8;
     return Math.max(600000, Math.min(2200000, Math.round(budgetBits / Math.max(1, totalDur))));
@@ -3809,8 +3856,8 @@
 
   function exportActAt(t, tl) {
     if (t < tl.tVoice) return 1;
-    if (t < tl.tStory) return 2;
-    return 3;
+    if (tl.tRest > 0 && t >= tl.tStory) return 3;
+    return 2;
   }
   function exportActLabel(act) {
     return act === 1 ? "1막 스케치" : act === 2 ? "2막 채색" : "3막 감상";
@@ -3935,7 +3982,7 @@
       c.restore();
     }
 
-    // 5) 마무리 페이드아웃 (3막 끝 1.4초)
+    // 5) 마무리 페이드아웃 (티저/서사시 끝 1.4초)
     const endOut = exportSmooth(totalDur - EXPORT_END_FADE, totalDur - 0.05, t);
     if (endOut > 0.001) {
       c.save();
@@ -4016,8 +4063,8 @@
     c.restore();
   }
 
-  // 오프라인 오디오 믹스 — 3막 서사시 타임라인
-  //  1막: 내 암송(볼륨 보정 + 옅은 룸 리버브) · 2막: CCM 1.5초 페이드인 → 막 끝 2초 페이드아웃 · 3막: 디지털 무음(0.0)
+  // 오프라인 오디오 믹스 — 티저 타임라인 (1막+2막만, 3막 무음 감상 여백 없음)
+  //  1막: 내 암송(볼륨 보정 + 옅은 룸 리버브) · 2막: CCM 1.5초 페이드인 → 끝 2초 페이드아웃 → 끝 1.4초 페이드아웃으로 종료
   async function mixExportAudio(voiceAB, bgmAB) {
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) throw new Error("offline-audio-unavailable");
@@ -4027,21 +4074,17 @@
     if (bgmAB) {
       try { bgmBuf = await dec.decodeAudioData(bgmAB.slice(0)); } catch (e) { bgmBuf = null; }
     }
-    // ── 3막 서사시 타임라인 ──
-    //  tVoice: 1막(암송 실제 길이, 최소 1초) · tBgm: 2막(곡 길이, 최대 45초) · tStory = tVoice + tBgm(본편)
-    //  tRest: 3막 감상 여백 = 본편과 같은 길이 (단 전체 totalDur는 200초를 넘지 않게 캡)
+    // ── 티저 타임라인 (1막+2막만 — 3막 감상 여백 제거) ──
+    //  tVoice: 1막(암송 실제 길이, 최소 1초) — 암송은 절대 짤리지 않게 통째로 보장
+    //  tBgm: 2막(곡 길이)만 캡 — 최소 10초, 최대 34초, 전체 48초 선 (예: 14초 암송 + 34초 노래 = 약 48초)
+    //  tStory = tVoice + tBgm = totalDur (감상 여백 tRest = 0)
     const tVoice = Math.max(EXPORT_VOICE_MIN, voiceBuf.duration);
-    let tBgm = (bgmBuf && bgmBuf.duration > 0.05)
-      ? Math.max(1.0, Math.min(bgmBuf.duration, EXPORT_BGM_MAX))
-      : EXPORT_NO_BGM_TAIL;
-    let tStory = tVoice + tBgm;
-    if (tStory > EXPORT_TOTAL_MAX) {
-      tBgm = Math.max(1.0, Math.min(tBgm, EXPORT_TOTAL_MAX - tVoice));
-      if (tVoice + tBgm > EXPORT_TOTAL_MAX) tVoice = Math.max(0.5, EXPORT_TOTAL_MAX - tBgm);
-      tStory = tVoice + tBgm;
-    }
-    const tRest = Math.max(0, Math.min(tStory, EXPORT_TOTAL_MAX - tStory));
-    const totalDur = tStory + tRest;
+    let tBgm = (bgmBuf && bgmBuf.duration > 0.05) ? Math.max(1.0, bgmBuf.duration) : EXPORT_NO_BGM_TAIL;
+    const tBgmCap = Math.max(EXPORT_TEASER_BGM_MIN, Math.min(EXPORT_TEASER_BGM_MAX, EXPORT_TEASER_MAX - tVoice));
+    tBgm = Math.max(1.0, Math.min(tBgm, tBgmCap));
+    const tStory = tVoice + tBgm;
+    const tRest = 0;
+    const totalDur = tStory;
     const frames = Math.ceil(totalDur * EXPORT_SR);
     const ac = new OAC(1, frames, EXPORT_SR);
 
@@ -4065,7 +4108,7 @@
     makeup.connect(conv); conv.connect(wet); wet.connect(ac.destination);
     vsrc.start(0);
 
-    // 슬롯 B(2막): 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 2막 끝 2초 페이드아웃, 3막은 무음
+    // 슬롯 B(2막): 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 2막 끝 2초 페이드아웃(티저 종료)
     if (bgmBuf) {
       const bsrc = ac.createBufferSource();
       bsrc.buffer = bgmBuf;
@@ -4086,9 +4129,8 @@
 
     const rendered = await ac.startRendering();
     const mix = rendered.getChannelData(0);
-    // 3막(감상 여백)은 완전한 디지털 무음 — 0.0 PCM으로 채운다(리버브 꼬리도 3막으로 넘기지 않음)
-    const silentStart = Math.min(mix.length, Math.round(tStory * EXPORT_SR));
-    for (let i = silentStart; i < mix.length; i++) mix[i] = 0;
+    // 티저는 1막+2막만 (감상 여백 없음) — 믹스 길이 전체가 피크 정리 대상
+    const silentStart = mix.length;
     // 피크 정리(본편 구간 기준): 너무 크면 살짝 낮추고, 너무 작으면 부드럽게 올린다
     let peak = 0;
     for (let i = 0; i < silentStart; i++) { const a = Math.abs(mix[i]); if (a > peak) peak = a; }
@@ -4247,7 +4289,7 @@
       const fmt = aPick.muxCodec === "aac" ? "MP4 · H.264/AAC" : "MP4 · H.264/Opus";
       return {
         blob,
-        fileName: "시편1편_나의암송.mp4",
+        fileName: "시편1편_티저.mp4",
         ext: "mp4",
         formatLabel: fmt,
         durationSec: audio.totalDur,
@@ -4357,7 +4399,7 @@
     if (!blob.size) throw new Error("empty-recording");
     return {
       blob,
-      fileName: `시편1편_나의암송.${realExt}`,
+      fileName: `시편1편_티저.${realExt}`,
       ext: realExt,
       formatLabel: realExt === "mp4" ? "MP4" : pick.label.includes("WebM") ? pick.label : "WebM",
       durationSec: audio.totalDur,
@@ -4391,7 +4433,7 @@
   function exportErrMessage(err) {
     const m = (err && err.message) || "";
     if (/memory|allocation/i.test(m)) return "메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요.";
-    if (/suspended|gesture|not allowed|NotAllowed/i.test(m)) return "브라우저가 소리 시작을 막았어요. [🎬 MP4 저장]을 한 번 더 눌러 주세요.";
+    if (/suspended|gesture|not allowed|NotAllowed/i.test(m)) return "브라우저가 소리 시작을 막았어요. [🎬 티저 MP4]를 한 번 더 눌러 주세요.";
     return "브라우저가 이 형식의 영상 합성을 지원하지 않아요. 크롬·사파리 최신 버전에서 다시 시도해 주세요.";
   }
 
@@ -4406,15 +4448,11 @@
     const mb = result.blob.size / (1024 * 1024);
     const sizeText = mb >= 1 ? mb.toFixed(1) + "MB" : Math.max(1, Math.round(result.blob.size / 1024)) + "KB";
     const durText = fmtDur(result.durationSec) || (result.durationSec.toFixed(1) + "초");
-    const storyText = (result.storySec !== undefined) ? (fmtDur(result.storySec) || result.storySec.toFixed(1) + "초") : "";
-    const restText = (result.restSec !== undefined) ? (fmtDur(result.restSec) || result.restSec.toFixed(1) + "초") : "";
-    const structureText = storyText
-      ? `총 길이 ${durText} · 본편 ${storyText} + 감상 여백 ${restText}`
-      : durText;
-    setExportBox(true, `✅ 저장 완료 · ${result.fileName} · ${sizeText} · ${structureText} · ${result.formatLabel}`, 100, false);
+    const fmtShort = result.ext === "mp4" ? "MP4" : result.formatLabel;
+    setExportBox(true, `✅ 티저 저장 완료 · ${result.fileName} · ${sizeText} · ${durText} (1막+2막 공유용) · ${fmtShort}`, 100, false);
     try { exportResave.click(); } catch (e) {}
     voiceStatus.classList.remove("warn");
-    voiceStatus.textContent = `🎬 영상 저장 완료(${sizeText} · ${structureText} · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
+    voiceStatus.textContent = `🎬 티저 영상 저장 완료(${sizeText} · ${durText} · 1막+2막 공유용 · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
   }
 
   async function buildAndSaveVideo() {
@@ -4486,7 +4524,7 @@
     exportVideoBtn.disabled = true;
     exportVideoBtn.textContent = "🎬 합성 중…";
     exportResave.hidden = true;
-    showExportProgress("영상 준비 중…", 2);
+    showExportProgress("티저 영상 준비 중…", 2);
     stopAllAudio(true);
     try {
       const result = await buildAndSaveVideo();
@@ -4508,7 +4546,7 @@
       exportRunning = false;
       exportAbort = false;
       exportVideoBtn.disabled = false;
-      exportVideoBtn.textContent = "🎬 MP4 저장";
+      exportVideoBtn.textContent = "🎬 티저 MP4";
     }
   }
 
@@ -4522,6 +4560,241 @@
       exportResave.hidden = true;
     }
   });
+
+  // ═════════════════════════════════════════════════════════════════════
+  // 🎬 실시간 3막 서사시 — ▶ 전부듣기: 저장 없이 웹 캔버스에서 바로 재생
+  //    티저 MP4와 같은 화선지·연필 스케치·수채화 번짐·잔잔한 움직임 엔진(drawExportFrame) 재사용
+  //    1막 [0 ~ tVoice]        voiceAudio + 화선지 → 흑백 스케치 번짐 + 개역한글 1절 타이틀/성구 자막
+  //    2막 [tVoice ~ tStory]   bgmAudio(1.5초 페이드인 ~ 끝 2초 페이드아웃) + 스케치 → 풀컬러 수채화 100% + 곡 라벨
+  //    3막 [tStory ~ totalDur] 무음 감상 여백(완성 그림 + 물안개·윤슬·숨결) → 끝 1.4초 페이드아웃
+  //    → 1회 재생 후 정지하고 100% 라이브 화면으로 깔끔하게 복귀 (무한루프 금지)
+  // ═════════════════════════════════════════════════════════════════════
+  const EPIC_ACT_LABELS = { 1: "1막 스케치 중…", 2: "2막 채색 번짐 중…", 3: "3막 감상 여백 중…" };
+  const fsEpicHud = document.getElementById("fsEpicHud");
+
+  function liveEpicBuildTimeline(tVoice, bgmDur, hasBgm) {
+    const tBgm = hasBgm
+      ? Math.max(1.0, Math.min(isFinite(bgmDur) && bgmDur > 0 ? bgmDur : EXPORT_NO_BGM_TAIL, EXPORT_BGM_MAX))
+      : EXPORT_NO_BGM_TAIL;
+    const tStory = tVoice + tBgm;
+    const tRest = Math.max(0, Math.min(tStory, EXPORT_TOTAL_MAX - tStory));
+    return { tVoice, tBgm, tStory, tRest, totalDur: tStory + tRest, hasBgm: !!hasBgm };
+  }
+  function liveEpicBgmLabel() {
+    if (currentTrackKey && TRACKS[currentTrackKey]) return TRACKS[currentTrackKey].name;
+    if (bgmFile) return bgmFile.name;
+    return "";
+  }
+  function setLiveEpicActUI(act) {
+    if (!liveEpic) return;
+    liveEpic.act = act;
+    const label = EPIC_ACT_LABELS[act] || EPIC_ACT_LABELS[1];
+    const topTitleEl = document.getElementById("topTitle");
+    if (topTitleEl) topTitleEl.textContent = `🎬 ${label}`;
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = `🎬 실시간 3막 서사시 · ${label}`;
+    if (fsEpicHud) fsEpicHud.textContent = `🎬 ${label}`;
+  }
+  // 서사시 상태만 정리하고 100% 라이브 화면으로 되돌린다 (오디오는 호출자가 정지)
+  function endLiveEpic() {
+    if (!liveEpic) return;
+    liveEpic = null;
+    document.body.classList.remove("epic-on");
+    if (fsEpicHud) fsEpicHud.textContent = "";
+    const topTitleEl = document.getElementById("topTitle");
+    if (topTitleEl && phase === "live") topTitleEl.textContent = "🌿 시편 1편 · 숨은 움직임 찾기";
+    updateVoiceButtons();
+  }
+  function finishLiveEpic() {
+    endLiveEpic();
+    playMode = null;
+    voicePlaying = false;
+    pendingChain = false;
+    updateVoiceButtons();
+    if (phase === "live") {
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "🎬 3막 서사시 감상 완료! [▶ 전부듣기]로 다시 감상할 수 있어요.";
+      showToast("🎬 3막 서사시 감상 완료!");
+    }
+  }
+  function ensureMediaDuration(el, ms) {
+    if (isFinite(el.duration) && el.duration > 0) return Promise.resolve(el.duration);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        el.removeEventListener("loadedmetadata", finish);
+        el.removeEventListener("durationchange", finish);
+        resolve((isFinite(el.duration) && el.duration > 0) ? el.duration : NaN);
+      };
+      const timer = setTimeout(finish, ms);
+      el.addEventListener("loadedmetadata", finish);
+      el.addEventListener("durationchange", finish);
+    });
+  }
+
+  function startLiveEpicPlayback() {
+    if (phase !== "live" || !recAudioUrl) return;
+    if (exportRunning) { showToast("티저 저장이 끝난 뒤에 재생해 주세요."); return; }
+    cancelRecordingIfAny();
+    // 진행 중이던 일반 재생·오버레이 정리
+    if (liveEpic) endLiveEpic();
+    playSeq++;
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    pendingChain = false;
+    try { voiceAudio.pause(); } catch (e) {}
+    try { voiceAudio.currentTime = 0; } catch (e) {}
+    bgmAudio.pause();
+    try { bgmAudio.currentTime = 0; } catch (e) {}
+    bgmAudio.volume = MUSIC_VOLUME;
+    musicToggle.textContent = "▶ 재생";
+    if (modalEl.classList.contains("open")) closeSpotModal(true);
+    resetZoom();
+    completeBanner.classList.remove("open");
+    scrollOverlay.classList.remove("active");
+    clearTimeout(scrollTimer);
+    hintSpot = null;
+
+    // 타임라인: tVoice = 실제 voiceAudio.duration (최소 1.0초, 실패 시 녹음 당시 길이)
+    const hasBgm = bgmSlotSelected();
+    if (hasBgm) applyBgmSource();
+    initExportCanvases();
+    let vd = (isFinite(voiceAudio.duration) && voiceAudio.duration > 0) ? voiceAudio.duration : NaN;
+    if (!isFinite(vd) && isFinite(recDurSec) && recDurSec > 0) vd = recDurSec;
+    const tVoice = Math.max(EXPORT_VOICE_MIN, isFinite(vd) ? vd : EXPORT_VOICE_MIN);
+    let bgmDur = NaN;
+    if (hasBgm) {
+      bgmDur = (isFinite(bgmAudio.duration) && bgmAudio.duration > 0)
+        ? bgmAudio.duration
+        : (bgmFile && isFinite(bgmFile.durSec) && bgmFile.durSec > 0 ? bgmFile.durSec : NaN);
+    }
+    liveEpic = {
+      tl: liveEpicBuildTimeline(tVoice, bgmDur, hasBgm),
+      meta: { bgmLabel: hasBgm ? liveEpicBgmLabel() : "" },
+      needBgmMeta: hasBgm && !isFinite(bgmDur),
+      act: 1,
+      restStart: 0,
+      act2StartPerf: 0,
+      bgmBlocked: !hasBgm
+    };
+    document.body.classList.add("epic-on");
+    setLiveEpicActUI(1);
+    playMode = "epic";
+    voicePlaying = true;
+    updateVoiceButtons();
+
+    voiceAudio.currentTime = 0;
+    voiceAudio.volume = 1.0;
+    voiceAudio.muted = !soundOn;
+    prepareVoiceGraphInGesture(); // 클릭 제스처 안에서 AudioContext 준비(실패 시 일반 <audio> 재생)
+    const seq = playSeq;
+    const p = voiceAudio.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        if (seq !== playSeq || !liveEpic) return;
+        endLiveEpic();
+        voicePlaying = false; playMode = null;
+        updateVoiceButtons();
+        voiceStatus.classList.add("warn");
+        voiceStatus.textContent = "브라우저가 재생을 막았어요. [▶ 전부듣기]를 다시 눌러 주세요.";
+      });
+    }
+  }
+
+  function liveEpicEnterAct2() {
+    if (!liveEpic || liveEpic.act !== 1) return;
+    setLiveEpicActUI(2);
+    const tl0 = liveEpic.tl;
+    if (!tl0.hasBgm) {
+      // 배경 음악을 고르지 않았으면 2막을 기본 길이(2.6초)만 시간 기준으로 짧게 흘려보낸다
+      liveEpic.bgmBlocked = true;
+      liveEpic.act2StartPerf = performance.now();
+      return;
+    }
+    const beginMusic = (bgmDur) => {
+      if (!liveEpic || liveEpic.act !== 2) return;
+      liveEpic.tl = liveEpicBuildTimeline(liveEpic.tl.tVoice, bgmDur, true); // 실제 bgmAudio.duration으로 확정
+      liveEpic.meta.bgmLabel = liveEpicBgmLabel();
+      applyBgmSource();
+      bgmAudio.muted = !soundOn;
+      bgmAudio.volume = 0;
+      try { bgmAudio.currentTime = 0; } catch (e) {}
+      const seq = playSeq;
+      let bp = null;
+      try { bp = bgmAudio.play(); } catch (e) { bp = null; }
+      liveEpic.act2StartPerf = performance.now();
+      if (bp && bp.catch) {
+        bp.catch(() => {
+          if (seq !== playSeq || !liveEpic || liveEpic.act !== 2) return;
+          // 음악을 시작하지 못해도 2막 연출은 경과 시간 기준으로 이어간다
+          liveEpic.bgmBlocked = true;
+          liveEpic.act2StartPerf = performance.now();
+        });
+      }
+    };
+    if (liveEpic.needBgmMeta) {
+      ensureMediaDuration(bgmAudio, 1500).then(beginMusic);
+    } else {
+      const d = (isFinite(bgmAudio.duration) && bgmAudio.duration > 0) ? bgmAudio.duration : liveEpic.tl.tBgm;
+      beginMusic(d);
+    }
+  }
+
+  function liveEpicEnterAct3() {
+    if (!liveEpic || liveEpic.act === 3) return;
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    try { bgmAudio.pause(); } catch (e) {}
+    try { bgmAudio.currentTime = 0; } catch (e) {}
+    bgmAudio.volume = MUSIC_VOLUME;
+    musicToggle.textContent = "▶ 재생";
+    liveEpic.restStart = performance.now();
+    setLiveEpicActUI(3);
+  }
+
+  function renderLiveEpic(now) {
+    if (!liveEpic) return;
+    let tl = liveEpic.tl;
+    let t = 0;
+    if (liveEpic.act === 1) {
+      t = Math.max(0, Math.min(tl.tVoice, voiceAudio.currentTime || 0));
+    } else if (liveEpic.act === 2) {
+      let ct = 0;
+      if (tl.hasBgm && !liveEpic.bgmBlocked) {
+        ct = Math.max(0, bgmAudio.currentTime || 0);
+        // 2막 볼륨: 1.5초 페이드인 ~ 끝 2초 페이드아웃 (티저 MP4 오프라인 믹스와 같은 선형 곡선)
+        const fadeIn = Math.min(EXPORT_BGM_FADE_IN, tl.tBgm * 0.45);
+        const fadeOut = Math.min(EXPORT_BGM_FADE_OUT, tl.tBgm * 0.45);
+        let v = MUSIC_VOLUME;
+        if (fadeIn > 0.001 && ct < fadeIn) v = MUSIC_VOLUME * (ct / fadeIn);
+        else if (fadeOut > 0.001 && ct > tl.tBgm - fadeOut) v = MUSIC_VOLUME * Math.max(0, (tl.tBgm - ct) / fadeOut);
+        try { bgmAudio.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
+        if (ct >= tl.tBgm - 0.001 || bgmAudio.ended) {
+          liveEpicEnterAct3();
+          tl = liveEpic.tl;
+          t = tl.tStory;
+        } else {
+          t = tl.tVoice + ct;
+        }
+      } else {
+        ct = Math.min(tl.tBgm, Math.max(0, (now - liveEpic.act2StartPerf) / 1000));
+        if (ct >= tl.tBgm - 0.001) {
+          liveEpicEnterAct3();
+          tl = liveEpic.tl;
+          t = tl.tStory;
+        } else {
+          t = tl.tVoice + ct;
+        }
+      }
+    } else {
+      const elapsed = Math.max(0, (now - liveEpic.restStart) / 1000);
+      if (elapsed >= tl.tRest) { finishLiveEpic(); return; }
+      t = tl.tStory + elapsed;
+    }
+    ctx.clearRect(0, 0, W, H);
+    drawExportFrame(ctx, Math.max(0, Math.min(tl.totalDur, t)), tl, liveEpic.meta);
+  }
 
   reciteCta.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -4611,6 +4884,12 @@
     if (exportRunning) {
       if (now - lastExportPaintAt < 400) { requestAnimationFrame(render); return; }
       lastExportPaintAt = now;
+    }
+    // 실시간 3막 서사시 재생 중: 메인 캔버스를 통째로 서사시 엔진으로 그린다
+    if (liveEpic) {
+      renderLiveEpic(now);
+      requestAnimationFrame(render);
+      return;
     }
     const sec = (now - startTime) / 1000;
     const period = 8.0; // exact 8s mist cycle
@@ -4898,6 +5177,11 @@
       exitCloseup();
       return;
     }
+    // 실시간 3막 서사시 재생 중에는 숨은 그림 터치·확대로 방해하지 않는다 (종료는 [⏹ 정지]로)
+    if (liveEpic) {
+      if (!immersiveFull) showToast("🎬 3막 서사시가 재생 중이에요. [⏹ 정지]로 멈춰요.");
+      return;
+    }
     const modalOpen = modalEl.classList.contains("open");
     if (immersiveFull) {
       // 전체화면 고정: 레이아웃은 그대로 두고,
@@ -4971,6 +5255,7 @@
     closeSpotModal();
   });
   document.getElementById("hintBtn").addEventListener("click", () => {
+    if (liveEpic) { showToast("🎬 서사시 감상이 끝난 뒤에 숨은 움직임을 찾아볼 수 있어요."); return; }
     const remaining = spots.filter(s => !found.has(s.id));
     if (remaining.length === 0) {
       showToast("4군데를 모두 찾으셨어요! 🎉");
@@ -5008,7 +5293,10 @@
   bgmAudio.addEventListener("ended", () => {
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     musicToggle.textContent = "▶ 재생";
-    if (playMode === "music") {
+    if (playMode === "epic" && liveEpic && liveEpic.act === 2) {
+      // 실시간 3막 서사시: 2막(노래)이 끝나면 무음 3막 감상 여백으로
+      liveEpicEnterAct3();
+    } else if (playMode === "music") {
       playMode = null;
       voiceStatus.classList.remove("warn");
       voiceStatus.textContent = "🎵 배경 음악이 끝까지 재생됐어요. 한 번만 들려드리고 멈춰요.";
@@ -5057,6 +5345,7 @@
     const info = TRACKS[key];
     if (!info) return;
     cancelRecordingIfAny();
+    if (liveEpic) endLiveEpic();   // 곡을 새로 고르면 진행 중이던 서사시는 정리
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     if (voicePlaying || playMode) {
@@ -5103,6 +5392,7 @@
     const f = musicFileInput.files && musicFileInput.files[0];
     if (!f) return;
     if (phase !== "live") { musicFileInput.value = ""; return; }
+    if (liveEpic) stopAllAudio(true);   // 파일을 바꾸면 진행 중이던 서사시는 정리
     const url = URL.createObjectURL(f);
     const probe = new Audio();
     let done = false;
@@ -5120,7 +5410,7 @@
       }
       clearBgmFile();
       currentTrackKey = null;
-      bgmFile = { url: url, name: f.name, dur: fmtDur(durSec) };
+      bgmFile = { url: url, name: f.name, dur: fmtDur(durSec), durSec: (isFinite(durSec) && durSec > 0) ? durSec : 0 };
       bgmLoadedSrc = url;
       bgmAudio.src = url;
       try { bgmAudio.load(); } catch (e) {}
@@ -5162,6 +5452,7 @@
     if (playMode === "chain") playMode = "voice";
   });
   musicOpenBtn.addEventListener("click", () => {
+    if (liveEpic) { showToast("🎬 3막 서사시가 끝난 뒤에 곡을 바꿀 수 있어요."); return; }
     openCompleteBanner(true);
   });
 

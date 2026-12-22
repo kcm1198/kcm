@@ -1,9 +1,9 @@
 // 시편 1편 암송 수채화 (Grace Watercolor 인증 연동판) — 서비스워커
 // 전략: 네트워크 우선(network-first) + 오프라인 시 캐시 폴백
 // (온라인일 때는 항상 최신 파일을 받고, 받은 응답으로 캐시를 갱신하므로 업데이트된 파일이 구버전에 갇히지 않는다)
-// 캐시 이름은 인증 연동판 전용(psalm1-gw-auth-v1)으로 분리해 기존 데모 데모 캐시(psalm1-pwa-v*)와 절대 충돌하지 않는다.
+// 캐시 이름은 인증 연동판 전용(psalm1-gw-auth-v2)으로 분리해 기존 데모 데모 캐시(psalm1-pwa-v*)와 절대 충돌하지 않는다.
 const CACHE_PREFIX = "psalm1-gw-auth-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const CACHE_ASSETS = [
   "./",
   "./index.html",

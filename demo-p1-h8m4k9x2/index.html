@@ -3480,6 +3480,12 @@
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
     return t * t * (3 - 2 * t);
   }
+  // 용량 예산에 맞춘 720p24 H.264 비트레이트 — 길이가 길어져도 파일이 과도하게 커지지 않게 조절
+  // (3막 감상 여백은 완성 그림을 저변화로 유지해 압축이 잘 되고, 영상 약 12MB + 오디오 약 1.6MB 안팎)
+  function exportVideoBitrate(totalDur) {
+    const budgetBits = 12 * 1024 * 1024 * 8;
+    return Math.max(600000, Math.min(2200000, Math.round(budgetBits / Math.max(1, totalDur))));
+  }
   function waitForExportImages(ms) {
     return new Promise((resolve) => {
       const start = performance.now();
@@ -4028,7 +4034,7 @@
       codec: "avc1.42001f",
       width: EXPORT_W,
       height: EXPORT_H,
-      bitrate: 2200000,
+      bitrate: exportVideoBitrate(audio.totalDur),
       framerate: EXPORT_FPS,
       latencyMode: "quality",
       avc: { format: "avc" }
@@ -4188,7 +4194,7 @@
     const chunks = [];
     let rec = null;
     try {
-      rec = new MediaRecorder(stream, { mimeType: pick.mime, videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 });
+      rec = new MediaRecorder(stream, { mimeType: pick.mime, videoBitsPerSecond: exportVideoBitrate(audio.totalDur), audioBitsPerSecond: 128000 });
     } catch (e) {
       try { rec = new MediaRecorder(stream); } catch (e2) {
         try { stream.getTracks().forEach((t) => t.stop()); ac.close(); } catch (e3) {}

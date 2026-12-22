@@ -1978,7 +1978,7 @@
 <input class="audio-file-input" id="audioFileInput" type="file" accept="audio/*" />
 <input class="audio-file-input" id="musicFileInput" type="file" accept="audio/*" />
 <audio id="voiceAudio" preload="auto"></audio>
-<audio id="bgmAudio" loop preload="none"></audio>
+<audio id="bgmAudio" preload="none"></audio>
 
 <script src="./vendor/mp4-muxer.js"></script>
 <script>
@@ -3123,7 +3123,9 @@
   let playMode = null;      // "chain" | "voice" | null
   let pendingChain = false; // 암송이 끝나 곡 선택을 기다리는 상태
   let playSeq = 0;          // 재생 시작마다 바뀌는 토큰(늦게 도착한 실패 안내 무시)
+  // 무한 루프 금지: 두 슬롯 모두 1회 재생 후 정지한다
   voiceAudio.loop = false;
+  bgmAudio.loop = false;
 
   // ── 암송 목소리 재생 보정(부드러운 볼륨 + 아주 옅은 따뜻한 룸 리버브) ──
   //  - Web Audio 체인은 AudioContext가 사용자 클릭(재생 버튼) 안에서 running일 때만 연결한다.
@@ -3403,6 +3405,17 @@
     }
   });
 
+  // 배경 음악은 무한반복 없이 1회 재생 후 조용히 멈춘다 (loop=false)
+  bgmAudio.addEventListener("ended", () => {
+    clearInterval(bgmFadeTimer); bgmFadeTimer = null;
+    musicToggle.textContent = "▶ 재생";
+    if (playMode === "music") {
+      playMode = null;
+      voiceStatus.classList.remove("warn");
+      voiceStatus.textContent = "🎵 배경 음악이 끝까지 재생됐어요. 한 번만 들려드리고 멈춰요.";
+    }
+  });
+
   voicePlayBtn.addEventListener("click", () => playRecitationFirst());
   voiceOnlyBtn.addEventListener("click", () => playVoiceOnly());
   musicOnlyBtn.addEventListener("click", () => playMusicOnly());
@@ -3416,12 +3429,17 @@
   // ═════════════════════════════════════════════════════════════════════
   const EXPORT_W = 1280, EXPORT_H = 720, EXPORT_FPS = 24;
   const EXPORT_SR = 48000;
-  const EXPORT_INTRO = 4.0;          // 0~4초: 선화 → 수채화 번짐
-  const EXPORT_BGM_TAIL_MAX = 35;    // 암송 뒤 이어지는 CCM 최대 길이(초)
-  const EXPORT_TOTAL_MAX = 150;      // 저장 영상 최대 길이(초)
+  // ── 3막 서사시 타임라인 ────────────────────────────────────────────
+  //  1막 [0 ~ tVoice]          암송 — 밝은 화선지에 흑백 스케치가 그려지며 완성
+  //  2막 [tVoice ~ tStory]     노래 — 완성된 스케치 위로 풀컬러 수채화가 끝까지 번짐
+  //  3막 [tStory ~ totalDur]   감상 여백 — 완성 그림(무음), 본편과 같은 길이로 조용히 머묾
+  const EXPORT_BGM_MAX = 45;         // 2막(노래) 최대 길이(초) — 모바일 메모리 안전
+  const EXPORT_TOTAL_MAX = 200;      // 저장 영상 최대 길이(초) — 본편 + 감상 여백
   const EXPORT_BGM_FADE_IN = 1.5;
   const EXPORT_BGM_FADE_OUT = 2.0;
   const EXPORT_END_FADE = 1.4;
+  const EXPORT_VOICE_MIN = 1.0;      // 1막 최소 길이(초)
+  const EXPORT_NO_BGM_TAIL = 2.6;    // 배경 음악을 고르지 않았을 때 2막 기본 길이(초)
   const EXPORT_SERIF = '"Noto Serif KR", "Nanum Myeongjo", "Batang", "AppleMyungjo", Georgia, serif';
   const EXPORT_SANS = '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 
@@ -3436,6 +3454,7 @@
   let exportAbort = false;
   let exportObjectUrl = null;
   let exCanvas = null, exc = null, exTemp = null, exTempCtx = null, exMask = null, exMaskCtx = null, exMaskImg = null;
+  let exPaper = null, exSketchLayer = null;
 
   function setExportBox(open, text, pct, isWarn) {
     if (!exportBox) return;
@@ -3588,57 +3607,177 @@
     c.closePath();
   }
 
-  function drawExportText(c, t, totalDur, meta) {
-    // 하단 가독성 스크림
-    const scrimH = 190;
-    const grad = c.createLinearGradient(0, EXPORT_H - scrimH, 0, EXPORT_H);
-    grad.addColorStop(0, "rgba(13,16,11,0)");
-    grad.addColorStop(1, "rgba(13,16,11,0.66)");
-    c.fillStyle = grad;
-    c.fillRect(0, EXPORT_H - scrimH, EXPORT_W, scrimH);
+  // ── 3막 서사시 내보내기 아트 레이어 ────────────────────────────────
+  // 1) 화선지/한지 바탕: 따뜻한 미색 + 닥섬유 결 + 은은한 얼룩/입자
+  function buildExportPaper() {
+    if (exPaper) return exPaper;
+    const pc = document.createElement("canvas");
+    pc.width = EXPORT_W; pc.height = EXPORT_H;
+    const p = pc.getContext("2d", { willReadFrequently: true });
+    p.fillStyle = "#f5eddb";
+    p.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    let seed = 20261222;
+    function rnd() {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+    // 한지의 고른 두께감 — 옅은 얼룩
+    for (let i = 0; i < 70; i++) {
+      const x = rnd() * EXPORT_W, y = rnd() * EXPORT_H, r = 90 + rnd() * 230;
+      const g = p.createRadialGradient(x, y, r * 0.08, x, y, r);
+      const warm = rnd() > 0.48;
+      g.addColorStop(0, warm ? "rgba(214, 194, 156, 0.10)" : "rgba(255, 252, 242, 0.14)");
+      g.addColorStop(1, "rgba(242, 232, 210, 0)");
+      p.fillStyle = g;
+      p.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // 닥섬유 — 가늘고 긴 결
+    p.lineCap = "round";
+    for (let i = 0; i < 1100; i++) {
+      const x = rnd() * EXPORT_W, y = rnd() * EXPORT_H;
+      const len = 8 + rnd() * 34;
+      const ang = (rnd() - 0.5) * 0.85 + (rnd() > 0.72 ? Math.PI / 2 : 0);
+      const bend = (rnd() - 0.5) * 9;
+      p.strokeStyle = rnd() > 0.42
+        ? `rgba(188, 166, 124, ${(0.05 + rnd() * 0.09).toFixed(3)})`
+        : `rgba(255, 253, 245, ${(0.08 + rnd() * 0.12).toFixed(3)})`;
+      p.lineWidth = 0.6 + rnd() * 0.9;
+      p.beginPath();
+      p.moveTo(x, y);
+      p.quadraticCurveTo(
+        x + Math.cos(ang) * len * 0.5 + bend, y + Math.sin(ang) * len * 0.5 - bend * 0.5,
+        x + Math.cos(ang) * len, y + Math.sin(ang) * len
+      );
+      p.stroke();
+    }
+    // 미세한 종이 입자
+    const img = p.getImageData(0, 0, EXPORT_W, EXPORT_H);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rnd() - 0.5) * 15;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n * 0.8));
+    }
+    p.putImageData(img, 0, 0);
+    // 가장자리 따뜻한 비네트(화선지 여백)
+    const vg = p.createRadialGradient(EXPORT_W / 2, EXPORT_H / 2, EXPORT_H * 0.42, EXPORT_W / 2, EXPORT_H / 2, EXPORT_W * 0.64);
+    vg.addColorStop(0, "rgba(150, 120, 70, 0)");
+    vg.addColorStop(1, "rgba(150, 120, 70, 0.15)");
+    p.fillStyle = vg;
+    p.fillRect(0, 0, EXPORT_W, EXPORT_H);
+    exPaper = pc;
+    return exPaper;
+  }
 
-    // 1) 인트로 타이틀 (0.45s ~ 5.0s)
-    const titleIn = exportSmooth(0.45, 1.35, t) * (1 - exportSmooth(4.1, 5.0, t));
+  // 2) 연필 스케치 레이어: sketch.jpg의 종이 바탕을 밝게 정리하고 연필선만 또렷하게 남긴다
+  //    (화선지 위에 '곱하기' 합성하면 흰 종이 부분은 화선지가 그대로 비치고 선만 새겨진다)
+  function buildExportSketchLayer() {
+    if (exSketchLayer) return exSketchLayer;
+    const sc = document.createElement("canvas");
+    sc.width = EXPORT_W; sc.height = EXPORT_H;
+    const s = sc.getContext("2d", { willReadFrequently: true });
+    s.drawImage(sketchImg, 0, 0, EXPORT_W, EXPORT_H);
+    const img = s.getImageData(0, 0, EXPORT_W, EXPORT_H);
+    const d = img.data;
+    const lo = 55, hi = 238, paper = 243; // 238 이상은 종이(살짝 미색), 55 이하는 진한 연필선
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+      let n = (lum - lo) / (hi - lo);
+      n = n < 0 ? 0 : n > 1 ? 1 : n;
+      const v = Math.round(paper * n);
+      d[i] = v;
+      d[i + 1] = Math.round(v * 0.995);
+      d[i + 2] = Math.round(v * 0.985);
+    }
+    s.putImageData(img, 0, 0);
+    exSketchLayer = sc;
+    return exSketchLayer;
+  }
+
+  // 화선지 위에 연필 스케치를 마스크(m: 0→1)만큼 곱하기 합성으로 새겨 넣는다
+  function drawExportSketchOnPaper(c, sketchLayer, sx, sy, sw, sh, m) {
+    if (m <= 0.0005) return;
+    paintExportMask(m);
+    exTempCtx.globalCompositeOperation = "source-over";
+    exTempCtx.imageSmoothingEnabled = true;
+    exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.drawImage(sketchLayer, 0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.globalCompositeOperation = "destination-in";
+    exTempCtx.drawImage(exMask, 0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.globalCompositeOperation = "source-over";
+    c.save();
+    c.globalCompositeOperation = "multiply";
+    c.imageSmoothingEnabled = true;
+    c.drawImage(exTemp, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+    c.restore();
+  }
+
+  function exportActAt(t, tl) {
+    if (t < tl.tVoice) return 1;
+    if (t < tl.tStory) return 2;
+    return 3;
+  }
+  function exportActLabel(act) {
+    return act === 1 ? "1막 스케치" : act === 2 ? "2막 채색" : "3막 감상";
+  }
+
+  // ── 화면 위 글자: 1막(밝은 화선지)은 잉크빛 글씨, 2·3막(수채화)은 크림빛 글씨 ──
+  function drawExportText(c, t, tl, meta) {
+    const totalDur = tl.totalDur;
+    const tVoice = tl.tVoice, tStory = tl.tStory;
+
+    // 1) 1막 타이틀 (0.45초 ~ tVoice 초반) — 밝은 화선지 위라 잉크빛 글씨
+    const titleEnd = Math.min(Math.max(tVoice * 0.30, 2.2), 4.4);
+    const titleIn = t < tVoice
+      ? exportSmooth(0.45, 1.35, t) * (1 - exportSmooth(titleEnd - 0.9, titleEnd, t))
+      : 0;
     if (titleIn > 0.01) {
       c.save();
       c.globalAlpha = titleIn;
-      const vg = c.createRadialGradient(EXPORT_W / 2, EXPORT_H * 0.48, 30, EXPORT_W / 2, EXPORT_H * 0.48, EXPORT_W * 0.56);
-      vg.addColorStop(0, "rgba(15,18,13,0.54)");
-      vg.addColorStop(0.6, "rgba(15,18,13,0.24)");
-      vg.addColorStop(1, "rgba(15,18,13,0)");
+      const vg = c.createRadialGradient(EXPORT_W / 2, EXPORT_H * 0.46, 30, EXPORT_W / 2, EXPORT_H * 0.46, EXPORT_W * 0.52);
+      vg.addColorStop(0, "rgba(252, 248, 236, 0.78)");
+      vg.addColorStop(0.55, "rgba(252, 248, 236, 0.44)");
+      vg.addColorStop(1, "rgba(252, 248, 236, 0)");
       c.fillStyle = vg;
       c.fillRect(0, 0, EXPORT_W, EXPORT_H);
 
       c.textAlign = "center";
       c.textBaseline = "alphabetic";
-      c.shadowColor = "rgba(0,0,0,0.55)";
-      c.shadowBlur = 14;
-      c.shadowOffsetY = 2;
-      c.fillStyle = "#f7e7b4";
+      c.shadowColor = "rgba(255, 252, 242, 0.95)";
+      c.shadowBlur = 16;
+      c.shadowOffsetY = 0;
+      c.fillStyle = "#8a5a2b";
       c.font = `700 30px ${EXPORT_SANS}`;
       c.fillText("시 편   1 편   1 절", EXPORT_W / 2, 292);
-      c.fillStyle = "#fff8e3";
+      c.fillStyle = "#3b2c1b";
       c.font = `700 92px ${EXPORT_SERIF}`;
       c.fillText("나의 암송", EXPORT_W / 2, 402);
       c.shadowBlur = 0;
-      c.shadowOffsetY = 0;
-      c.strokeStyle = "rgba(245, 216, 135, 0.75)";
+      c.strokeStyle = "rgba(150, 105, 55, 0.78)";
       c.lineWidth = 2;
       c.beginPath();
       c.moveTo(EXPORT_W / 2 - 120, 430);
       c.lineTo(EXPORT_W / 2 + 120, 430);
       c.stroke();
-      c.shadowColor = "rgba(0,0,0,0.55)";
-      c.shadowBlur = 8;
-      c.shadowOffsetY = 1;
-      c.fillStyle = "rgba(255, 246, 220, 0.92)";
+      c.shadowColor = "rgba(255, 251, 238, 0.95)";
+      c.shadowBlur = 10;
+      c.fillStyle = "#5a452c";
       c.font = `600 27px ${EXPORT_SANS}`;
-      c.fillText("말씀이 수채화로 번지는 시간", EXPORT_W / 2, 476);
+      c.fillText("말씀이 스케치로 새겨지는 시간", EXPORT_W / 2, 476);
       c.restore();
     }
 
-    // 2) 성구 자막 (5.1s ~ 11.2s)
-    const verseIn = exportSmooth(5.1, 5.9, t) * (1 - exportSmooth(10.2, 11.2, t));
+    // 2) 1막 성구 자막 — 스케치가 어느 정도 새겨진 뒤 나타났다가 1막 끝 무렵 자연스럽게 사라짐
+    const verseInStart = Math.min(Math.max(tVoice * 0.34, 2.6), 5.1);
+    const verseInEnd = verseInStart + 0.8;
+    const verseOutEnd = tVoice - Math.min(0.9, tVoice * 0.08);
+    const verseOutStart = verseOutEnd - Math.min(0.9, Math.max(0.3, tVoice * 0.1));
+    const verseIn = (verseOutEnd > verseInEnd + 0.2)
+      ? exportSmooth(verseInStart, verseInEnd, t) * (1 - exportSmooth(verseOutStart, verseOutEnd, t))
+      : 0;
     if (verseIn > 0.01) {
       c.save();
       c.globalAlpha = verseIn;
@@ -3659,38 +3798,52 @@
       const bh = lineH * (lines.length - 1) + fontSize + padY * 2;
       const bx = (EXPORT_W - bw) / 2;
       const by = firstBase - fontSize - padY + 6;
-      c.fillStyle = "rgba(15,18,13,0.46)";
+      c.fillStyle = "rgba(252, 248, 237, 0.88)";
       roundRectPath(c, bx, by, bw, bh, 18);
       c.fill();
-      c.shadowColor = "rgba(0,0,0,0.5)";
-      c.shadowBlur = 8;
-      c.shadowOffsetY = 1;
-      c.fillStyle = "#fbf3dd";
+      c.strokeStyle = "rgba(170, 130, 75, 0.35)";
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.shadowColor = "rgba(255, 252, 242, 0.9)";
+      c.shadowBlur = 6;
+      c.shadowOffsetY = 0;
+      c.fillStyle = "#44351f";
       for (let i = 0; i < lines.length; i++) c.fillText(lines[i], EXPORT_W / 2, firstBase + i * lineH);
       c.restore();
     }
 
-    // 3) 우하단 고정 라벨 (11.2s ~ 끝)
+    // 3) 2·3막 하단 가독성 스크림 — 2막(채색) 시작과 함께 부드럽게 등장
+    const scrimIn = exportSmooth(tVoice, tVoice + 1.2, t);
+    if (scrimIn > 0.01) {
+      const scrimH = 190;
+      const grad = c.createLinearGradient(0, EXPORT_H - scrimH, 0, EXPORT_H);
+      grad.addColorStop(0, "rgba(13,16,11,0)");
+      grad.addColorStop(1, `rgba(13,16,11,${(0.66 * scrimIn).toFixed(3)})`);
+      c.fillStyle = grad;
+      c.fillRect(0, EXPORT_H - scrimH, EXPORT_W, scrimH);
+    }
+
+    // 4) 우하단 곡 라벨 (2막 시작 무렵 ~ 끝 페이드아웃)
     const labelOut = 1 - exportSmooth(totalDur - EXPORT_END_FADE, totalDur - EXPORT_END_FADE + 0.25, t);
-    const labelIn = exportSmooth(11.2, 12.1, t) * labelOut;
+    const labelIn = exportSmooth(tVoice + 0.8, tVoice + 1.9, t) * labelOut;
     if (labelIn > 0.01) {
       c.save();
       c.globalAlpha = labelIn;
-      c.textAlign = "left";
+      c.textAlign = "right";
       c.textBaseline = "alphabetic";
       c.shadowColor = "rgba(0,0,0,0.6)";
       c.shadowBlur = 8;
       c.shadowOffsetY = 1;
       c.fillStyle = "rgba(255, 247, 223, 0.95)";
       c.font = `700 24px ${EXPORT_SANS}`;
-      c.fillText("시편 1편 1절 · 나의 암송", 42, EXPORT_H - 38);
+      c.fillText("시편 1편 1절 · 나의 암송", EXPORT_W - 42, EXPORT_H - 38);
       c.font = `600 17px ${EXPORT_SANS}`;
       c.fillStyle = "rgba(245, 232, 200, 0.82)";
-      c.fillText(meta && meta.bgmLabel ? `♪ ${meta.bgmLabel}` : "♪ 수채화 암송", 42, EXPORT_H - 16);
+      c.fillText(meta && meta.bgmLabel ? `♪ ${meta.bgmLabel}` : "♪ 수채화 암송", EXPORT_W - 42, EXPORT_H - 16);
       c.restore();
     }
 
-    // 4) 마무리 페이드아웃
+    // 5) 마무리 페이드아웃 (3막 끝 1.4초)
     const endOut = exportSmooth(totalDur - EXPORT_END_FADE, totalDur - 0.05, t);
     if (endOut > 0.001) {
       c.save();
@@ -3700,44 +3853,65 @@
     }
   }
 
-  function drawExportFrame(c, t, totalDur, meta) {
+  function drawExportFrame(c, t, tl, meta) {
+    const storyDur = Math.max(0.001, tl.tStory);
     c.save();
-    // 켄번즈: 아주 천천히 다가가며 숨 쉬듯 미세하게 흔들림
-    const p = Math.max(0, Math.min(1, t / totalDur));
-    const zoom = 1.02 + 0.055 * p + 0.004 * Math.sin(t * 0.52);
+    // 켄번즈: 1·2막(본편) 동안 아주 천천히 다가가고, 3막(감상 여백)은 완성 그림을 숨 쉬듯 미세하게만 유지
+    const p = Math.max(0, Math.min(1, t / storyDur));
+    const zoom = 1.02 + 0.05 * p + 0.004 * Math.sin(t * 0.52);
     const sw = EXPORT_W / zoom, sh = EXPORT_H / zoom;
-    const panX = Math.sin(t * 0.19) * EXPORT_W * 0.008 * p;
-    const panY = Math.cos(t * 0.15) * EXPORT_H * 0.008 * p;
+    const panX = Math.sin(t * 0.19) * EXPORT_W * 0.007 * p;
+    const panY = Math.cos(t * 0.15) * EXPORT_H * 0.007 * p;
     const sx = Math.max(0, Math.min(EXPORT_W - sw, (EXPORT_W - sw) / 2 + panX));
     const sy = Math.max(0, Math.min(EXPORT_H - sh, (EXPORT_H - sh) / 2 + panY));
 
-    c.fillStyle = "#151912";
-    c.fillRect(0, 0, EXPORT_W, EXPORT_H);
-    if (bgLoaded) {
-      if (t < EXPORT_INTRO) {
-        // 1) 선화 → 수채화 번짐: 앱과 같은 노이즈 순위장으로 스케치가 물감에 지워진다
-        //    (아래 배경 위에 마스크로 지운 스케치 레이어를 덮어, 시간이 갈수록 수채화가 드러남)
-        const bp = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, t / EXPORT_INTRO)));
-        paintExportMask(bp);
-        exTempCtx.globalCompositeOperation = "source-over";
-        exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
-        exTempCtx.drawImage(sketchImg, 0, 0, EXPORT_W, EXPORT_H);
-        exTempCtx.globalCompositeOperation = "destination-out";
-        exTempCtx.imageSmoothingEnabled = true;
-        exTempCtx.drawImage(exMask, 0, 0, EXPORT_W, EXPORT_H);
-        exTempCtx.globalCompositeOperation = "source-over";
-        c.imageSmoothingEnabled = true;
-        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
-        c.drawImage(exTemp, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
-      } else {
-        c.imageSmoothingEnabled = true;
-        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+    c.imageSmoothingEnabled = true;
+    const paper = buildExportPaper();
+    const sketchLayer = sketchLoaded ? buildExportSketchLayer() : null;
+
+    // 바탕: 밝고 따뜻한 빈 화선지/한지
+    c.drawImage(paper, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+
+    const act = exportActAt(t, tl);
+    let ambAlpha = 0;
+    if (act === 1) {
+      // ── 1막 [0 ~ tVoice]: 백지 → 흑백 스케치가 노이즈 순위장 마스크로 0%→100% 그려지며 완성 ──
+      const pv = Math.max(0, Math.min(1, t / Math.max(0.001, tl.tVoice)));
+      const m1 = 0.5 - 0.5 * Math.cos(Math.PI * pv);
+      if (sketchLayer) drawExportSketchOnPaper(c, sketchLayer, sx, sy, sw, sh, m1);
+    } else {
+      // ── 2막 [tVoice ~ tStory]: 완성된 스케치 위로 풀컬러 수채화가 노래 끝(페이드아웃 직전)까지 번짐 ──
+      // ── 3막 [tStory ~ totalDur]: 완성 그림 100% 유지 (재채색 없음, 잔잔한 움직임만) ──
+      let m2 = 1;
+      if (act === 2) {
+        const fadeOut = Math.min(EXPORT_BGM_FADE_OUT, tl.tBgm * 0.45);
+        const revealDur = Math.max(0.4, tl.tBgm - fadeOut);
+        const p2 = Math.max(0, Math.min(1, (t - tl.tVoice) / revealDur));
+        m2 = 0.5 - 0.5 * Math.cos(Math.PI * p2);
       }
+      if (bgLoaded && m2 >= 0.999) {
+        c.imageSmoothingEnabled = true;
+        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      } else {
+        if (sketchLayer) drawExportSketchOnPaper(c, sketchLayer, sx, sy, sw, sh, 1);
+        if (bgLoaded && m2 > 0.0005) {
+          paintExportMask(m2);
+          exTempCtx.globalCompositeOperation = "source-over";
+          exTempCtx.imageSmoothingEnabled = true;
+          exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
+          exTempCtx.drawImage(bgImg, 0, 0, EXPORT_W, EXPORT_H);
+          exTempCtx.globalCompositeOperation = "destination-in";
+          exTempCtx.drawImage(exMask, 0, 0, EXPORT_W, EXPORT_H);
+          exTempCtx.globalCompositeOperation = "source-over";
+          c.imageSmoothingEnabled = true;
+          c.drawImage(exTemp, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+        }
+      }
+      ambAlpha = act === 2 ? exportSmooth(0.3, 0.95, m2) : 1;
     }
     c.restore();
 
-    // 잔잔한 움직임(안개·윤슬·입자·겨) — 번짐이 끝나는 무렵부터 부드럽게 등장
-    const ambAlpha = exportSmooth(EXPORT_INTRO * 0.7, EXPORT_INTRO * 1.15, t);
+    // 잔잔한 움직임(물안개·윤슬·입자·겨) — 2막에서 수채화가 물드는 만큼 서서히, 3막은 완성 그림 위에 잔잔히 유지
     if (ambAlpha > 0.01) {
       c.save();
       c.globalAlpha = ambAlpha;
@@ -3746,11 +3920,12 @@
     }
 
     c.save();
-    drawExportText(c, t, totalDur, meta);
+    drawExportText(c, t, tl, meta);
     c.restore();
   }
 
-  // 오프라인 오디오 믹스: 내 암송(볼륨 보정 + 옅은 룸 리버브) → 끝나면 CCM 1.5초 페이드인 → 끝 2초 페이드아웃
+  // 오프라인 오디오 믹스 — 3막 서사시 타임라인
+  //  1막: 내 암송(볼륨 보정 + 옅은 룸 리버브) · 2막: CCM 1.5초 페이드인 → 막 끝 2초 페이드아웃 · 3막: 디지털 무음(0.0)
   async function mixExportAudio(voiceAB, bgmAB) {
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) throw new Error("offline-audio-unavailable");
@@ -3760,10 +3935,21 @@
     if (bgmAB) {
       try { bgmBuf = await dec.decodeAudioData(bgmAB.slice(0)); } catch (e) { bgmBuf = null; }
     }
-    const voiceDur = Math.max(0.2, voiceBuf.duration);
-    let tailDur = bgmBuf ? Math.max(2.5, Math.min(bgmBuf.duration, EXPORT_BGM_TAIL_MAX)) : 2.6;
-    if (voiceDur + tailDur > EXPORT_TOTAL_MAX) tailDur = Math.max(2.5, EXPORT_TOTAL_MAX - voiceDur);
-    const totalDur = voiceDur + tailDur;
+    // ── 3막 서사시 타임라인 ──
+    //  tVoice: 1막(암송 실제 길이, 최소 1초) · tBgm: 2막(곡 길이, 최대 45초) · tStory = tVoice + tBgm(본편)
+    //  tRest: 3막 감상 여백 = 본편과 같은 길이 (단 전체 totalDur는 200초를 넘지 않게 캡)
+    const tVoice = Math.max(EXPORT_VOICE_MIN, voiceBuf.duration);
+    let tBgm = (bgmBuf && bgmBuf.duration > 0.05)
+      ? Math.max(1.0, Math.min(bgmBuf.duration, EXPORT_BGM_MAX))
+      : EXPORT_NO_BGM_TAIL;
+    let tStory = tVoice + tBgm;
+    if (tStory > EXPORT_TOTAL_MAX) {
+      tBgm = Math.max(1.0, Math.min(tBgm, EXPORT_TOTAL_MAX - tVoice));
+      if (tVoice + tBgm > EXPORT_TOTAL_MAX) tVoice = Math.max(0.5, EXPORT_TOTAL_MAX - tBgm);
+      tStory = tVoice + tBgm;
+    }
+    const tRest = Math.max(0, Math.min(tStory, EXPORT_TOTAL_MAX - tStory));
+    const totalDur = tStory + tRest;
     const frames = Math.ceil(totalDur * EXPORT_SR);
     const ac = new OAC(1, frames, EXPORT_SR);
 
@@ -3787,37 +3973,47 @@
     makeup.connect(conv); conv.connect(wet); wet.connect(ac.destination);
     vsrc.start(0);
 
-    // 슬롯 B: 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 끝 2초 페이드아웃
+    // 슬롯 B(2막): 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 2막 끝 2초 페이드아웃, 3막은 무음
     if (bgmBuf) {
       const bsrc = ac.createBufferSource();
       bsrc.buffer = bgmBuf;
       const bg = ac.createGain();
-      const t0 = Math.max(0, voiceDur - 0.05);
-      const fadeInEnd = Math.min(totalDur - 0.1, t0 + EXPORT_BGM_FADE_IN);
-      const fadeOutStart = Math.max(fadeInEnd + 0.1, totalDur - EXPORT_BGM_FADE_OUT);
+      const t0 = Math.max(0, tVoice - 0.05);
+      const fadeIn = Math.min(EXPORT_BGM_FADE_IN, tBgm * 0.45);
+      const fadeOut = Math.min(EXPORT_BGM_FADE_OUT, tBgm * 0.45);
+      const fadeInEnd = Math.min(tStory - 0.05, t0 + fadeIn);
+      const fadeOutStart = Math.max(fadeInEnd + 0.05, tStory - fadeOut);
       bg.gain.setValueAtTime(0.0001, t0);
       bg.gain.linearRampToValueAtTime(MUSIC_VOLUME, fadeInEnd);
       bg.gain.setValueAtTime(MUSIC_VOLUME, fadeOutStart);
-      bg.gain.linearRampToValueAtTime(0.0001, Math.max(fadeOutStart + 0.05, totalDur - 0.03));
+      bg.gain.linearRampToValueAtTime(0.0001, Math.max(fadeOutStart + 0.05, tStory - 0.02));
       bsrc.connect(bg); bg.connect(ac.destination);
       bsrc.start(t0);
-      bsrc.stop(totalDur);
+      bsrc.stop(tStory);
     }
 
     const rendered = await ac.startRendering();
     const mix = rendered.getChannelData(0);
-    // 피크 정리: 너무 크면 살짝 낮추고, 너무 작으면 부드럽게 올린다
+    // 3막(감상 여백)은 완전한 디지털 무음 — 0.0 PCM으로 채운다(리버브 꼬리도 3막으로 넘기지 않음)
+    const silentStart = Math.min(mix.length, Math.round(tStory * EXPORT_SR));
+    for (let i = silentStart; i < mix.length; i++) mix[i] = 0;
+    // 피크 정리(본편 구간 기준): 너무 크면 살짝 낮추고, 너무 작으면 부드럽게 올린다
     let peak = 0;
-    for (let i = 0; i < mix.length; i++) { const a = Math.abs(mix[i]); if (a > peak) peak = a; }
+    for (let i = 0; i < silentStart; i++) { const a = Math.abs(mix[i]); if (a > peak) peak = a; }
     if (peak > 0.94) {
       const g = 0.94 / peak;
-      for (let i = 0; i < mix.length; i++) mix[i] *= g;
+      for (let i = 0; i < silentStart; i++) mix[i] *= g;
     } else if (peak > 0.001 && peak < 0.55) {
       const g = Math.min(2.6, 0.85 / peak);
-      for (let i = 0; i < mix.length; i++) mix[i] *= g;
+      for (let i = 0; i < silentStart; i++) mix[i] *= g;
     }
-    for (let i = 0; i < mix.length; i++) { if (mix[i] > 0.98) mix[i] = 0.98; else if (mix[i] < -0.98) mix[i] = -0.98; }
-    return { mix, sampleRate: EXPORT_SR, voiceDur, tailDur, totalDur, hasBgm: !!bgmBuf };
+    for (let i = 0; i < silentStart; i++) { if (mix[i] > 0.98) mix[i] = 0.98; else if (mix[i] < -0.98) mix[i] = -0.98; }
+    return {
+      mix, sampleRate: EXPORT_SR,
+      voiceDur: tVoice, bgmDur: tBgm,
+      tVoice, tBgm, tStory, tRest, totalDur,
+      hasBgm: !!bgmBuf
+    };
   }
 
   async function listWebCodecsAudioConfigs() {
@@ -3925,7 +4121,7 @@
         checkExportAbort();
         if (encError) throw encError;
         const t = f / EXPORT_FPS;
-        drawExportFrame(exc, t, audio.totalDur, meta);
+        drawExportFrame(exc, t, audio, meta);
         const frame = new VideoFrame(exCanvas, {
           timestamp: Math.round((f / EXPORT_FPS) * 1e6),
           duration: Math.round(1e6 / EXPORT_FPS)
@@ -3941,7 +4137,8 @@
         if (now - lastUi > 120 || f === totalFrames - 1) {
           lastUi = now;
           const pct = 14 + (f / totalFrames) * 80; // 14% → 94%
-          showExportProgress(`합성 중 ${Math.floor(pct)}%… (장면 ${f + 1}/${totalFrames})`, pct);
+          const actLabel = exportActLabel(exportActAt(t, audio));
+          showExportProgress(`합성 중 ${Math.floor(pct)}% · ${actLabel} (장면 ${f + 1}/${totalFrames})`, pct);
           await nextTick();
         }
       }
@@ -3961,7 +4158,11 @@
         fileName: "시편1편_나의암송.mp4",
         ext: "mp4",
         formatLabel: fmt,
-        durationSec: audio.totalDur
+        durationSec: audio.totalDur,
+        voiceSec: audio.tVoice,
+        bgmSec: audio.tBgm,
+        storySec: audio.tStory,
+        restSec: audio.tRest
       };
     } catch (err) {
       cleanup();
@@ -4017,7 +4218,7 @@
       try { if (rec.state !== "inactive") rec.stop(); } catch (e) {}
     };
     rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) chunks.push(ev.data); };
-    drawExportFrame(exc, 0, audio.totalDur, meta);
+    drawExportFrame(exc, 0, audio, meta);
     const startedAt = performance.now();
     rec.start(500);
     src.start();
@@ -4034,12 +4235,13 @@
         if (done) return;
         const elapsed = (performance.now() - startedAt) / 1000;
         const t = Math.min(audio.totalDur, elapsed);
-        drawExportFrame(exc, t, audio.totalDur, meta);
+        drawExportFrame(exc, t, audio, meta);
         const now = performance.now();
         if (now - lastUi > 140) {
           lastUi = now;
           const pct = Math.min(96, 2 + (t / audio.totalDur) * 94);
-          showExportProgress(`실시간 녹화 중 ${Math.floor(pct)}%… (${fmtDur(t)} / ${fmtDur(audio.totalDur)})`, pct);
+          const actLabel = exportActLabel(exportActAt(t, audio));
+          showExportProgress(`실시간 녹화 중 ${Math.floor(pct)}% · ${actLabel} (${fmtDur(t)} / ${fmtDur(audio.totalDur)})`, pct);
         }
         if (exportAbort || recError || elapsed >= audio.totalDur) {
           try {
@@ -4066,7 +4268,11 @@
       fileName: `시편1편_나의암송.${realExt}`,
       ext: realExt,
       formatLabel: realExt === "mp4" ? "MP4" : pick.label.includes("WebM") ? pick.label : "WebM",
-      durationSec: audio.totalDur
+      durationSec: audio.totalDur,
+      voiceSec: audio.tVoice,
+      bgmSec: audio.tBgm,
+      storySec: audio.tStory,
+      restSec: audio.tRest
     };
   }
 
@@ -4108,10 +4314,15 @@
     const mb = result.blob.size / (1024 * 1024);
     const sizeText = mb >= 1 ? mb.toFixed(1) + "MB" : Math.max(1, Math.round(result.blob.size / 1024)) + "KB";
     const durText = fmtDur(result.durationSec) || (result.durationSec.toFixed(1) + "초");
-    setExportBox(true, `✅ 저장 완료 · ${result.fileName} · ${sizeText} · ${durText} · ${result.formatLabel}`, 100, false);
+    const storyText = (result.storySec !== undefined) ? (fmtDur(result.storySec) || result.storySec.toFixed(1) + "초") : "";
+    const restText = (result.restSec !== undefined) ? (fmtDur(result.restSec) || result.restSec.toFixed(1) + "초") : "";
+    const structureText = storyText
+      ? `총 길이 ${durText} · 본편 ${storyText} + 감상 여백 ${restText}`
+      : durText;
+    setExportBox(true, `✅ 저장 완료 · ${result.fileName} · ${sizeText} · ${structureText} · ${result.formatLabel}`, 100, false);
     try { exportResave.click(); } catch (e) {}
     voiceStatus.classList.remove("warn");
-    voiceStatus.textContent = `🎬 영상 저장 완료(${sizeText} · ${durText} · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
+    voiceStatus.textContent = `🎬 영상 저장 완료(${sizeText} · ${structureText} · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
   }
 
   async function buildAndSaveVideo() {

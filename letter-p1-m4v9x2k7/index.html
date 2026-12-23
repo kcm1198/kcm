@@ -831,7 +831,9 @@
   body.recipient-mode #pillEdit,
   body.recipient-mode #pillShare,
   body.recipient-mode .app-back-btn,
-  body.recipient-mode .app-back-mini { display:none !important; }
+  body.recipient-mode .app-back-mini,
+  body.recipient-mode #pillFx,
+  body.recipient-mode #btnRandFx { display:none !important; }
   body.recipient-mode .env-actions{ padding-top:6px; }
 
   /* toast */
@@ -892,6 +894,51 @@
   @media (prefers-reduced-motion:reduce){
     .env{ animation:none; }
     .motes i{ animation:none; }
+  }
+  /* ───────── 11편 그림 선택 바 · 랜덤 연출 칩 ───────── */
+  .work-bar{ gap:5px; padding:1px 2px; }
+  .work-chip{ font-size:11px; padding:6px 9px; min-height:31px; }
+  .fx-rand-chip{
+    font-family:var(--sans); font-size:11px; font-weight:800; padding:6px 10px; min-height:31px;
+    border-radius:999px; border:1px dashed rgba(246,206,120,.62); background:rgba(246,206,120,.09);
+    color:#f6dc9e; cursor:pointer; white-space:nowrap; transition:transform .1s ease, background .2s ease;
+  }
+  .fx-rand-chip:active{ transform:scale(.96); }
+
+  /* ───────── 액자: 랜덤 연출 라벨 + 떠오르는 핵심 성구 ───────── */
+  .stage-fx-label{
+    font-family:var(--sans); font-size:10px; font-weight:600; color:#f3e2ba; opacity:.82;
+    padding:2px 8px; border-radius:999px; border:1px solid rgba(242,214,150,.26);
+    background:rgba(16,11,8,.34); white-space:nowrap; letter-spacing:.01em;
+  }
+  .stage-verse{
+    position:absolute; z-index:5; pointer-events:none; color:#fff9ec;
+    font-family:var(--serif); font-weight:600; letter-spacing:.005em;
+    text-align:center; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere;
+    text-wrap:balance;
+    text-shadow:0 1px 2px rgba(10,7,4,.96), 0 0 10px rgba(10,7,4,.82), 0 0 24px rgba(10,7,4,.55);
+    opacity:0; transition:opacity 1.0s ease; will-change:transform, opacity;
+  }
+  .stage-verse.on{ opacity:1; }
+  .stage-verse.sv-right{ text-align:right; }
+  .stage-verse.sv-left{ text-align:left; }
+  .stage-verse .sv-lines{ display:block; }
+  .stage-verse.on .sv-lines{ animation:svBreath 7.5s ease-in-out infinite alternate; }
+  .stage-verse .sv-body{ margin:0; opacity:0; transform:translateY(10px); }
+  .stage-verse.on .sv-body{ animation:svFloatIn 1.35s cubic-bezier(.2,.7,.2,1) .12s forwards; }
+  .stage-verse .sv-num{ font-family:var(--sans); font-size:.62em; font-weight:800; color:#ffe6a8; margin-right:.32em; vertical-align:.28em; opacity:.9; letter-spacing:0; }
+  .stage-verse .sv-ref{ display:block; margin-top:.5em; font-family:var(--sans); font-size:.70em; font-weight:700; letter-spacing:.06em; opacity:.86; }
+  @keyframes svFloatIn{ from{ opacity:0; transform:translateY(10px); filter:blur(2.5px); } to{ opacity:1; transform:translateY(0); filter:blur(0); } }
+  @keyframes svBreath{ from{ transform:translateY(0); } to{ transform:translateY(-3.5px); } }
+  @media (orientation:landscape) and (max-height:520px){
+    .work-bar{ flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; justify-content:flex-start; max-width:250px; padding-bottom:3px; scrollbar-width:none; }
+    .work-bar::-webkit-scrollbar{ display:none; }
+    .work-chip, .fx-rand-chip{ flex:0 0 auto; font-size:10.5px; padding:5px 9px; min-height:28px; }
+    .stage-fx-label{ font-size:9.5px; padding:1px 7px; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    .stage-verse .sv-body{ opacity:1; transform:none; animation:none !important; }
+    .stage-verse.on .sv-lines{ animation:none; }
   }
 </style>
 </head>
@@ -958,10 +1005,19 @@
           <button class="preset-chip" type="button" data-type="xmas">🎄 성탄·새해</button>
         </div>
         <div class="work-bar" id="workBar" role="group" aria-label="그림(작품) 고르기">
-          <span class="work-bar-label">그림</span>
+          <span class="work-bar-label">그림 · 11편</span>
           <button class="work-chip active" type="button" data-work="p1">시편 1편</button>
+          <button class="work-chip" type="button" data-work="p19">시편 19편</button>
           <button class="work-chip" type="button" data-work="p23">시편 23편</button>
+          <button class="work-chip" type="button" data-work="p27">시편 27편</button>
           <button class="work-chip" type="button" data-work="p52">시편 52편</button>
+          <button class="work-chip" type="button" data-work="p91">시편 91편</button>
+          <button class="work-chip" type="button" data-work="p100">시편 100편</button>
+          <button class="work-chip" type="button" data-work="p104">시편 104편</button>
+          <button class="work-chip" type="button" data-work="p121">시편 121편</button>
+          <button class="work-chip" type="button" data-work="p128">시편 128편</button>
+          <button class="work-chip" type="button" data-work="p139">시편 139편</button>
+          <button class="fx-rand-chip" type="button" id="btnRandFx" aria-label="랜덤 연출 뽑기">🎲 랜덤 연출</button>
         </div>
       </div>
     </div>
@@ -1033,10 +1089,15 @@
   <div class="stage-top">
     <span class="stage-caption-main" id="artCaption">시편 1편 · 수채화</span>
     <span class="stage-caption-sub" id="artCaptionSub">14개의 작은 점에서 번져요</span>
+    <span class="stage-fx-label" id="stageFxLabel" hidden></span>
+  </div>
+  <div class="stage-verse" id="stageVerse" hidden aria-live="off">
+    <div class="sv-lines" id="stageVerseLines"></div>
+    <span class="sv-ref" id="stageVerseRef"></span>
   </div>
   <button class="nature-chip" id="natureChip" type="button" aria-label="자연소리 켜기/끄기">
     <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span id="natureLabel">시냇물 · 새소리</span>
+    <span id="natureLabel">시냇물 · 산새·꾀꼬리</span>
     <span id="natureMuteIcon" aria-hidden="true">🔊</span>
   </button>
   <div class="stage-progress" aria-hidden="true"><i id="artProgressBar"></i></div>
@@ -1045,6 +1106,7 @@
     <button class="pill-btn" id="btnLetterBack" type="button">📜 편지 다시 보기</button>
     <button class="pill-btn" id="btnReplay" type="button">↺ 처음부터</button>
     <button class="pill-btn" id="btnSoundToggle" type="button">🔊 자연소리</button>
+    <button class="pill-btn" id="pillFx" type="button">🎲 랜덤 연출</button>
     <button class="pill-btn" id="btnStop" type="button" hidden>⏹ 정지</button>
     <button class="pill-btn" id="btnBloom" type="button" hidden>🎨 그림과 함께 보기</button>
     <button class="pill-btn" id="btnAudioPlay" type="button" hidden>▶ 음악 재생</button>
@@ -1084,8 +1146,16 @@
       <span>그림(작품)</span>
       <div class="type-chips" id="workChips">
         <button class="chip" type="button" data-work="p1">시편 1편</button>
+        <button class="chip" type="button" data-work="p19">시편 19편</button>
         <button class="chip" type="button" data-work="p23">시편 23편</button>
+        <button class="chip" type="button" data-work="p27">시편 27편</button>
         <button class="chip" type="button" data-work="p52">시편 52편</button>
+        <button class="chip" type="button" data-work="p91">시편 91편</button>
+        <button class="chip" type="button" data-work="p100">시편 100편</button>
+        <button class="chip" type="button" data-work="p104">시편 104편</button>
+        <button class="chip" type="button" data-work="p121">시편 121편</button>
+        <button class="chip" type="button" data-work="p128">시편 128편</button>
+        <button class="chip" type="button" data-work="p139">시편 139편</button>
       </div>
     </div>
     <label class="field">
@@ -1201,13 +1271,22 @@
     }
   };
 
-  /* 작품(그림) 3종 — 시편 1편(기본) · 시편 23편(v8) · 시편 52편(v2)
-     씨앗 점 좌표는 1280×720 기준, 하단 성구는 개역한글(1961) */
+  /* 작품(그림) 11종 — 시편 1 · 19 · 23 · 27 · 52 · 91 · 100 · 104 · 121 · 128 · 139편
+     씨앗 점 좌표는 1280×720 기준. 성구는 개역한글(1961, 공용)만 사용하고 2~4절의 핵심만 짧게 싣는다.
+     sun: 햇살 섬광·빛줄기 발원점, versePos: 액자 위에 떠오르는 성구 위치, ambient: 완성 액자의 앰비언트 효과 */
   var WORKS = {
     p1: {
-      id: 'p1', label: '시편 1편', verseRef: '시편 1편 1절 · 개역한글',
+      id: 'p1', label: '시편 1편', verseRef: '시편 1편 1–3절 · 개역한글',
       verse: '복 있는 사람은 악인의 꾀를 좇지 아니하며…',
       bg: 'bg.jpg', sketch: 'sketch.jpg',
+      sun: [700, 200], versePos: { a: 'tc', w: 0.92, y: 0.04 },
+      verseLines: [
+        { n: 1, t: '복 있는 사람은 악인의 꾀를 좇지 아니하며' },
+        { n: '', t: '죄인의 길에 서지 아니하며 오만한 자의 자리에 앉지 아니하고' },
+        { n: 2, t: '오직 여호와의 율법을 즐거워하여 그 율법을 주야로 묵상하는 자로다' },
+        { n: 3, t: '저는 시냇가에 심은 나무가 시절을 좇아 과실을 맺으며' },
+        { n: '', t: '그 잎사귀가 마르지 아니함 같으니 그 행사가 다 형통하리로다' }
+      ],
       cheerBody: null,
       seeds: [
         { x: 330, y: 130, r: 225 },  // 큰 나무 윗가지
@@ -1228,10 +1307,18 @@
       startOrder: [6, 3, 4, 1, 8, 9, 0, 10, 2, 12, 13, 5, 11, 7]
     },
     p23: {
-      id: 'p23', label: '시편 23편', verseRef: '시편 23편 1절 · 개역한글',
-      verse: '여호와는 나의 목자시니 내게 부족함이 없으리로다',
+      id: 'p23', label: '시편 23편', verseRef: '시편 23편 1–4절 · 개역한글',
+      verse: '여호와는 나의 목자시니 내가 부족함이 없으리로다',
       bg: 'p23-bg.jpg', sketch: 'p23-sketch.jpg',
-      cheerBody: '오늘 하루도 참 수고 많았어요.\n여호와는 나의 목자시니 내게 부족함이 없으리로다\n푸른 풀밭에 나를 쉬게 하시고 잔잔한 물가로\n인도하시는 그 길에 평안이 있기를.',
+      sun: [900, 150], versePos: { a: 'tc', w: 0.92, y: 0.04 },
+      verseLines: [
+        { n: 1, t: '여호와는 나의 목자시니 내가 부족함이 없으리로다' },
+        { n: 2, t: '그가 나를 푸른 초장에 누이시며 쉴만한 물 가으로 인도하시는도다' },
+        { n: 3, t: '내 영혼을 소생시키시고 자기 이름을 위하여 의의 길로 인도하시는도다' },
+        { n: 4, t: '내가 사망의 음침한 골짜기로 다닐지라도 해를 두려워하지 않을 것은' },
+        { n: '', t: '주께서 나와 함께 하심이라 주의 지팡이와 막대기가 나를 안위하시나이다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n여호와는 나의 목자시니 내가 부족함이 없으리로다\n그가 나를 푸른 초장에 누이시며\n쉴만한 물 가으로 인도하시는도다.',
       seeds: [
         { x: 473, y: 396, r: 125 },  // 목자
         { x: 467, y: 288, r: 90 },   // 목자 얼굴
@@ -1251,10 +1338,17 @@
       startOrder: [4, 7, 12, 13, 5, 6, 0, 1, 3, 2, 8, 9, 10, 11]
     },
     p52: {
-      id: 'p52', label: '시편 52편', verseRef: '시편 52편 8절 · 개역한글',
-      verse: '오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여 하나님의 인자하심을 영원히 의지하리로다',
+      id: 'p52', label: '시편 52편', verseRef: '시편 52편 8–9절 · 개역한글',
+      verse: '오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여…',
       bg: 'p52-bg.jpg', sketch: 'p52-sketch.jpg',
-      cheerBody: '오늘 하루도 참 수고 많았어요.\n오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여\n하나님의 인자하심을 영원히 의지하리로다\n깊이 뿌리내린 그 신실함이 당신의 날마다 함께하기를.',
+      sun: [840, 150], versePos: { a: 'tc', w: 0.92, y: 0.04 },
+      verseLines: [
+        { n: 8, t: '오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여' },
+        { n: '', t: '하나님의 인자하심을 영영히 의지하리로다' },
+        { n: 9, t: '주께서 이를 행하셨으므로 내가 영영히 주께 감사하고' },
+        { n: '', t: '주의 이름이 선함으로 주의 성도 앞에서 내가 주의 이름을 의지하리이다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n오직 나는 하나님의 집에 있는 푸른 감람나무 같음이여\n하나님의 인자하심을 영영히 의지하리로다\n그 신실함이 당신의 날마다 함께하기를.',
       seeds: [
         { x: 376, y: 166, r: 185 },  // 감람나무 왼쪽 수관
         { x: 632, y: 136, r: 160 },  // 감람나무 오른쪽 수관
@@ -1272,9 +1366,297 @@
         { x: 95, y: 619, r: 130 }    // 왼쪽 앞 꽃밭
       ],
       startOrder: [13, 3, 5, 4, 6, 10, 11, 12, 2, 0, 1, 7, 8, 9]
+    },
+    p128: {
+      id: 'p128', label: '시편 128편', verseRef: '시편 128편 1–3절 · 개역한글',
+      verse: '네 아내는 결실한 포도나무 같으며…',
+      bg: 'assets/p128-bg.jpg', sketch: 'assets/p128-sketch.jpg',
+      sun: [1080, 120], versePos: { a: 'tr', w: 0.56, y: 0.04 }, ambSeed: 1281,
+      verseLines: [
+        { n: 1, t: '여호와를 경외하며 그 도에 행하는 자마다 복이 있도다' },
+        { n: 2, t: '네가 네 손이 수고한 대로 먹을 것이라 네가 복되고 형통하리로다' },
+        { n: 3, t: '네 집 내실에 있는 네 아내는 결실한 포도나무 같으며' },
+        { n: '', t: '네 상에 둘린 자식은 어린 감람나무 같으리로다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n여호와를 경외하며 그 도에 행하는 자마다 복이 있도다\n네 손이 수고한 대로 먹을 것이라\n그 집에 복과 평안이 가득하기를.',
+      seeds: [
+        { x: 470, y: 250, r: 200 },  // 포도나무 줄기·큰 가지
+        { x: 300, y: 130, r: 180 },  // 왼쪽 수관 포도송이
+        { x: 680, y: 120, r: 185 },  // 가운데 수관 포도송이
+        { x: 1000, y: 150, r: 190 }, // 오른쪽 수관 포도송이
+        { x: 820, y: 330, r: 150 },  // 포도 따는 소년
+        { x: 680, y: 540, r: 140 },  // 바구니 든 소녀
+        { x: 960, y: 570, r: 135 },  // 앉은 아기
+        { x: 390, y: 440, r: 145 },  // 초가집·나뭇짐 진 어른
+        { x: 170, y: 520, r: 150 },  // 돌길 왼쪽
+        { x: 150, y: 240, r: 150 },  // 왼쪽 풀숲·들꽃
+        { x: 1140, y: 330, r: 165 }, // 오른쪽 금빛 들판·언덕
+        { x: 760, y: 220, r: 130 },  // 매달린 포도 가운데
+        { x: 520, y: 660, r: 170 },  // 앞 풀밭
+        { x: 1080, y: 660, r: 165 }  // 오른쪽 앞 풀밭
+      ],
+      startOrder: [11, 9, 2, 4, 3, 1, 12, 0, 8, 5, 10, 6, 7, 13],
+      ambient: { dust: { n: 20 }, mist: [{ y: 380, r: 170, a: 0.10, ph: 0.4, amp: 6, k0: 40, sx: 1.2, sp: 18 }] }
+    },
+    p121: {
+      id: 'p121', label: '시편 121편', verseRef: '시편 121편 1–2, 7–8절 · 개역한글',
+      verse: '내가 산을 향하여 눈을 들리라 나의 도움이 어디서 올꼬',
+      bg: 'assets/p121-bg.jpg', sketch: 'assets/p121-sketch.jpg',
+      sun: [715, 150], versePos: { a: 'tc', w: 0.84, y: 0.04 }, ambSeed: 1211,
+      verseLines: [
+        { n: 1, t: '내가 산을 향하여 눈을 들리라 나의 도움이 어디서 올꼬' },
+        { n: 2, t: '나의 도움이 천지를 지으신 여호와에게서로다' },
+        { n: 7, t: '여호와께서 너를 지켜 모든 환난을 면케 하시며 또 네 영혼을 지키시리로다' },
+        { n: 8, t: '여호와께서 너의 출입을 지금부터 영원까지 지키시리로다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n내가 산을 향하여 눈을 들리라\n나의 도움이 천지를 지으신 여호와에게서로다\n네 출입을 지금부터 영원까지 지키시리로다.',
+      seeds: [
+        { x: 760, y: 150, r: 200 },  // 햇살 드는 구름
+        { x: 900, y: 220, r: 190 },  // 가운데 설봉
+        { x: 1080, y: 160, r: 185 }, // 오른쪽 절벽 위
+        { x: 350, y: 180, r: 175 },  // 왼쪽 봉우리·구름
+        { x: 795, y: 420, r: 140 },  // 폭포
+        { x: 640, y: 590, r: 190 },  // 호수 가운데 반영
+        { x: 980, y: 600, r: 185 },  // 오른쪽 호수
+        { x: 120, y: 240, r: 180 },  // 왼쪽 소나무 숲
+        { x: 330, y: 540, r: 135 },  // 등산객
+        { x: 120, y: 620, r: 155 },  // 왼쪽 앞 바위
+        { x: 540, y: 400, r: 140 },  // 호숫가 소나무 절벽
+        { x: 1160, y: 560, r: 150 }, // 오른쪽 자갈 비탈
+        { x: 860, y: 660, r: 150 },  // 앞 호숫가
+        { x: 450, y: 480, r: 120 }   // 등산객 곁 호숫가 돌
+      ],
+      startOrder: [1, 6, 3, 8, 2, 4, 5, 7, 11, 9, 10, 13, 12, 0],
+      ambient: {
+        dust: { n: 16 },
+        mist: [{ y: 230, r: 180, a: 0.11, ph: 0.2, amp: 9, k0: 0, sx: 1.3, sp: 22 }, { y: 300, r: 150, a: 0.08, ph: 2.2, amp: 7, k0: 180, sx: 1.1, sp: 18 }],
+        shimmer: { rects: [[520, 515, 740, 180], [740, 470, 130, 70]], n: 44 },
+        stars: { rects: [[460, 24, 800, 170]], n: 30 },
+        snow: { n: 20 }
+      }
+    },
+    p91: {
+      id: 'p91', label: '시편 91편', verseRef: '시편 91편 1–2, 4절 · 개역한글',
+      verse: '지존자의 은밀한 곳에 거하는 자는…',
+      bg: 'assets/p91-bg.jpg', sketch: 'assets/p91-sketch.jpg',
+      sun: [320, 110], versePos: { a: 'tr', w: 0.50, y: 0.04 }, ambSeed: 911,
+      verseLines: [
+        { n: 1, t: '지존자의 은밀한 곳에 거하는 자는 전능하신 자의 그늘 아래 거하리로다' },
+        { n: 2, t: '내가 여호와를 가리켜 말하기를 저는 나의 피난처요 나의 요새요 나의 의뢰하는 하나님이라 하리니' },
+        { n: 4, t: '저가 너를 그 깃으로 덮으시리니 네가 그 날개 아래 피하리로다' },
+        { n: '', t: '그의 진실함은 방패와 손 방패가 되나니' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n지존자의 은밀한 곳에 거하는 자는\n전능하신 자의 그늘 아래 거하리로다\n그 날개 아래 평안히 쉬기를.',
+      seeds: [
+        { x: 680, y: 200, r: 140 },  // 어미 백조 머리·목
+        { x: 480, y: 380, r: 155 },  // 왼쪽 날개
+        { x: 940, y: 380, r: 155 },  // 오른쪽 날개
+        { x: 690, y: 440, r: 150 },  // 어미 몸통
+        { x: 560, y: 520, r: 120 },  // 새끼들 왼쪽
+        { x: 760, y: 530, r: 115 },  // 새끼들 오른쪽
+        { x: 700, y: 630, r: 150 },  // 둥지 앞 가운데
+        { x: 360, y: 640, r: 160 },  // 둥지 왼쪽
+        { x: 1040, y: 620, r: 150 }, // 둥지 오른쪽
+        { x: 150, y: 130, r: 180 },  // 왼쪽 아침 햇살 물결
+        { x: 1090, y: 230, r: 170 }, // 오른쪽 호수 물빛
+        { x: 150, y: 330, r: 145 },  // 왼쪽 갈대
+        { x: 1190, y: 480, r: 135 }, // 오른쪽 갈대
+        { x: 470, y: 190, r: 140 }   // 왼쪽 날개 끝·물가
+      ],
+      startOrder: [3, 10, 11, 2, 1, 4, 5, 0, 7, 8, 9, 12, 6, 13],
+      ambient: {
+        dust: { n: 18 },
+        mist: [{ y: 180, r: 180, a: 0.10, ph: 0.6, amp: 7, k0: 30, sx: 1.3, sp: 20 }],
+        shimmer: { rects: [[0, 60, 300, 300], [900, 100, 380, 360], [300, 40, 560, 120]], n: 40 }
+      }
+    },
+    p100: {
+      id: 'p100', label: '시편 100편', verseRef: '시편 100편 1–2, 4–5절 · 개역한글',
+      verse: '온 땅이여 여호와께 즐거이 부를지어다',
+      bg: 'assets/p100-bg.jpg', sketch: 'assets/p100-sketch.jpg',
+      sun: [617, 307], versePos: { a: 'tc', w: 0.86, y: 0.04 }, ambSeed: 1001,
+      verseLines: [
+        { n: 1, t: '온 땅이여 여호와께 즐거이 부를지어다' },
+        { n: 2, t: '기쁨으로 여호와를 섬기며 노래하면서 그 앞에 나아갈지어다' },
+        { n: 4, t: '감사함으로 그 문에 들어가며 찬송함으로 그 궁정에 들어가서' },
+        { n: '', t: '그에게 감사하며 그 이름을 송축할지어다' },
+        { n: 5, t: '대저 여호와는 선하시니 그 인자하심이 영원하고 그 성실하심이 대대로 미치리로다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n온 땅이여 여호와께 즐거이 부를지어다\n기쁨으로 그 앞에 나아가며 감사하기를\n그 인자하심이 영원히 함께하기를.',
+      seeds: [
+        { x: 617, y: 300, r: 120 },  // 노을 해
+        { x: 250, y: 110, r: 210 },  // 왼쪽 위 노을 구름
+        { x: 640, y: 80, r: 200 },   // 위 가운데 구름
+        { x: 1060, y: 140, r: 200 }, // 오른쪽 위 구름
+        { x: 200, y: 300, r: 170 },  // 왼쪽 지평선 위 구름
+        { x: 980, y: 290, r: 175 },  // 오른쪽 지평선 위 구름
+        { x: 250, y: 420, r: 170 },  // 왼쪽 초원·먼 나무
+        { x: 800, y: 420, r: 170 },  // 가운데 초원·언덕
+        { x: 1000, y: 420, r: 140 }, // 오른쪽 나무·들판
+        { x: 200, y: 560, r: 160 },  // 왼쪽 돌담
+        { x: 1080, y: 540, r: 165 }, // 오른쪽 돌담
+        { x: 640, y: 600, r: 150 },  // 돌길·어린 양
+        { x: 500, y: 690, r: 160 },  // 앞 돌길 왼쪽
+        { x: 860, y: 690, r: 160 }   // 앞 돌길 오른쪽
+      ],
+      startOrder: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11, 12, 13],
+      ambient: {
+        dust: { n: 24 },
+        mist: [{ y: 250, r: 200, a: 0.10, ph: 1.0, amp: 8, k0: 0, sx: 1.4, sp: 24 }, { y: 400, r: 170, a: 0.06, ph: 2.6, amp: 6, k0: 160, sx: 1.2, sp: 18 }],
+        shimmer: { rects: [[520, 392, 640, 76]], n: 22 }
+      }
+    },
+    p139: {
+      id: 'p139', label: '시편 139편', verseRef: '시편 139편 7–10절 · 개역한글',
+      verse: '내가 새벽 날개를 치며 바다 끝에 가서 거할지라도…',
+      bg: 'assets/p139-bg.jpg', sketch: 'assets/p139-sketch.jpg',
+      sun: [630, 255], versePos: { a: 'tr', w: 0.68, y: 0.04 }, ambSeed: 1391,
+      verseLines: [
+        { n: 7, t: '내가 주의 신을 떠나 어디로 가며 주의 앞에서 어디로 피하리이까' },
+        { n: 8, t: '내가 하늘에 올라갈지라도 거기 계시며 음부에 내 자리를 펼지라도 거기 계시니이다' },
+        { n: 9, t: '내가 새벽 날개를 치며 바다 끝에 가서 거할지라도' },
+        { n: 10, t: '곧 거기서도 주의 손이 나를 인도하시며 주의 오른손이 나를 붙드시리이다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n내가 새벽 날개를 치며 바다 끝에 가서 거할지라도\n거기서도 주의 손이 나를 인도하시며\n주의 오른손이 나를 붙드시리이다.',
+      seeds: [
+        { x: 630, y: 250, r: 150 },  // 노을 해
+        { x: 260, y: 120, r: 195 },  // 왼쪽 위 구름
+        { x: 1000, y: 140, r: 195 }, // 오른쪽 위 구름
+        { x: 640, y: 130, r: 170 },  // 해 위 구름
+        { x: 300, y: 260, r: 150 },  // 왼쪽 하늘·먼 갑
+        { x: 1150, y: 290, r: 160 }, // 오른쪽 하늘·수평선
+        { x: 760, y: 420, r: 150 },  // 바다 위 햇빛 길
+        { x: 520, y: 470, r: 160 },  // 가운데 바다 물결
+        { x: 1100, y: 470, r: 170 }, // 오른쪽 바다 파도
+        { x: 900, y: 600, r: 165 },  // 부서지는 흰 파도
+        { x: 500, y: 560, r: 140 },  // 물가 포말
+        { x: 100, y: 320, r: 150 },  // 사람 머리·어깨
+        { x: 110, y: 560, r: 150 },  // 사람 뒷모습
+        { x: 620, y: 660, r: 160 }   // 앞 모래톱·물결
+      ],
+      startOrder: [7, 4, 9, 1, 2, 3, 11, 10, 5, 6, 12, 8, 13, 0],
+      ambient: {
+        dust: { n: 18 },
+        mist: [{ y: 300, r: 200, a: 0.10, ph: 0.5, amp: 7, k0: 0, sx: 1.4, sp: 24 }, { y: 520, r: 170, a: 0.07, ph: 2.0, amp: 6, k0: 150, sx: 1.3, sp: 20 }],
+        shimmer: { rects: [[240, 350, 1040, 220], [360, 560, 900, 150]], n: 52 }
+      }
+    },
+    p19: {
+      id: 'p19', label: '시편 19편', verseRef: '시편 19편 1–2, 7절 · 개역한글',
+      verse: '하늘이 하나님의 영광을 선포하고…',
+      bg: 'assets/p19-bg.jpg', sketch: 'assets/p19-sketch.jpg',
+      sun: [615, 260], versePos: { a: 'tr', w: 0.70, y: 0.04 }, ambSeed: 191,
+      verseLines: [
+        { n: 1, t: '하늘이 하나님의 영광을 선포하고 궁창이 그 손으로 하신 일을 나타내는도다' },
+        { n: 2, t: '날은 날에게 말하고 밤은 밤에게 지식을 전하니' },
+        { n: 7, t: '여호와의 율법은 완전하여 영혼을 소성케 하고' },
+        { n: '', t: '여호와의 증거는 확실하여 우둔한 자로 지혜롭게 하며' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n하늘이 하나님의 영광을 선포하고\n궁창이 그 손으로 하신 일을 나타내는도다\n날마다 그 영광이 함께하기를.',
+      seeds: [
+        { x: 615, y: 190, r: 170 },  // 은하수 중심
+        { x: 200, y: 100, r: 180 },  // 왼쪽 위 별길
+        { x: 420, y: 90, r: 170 },   // 위 가운데 밤하늘
+        { x: 900, y: 100, r: 185 },  // 오른쪽 위 밤하늘
+        { x: 1120, y: 220, r: 175 }, // 오른쪽 밤하늘
+        { x: 790, y: 450, r: 125 },  // 여인 머리·옆얼굴
+        { x: 800, y: 590, r: 140 },  // 여인 몸·의자
+        { x: 520, y: 560, r: 140 },  // 테이블·스탠드·책·머그
+        { x: 680, y: 300, r: 150 },  // 은하수 아래 밝은 부분
+        { x: 160, y: 500, r: 170 },  // 왼쪽 도시 불빛
+        { x: 1130, y: 480, r: 160 }, // 오른쪽 도시 건물
+        { x: 320, y: 660, r: 145 },  // 왼쪽 화분·의자 다리
+        { x: 1030, y: 640, r: 140 }, // 오른쪽 화분
+        { x: 500, y: 680, r: 150 }   // 테이블 앞·바닥
+      ],
+      startOrder: [1, 2, 3, 4, 5, 8, 0, 6, 7, 9, 10, 11, 12, 13],
+      ambient: { dust: { n: 14 }, stars: { rects: [[0, 0, 1280, 430]], n: 64 } }
+    },
+    p27: {
+      id: 'p27', label: '시편 27편', verseRef: '시편 27편 1, 4–5절 · 개역한글',
+      verse: '여호와는 나의 빛이요 나의 구원이시니…',
+      bg: 'assets/p27-bg.jpg', sketch: 'assets/p27-sketch.jpg',
+      sun: [815, 262], versePos: { a: 'tl', w: 0.62, y: 0.04 }, ambSeed: 271,
+      verseLines: [
+        { n: 1, t: '여호와는 나의 빛이요 나의 구원이시니 내가 누구를 두려워하리요' },
+        { n: '', t: '여호와는 내 생명의 능력이시니 내가 누구를 무서워하리요' },
+        { n: 4, t: '내가 여호와께 청하였던 한 가지 일 곧 그것을 구하리니 … 여호와의 아름다움을 앙망하며 …' },
+        { n: 5, t: '여호와께서 환난 날에 나를 그 초막 속에 비밀히 지키시고 … 바위 위에 높이 두시리로다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n여호와는 나의 빛이요 나의 구원이시니\n내가 누구를 두려워하리요\n환난 날에 나를 초막 속에 숨기시리로다.',
+      seeds: [
+        { x: 815, y: 260, r: 130 },  // 호롱불 문간
+        { x: 880, y: 360, r: 140 },  // 문에 선 여인
+        { x: 420, y: 280, r: 180 },  // 왼쪽 기와 처마·비
+        { x: 700, y: 80, r: 190 },   // 가운데 기와지붕
+        { x: 1080, y: 90, r: 190 },  // 오른쪽 기와지붕
+        { x: 440, y: 420, r: 140 },  // 비옷 남자 머리·어깨
+        { x: 450, y: 600, r: 150 },  // 비옷 남자 뒷모습
+        { x: 130, y: 300, r: 150 },  // 왼쪽 돌담·이웃집
+        { x: 1140, y: 300, r: 160 }, // 오른쪽 나무 벽
+        { x: 720, y: 420, r: 140 },  // 마루·툇마루
+        { x: 700, y: 560, r: 150 },  // 앞마당 물웅덩이
+        { x: 1080, y: 600, r: 160 }, // 오른쪽 젖은 마당
+        { x: 280, y: 560, r: 140 },  // 왼쪽 마당 돌
+        { x: 620, y: 680, r: 150 }   // 앞마당 빗물
+      ],
+      startOrder: [1, 3, 4, 2, 0, 6, 5, 8, 7, 9, 10, 11, 12, 13],
+      ambient: {
+        dust: { n: 8 },
+        mist: [{ y: 120, r: 170, a: 0.07, ph: 0.8, amp: 6, k0: 20, sx: 1.2, sp: 16 }],
+        stars: { rects: [[560, 140, 420, 340]], n: 22 }
+      }
+    },
+    p104: {
+      id: 'p104', label: '시편 104편', verseRef: '시편 104편 1–2, 24절 · 개역한글',
+      verse: '내 영혼아 여호와를 송축하라…',
+      bg: 'assets/p104-bg.jpg', sketch: 'assets/p104-sketch.jpg',
+      sun: [330, 170], versePos: { a: 'tr', w: 0.64, y: 0.04 }, ambSeed: 1041,
+      verseLines: [
+        { n: 1, t: '내 영혼아 여호와를 송축하라 여호와 나의 하나님이여' },
+        { n: '', t: '주는 심히 광대하시며 존귀와 권위를 입으셨나이다' },
+        { n: 2, t: '주께서 옷을 입음 같이 빛을 입으시며 하늘을 휘장 같이 치시며' },
+        { n: 24, t: '여호와여 주의 하신 일이 어찌 그리 많은지요' },
+        { n: '', t: '주께서 지혜로 저희를 다 지으셨으니 주의 부요가 땅에 가득하니이다' }
+      ],
+      cheerBody: '오늘 하루도 참 수고 많았어요.\n내 영혼아 여호와를 송축하라\n주의 하신 일이 어찌 그리 많은지요\n주의 부요가 땅에 가득하니이다.',
+      seeds: [
+        { x: 390, y: 190, r: 180 },  // 구름 틈 햇살
+        { x: 120, y: 120, r: 190 },  // 왼쪽 위 구름
+        { x: 620, y: 100, r: 190 },  // 위 가운데 구름
+        { x: 1030, y: 130, r: 195 }, // 오른쪽 위 구름
+        { x: 250, y: 380, r: 180 },  // 왼쪽 바다·햇빛 길
+        { x: 940, y: 280, r: 175 },  // 먼 산·강 상류
+        { x: 700, y: 360, r: 150 },  // 해안 절벽 가운데
+        { x: 1010, y: 430, r: 160 }, // 오른쪽 초록 언덕
+        { x: 700, y: 470, r: 140 },  // 모래톱·강 어귀
+        { x: 520, y: 400, r: 140 },  // 절벽 아래 파도
+        { x: 1000, y: 560, r: 150 }, // 굽이치는 강·초원
+        { x: 200, y: 620, r: 170 },  // 앞 바위 왼쪽
+        { x: 560, y: 650, r: 165 },  // 앞 바위 가운데
+        { x: 1120, y: 650, r: 160 }  // 오른쪽 아래 수풀
+      ],
+      startOrder: [1, 5, 6, 8, 7, 2, 3, 4, 0, 9, 10, 11, 12, 13],
+      ambient: {
+        dust: { n: 20 },
+        mist: [{ y: 300, r: 190, a: 0.10, ph: 0.3, amp: 8, k0: 0, sx: 1.4, sp: 24 }, { y: 420, r: 160, a: 0.07, ph: 2.4, amp: 6, k0: 180, sx: 1.2, sp: 20 }],
+        shimmer: { rects: [[0, 345, 540, 220], [830, 350, 240, 220], [560, 460, 300, 120]], n: 52 }
+      }
     }
   };
-  var WORK_ALIASES = { p1: 'p1', psalm1: 'p1', '1': 'p1', p23: 'p23', psalm23: 'p23', '23': 'p23', p52: 'p52', psalm52: 'p52', '52': 'p52' };
+  var WORK_ALIASES = {
+    p1: 'p1', psalm1: 'p1', '1': 'p1',
+    p19: 'p19', psalm19: 'p19', '19': 'p19',
+    p23: 'p23', psalm23: 'p23', '23': 'p23',
+    p27: 'p27', psalm27: 'p27', '27': 'p27',
+    p52: 'p52', psalm52: 'p52', '52': 'p52',
+    p91: 'p91', psalm91: 'p91', '91': 'p91',
+    p100: 'p100', psalm100: 'p100', '100': 'p100',
+    p104: 'p104', psalm104: 'p104', '104': 'p104',
+    p121: 'p121', psalm121: 'p121', '121': 'p121',
+    p128: 'p128', psalm128: 'p128', '128': 'p128',
+    p139: 'p139', psalm139: 'p139', '139': 'p139'
+  };
 
   /* 실링 심볼 (금빛 왁스에 압인된 단색 아이콘) */
   var SEAL_ICONS = {
@@ -1451,6 +1833,8 @@
     document.querySelectorAll('#workChips .chip').forEach(function(b){
       b.classList.toggle('active', b.getAttribute('data-work') === state.work);
     });
+    $('natureLabel').textContent = nature.labelFor(w.id);
+    if (stageVerseEl && !stageVerseEl.hidden){ renderStageVerse(); layoutStageVerse(); }
     document.title = '💌 ' + state.to + ' · 손글씨 음악 편지';
   }
 
@@ -2745,6 +3129,8 @@
   function leaveStageInstant(){
     stageExitToken++;
     stageVisible = false;
+    if (stageVerseEl){ stageVerseEl.classList.remove('on'); stageVerseEl.hidden = true; }
+    if ($('stageFxLabel')) $('stageFxLabel').hidden = true;
     var st = $('stage');
     if (st) { st.classList.remove('on'); st.hidden = true; }
     document.body.classList.remove('stage-live', 'pill-open');
@@ -2833,7 +3219,7 @@
   // 현재 작품의 14개 씨앗 점 (1280×720 좌표) — 작품을 바꾸면 SEEDS가 그 작품 것으로 교체된다
   var SEEDS = [];
   function prepareWorkSeeds(){
-    var bases = { p1: 1013, p23: 2313, p52: 5213 };
+    var bases = { p1: 1013, p19: 1913, p23: 2313, p27: 2713, p52: 5213, p91: 9113, p100: 10013, p104: 10413, p121: 12113, p128: 12813, p139: 13913 };
     Object.keys(WORKS).forEach(function(k){
       var w = WORKS[k];
       var order = w.startOrder || [];
@@ -2958,6 +3344,8 @@
       clearTimeout(bloomTimer);
       clearTimeout(restTimer);
       if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
+      nature.stop();
+      openingData = null;
       bloomP = 0;
       $('artProgressBar').style.width = '0%';
       if (!opts.keepPhase) phase = 'idle';
@@ -3086,34 +3474,63 @@
   }
 
   /* ══════════════════════ 상황별 자연소리 (Web Audio API · 외부 오디오 파일 0) ══════════════════════
-     · 거친 바람/광대역 노이즈 히스 층은 완전히 제거했다 — 아주 부드럽고 따뜻한 저역 물결(2겹 로우패스) +
-       여린 물방울 '톡'(700~1600Hz 사인/트라이앵글 피치 엔벨로프) + 맑고 자연스러운 새소리(2~3음, 2.2~4.2kHz)만.
-     · p1  (시냇가 나무)        시냇물 · 새소리      — 가까운 시냇물의 잔물결 + 아침 새소리
-     · p23 (푸른 초원·양 떼)    맑은 개울 · 새소리   — 먼 개울의 속삭임 + 들판 새소리
-     · p52 (감람나무 안뜰)      고요한 뜰 · 새소리   — 고요한 뜰의 새소리 + 아주 여린 물방울(분수)
-     꽃잎이 흩날리는 동안(8초)만 재생되고, 0.6초 페이드인 → 마지막 2.0초 페이드아웃 → 8.0초에 깔끔하게 멈춘다. */
+     11편 시편 각각의 장면에 맞춘 절차적 자연소리. 거친 광대역 바람/히스 층은 없다 —
+     모든 연속 바탕음은 갈색 노이즈를 2겹 로우패스(≤ ~620Hz)로만 통과시킨 아주 낮고 따뜻한 물결·바람·파도·폭포 소리이고,
+     고역은 짧고 여린 물방울 '톡', 꾀꼬리(황금빛 플루트 휘파람)·산새·갈매기 울음, 잔잔한 처마 빗방울로만 만든다.
+       p1   시냇물 · 산새·꾀꼬리      p23  개울 · 꾀꼬리·새소리      p52  고요한 뜰 · 꾀꼬리
+       p128 시골 뜰 · 꾀꼬리·산새    p121 산바람 · 계곡 물소리      p91  호숫가 · 잔물결·새소리
+       p100 저녁 미풍 · 꾀꼬리        p139 잔잔한 파도 · 갈매기      p19  고요한 밤 · 부드러운 바람
+       p27  밤비 · 처마 빗소리        p104 파도 · 강물 · 바닷새
+     오프닝 연출이 흩날리는 8초 동안 재생되고 0.6초 페이드인 → 마지막 2.0초 페이드아웃 → 8.0초에 깔끔하게 멈춘다.
+     같은 그래프·타임라인을 OfflineAudioContext에서도 렌더해 고역 히스가 없음을 주파수 대역으로 검증한다. */
   var NATURE_PROFILES = {
-    p1:  { label: '시냇물 · 새소리', kind: 'brook',
-           master: 0.50, flow: 0.34, flowHz: 430, flowLfo: 0.18, gurgleHz: 700, gurgle: 0.15,
-           dropMin: 150, dropMax: 480, dropAmp: 0.055, dropLo: 760, dropHi: 1560,
-           birdMin: 1150, birdMax: 2250, birdAmp: 0.110, birdLo: 2350, birdHi: 4050 },
-    p23: { label: '맑은 개울 · 새소리', kind: 'meadow',
-           master: 0.44, flow: 0.26, flowHz: 340, flowLfo: 0.14, gurgleHz: 600, gurgle: 0.10,
-           dropMin: 240, dropMax: 760, dropAmp: 0.042, dropLo: 700, dropHi: 1300,
-           birdMin: 1400, birdMax: 2550, birdAmp: 0.098, birdLo: 2250, birdHi: 3650 },
-    p52: { label: '고요한 뜰 · 새소리', kind: 'olive',
-           master: 0.46, flow: 0.20, flowHz: 300, flowLfo: 0.11, gurgleHz: 540, gurgle: 0.07,
-           dropMin: 300, dropMax: 900, dropAmp: 0.050, dropLo: 820, dropHi: 1620,
-           birdMin: 1250, birdMax: 2400, birdAmp: 0.108, birdLo: 2300, birdHi: 3950 }
+    p1:  { label: '시냇물 · 산새·꾀꼬리', kind: 'brook', master: 0.46,
+           flow: { gain: 0.30, hz: 400, lfo: 0.16, gurgleHz: 640, gurgle: 0.11 },
+           drops: { min: 170, max: 520, amp: 0.045, lo: 760, hi: 1560 },
+           birds: { mode: 'mixed', oriole: 0.36, min: 1100, max: 2300, amp: 0.092, lo: 2350, hi: 3950 } },
+    p23: { label: '개울 · 꾀꼬리·새소리', kind: 'meadow', master: 0.44,
+           flow: { gain: 0.27, hz: 330, lfo: 0.12, gurgleHz: 590, gurgle: 0.09 },
+           drops: { min: 240, max: 760, amp: 0.038, lo: 700, hi: 1300 },
+           birds: { mode: 'mixed', oriole: 0.46, min: 1400, max: 2550, amp: 0.086, lo: 2250, hi: 3650 } },
+    p52: { label: '고요한 뜰 · 꾀꼬리', kind: 'olive', master: 0.44,
+           flow: { gain: 0.21, hz: 300, lfo: 0.10, gurgleHz: 520, gurgle: 0.06 },
+           drops: { min: 320, max: 960, amp: 0.042, lo: 820, hi: 1580 },
+           birds: { mode: 'oriole', oriole: 0.62, min: 1250, max: 2350, amp: 0.078, lo: 2300, hi: 3700 } },
+    p128: { label: '시골 뜰 · 꾀꼬리·산새', kind: 'yard', master: 0.44,
+           flow: { gain: 0.20, hz: 300, lfo: 0.09, gurgleHz: 520, gurgle: 0.05 },
+           drops: { min: 420, max: 1200, amp: 0.030, lo: 800, hi: 1500 },
+           birds: { mode: 'mixed', oriole: 0.48, min: 1050, max: 2100, amp: 0.080, lo: 2300, hi: 3600 } },
+    p121: { label: '산바람 · 계곡 물소리', kind: 'falls', master: 0.42,
+           wind: { gain: 0.30, hz: 300, lfo: 0.10 },
+           falls: { gain: 0.26, hz: 520, lfo: 0.20 },
+           drops: { min: 520, max: 1400, amp: 0.026, lo: 720, hi: 1350 },
+           birds: { mode: 'sparse', oriole: 0.0, min: 2600, max: 4200, amp: 0.048, lo: 2200, hi: 3400 } },
+    p91: { label: '호숫가 · 잔물결·새소리', kind: 'lake', master: 0.42,
+           flow: { gain: 0.22, hz: 280, lfo: 0.20, gurgleHz: 520, gurgle: 0.04 },
+           drops: { min: 300, max: 820, amp: 0.032, lo: 680, hi: 1250 },
+           birds: { mode: 'mixed', oriole: 0.35, min: 1250, max: 2400, amp: 0.086, lo: 2200, hi: 3700 } },
+    p100: { label: '저녁 미풍 · 꾀꼬리', kind: 'breeze', master: 0.40,
+           wind: { gain: 0.30, hz: 280, lfo: 0.09 },
+           birds: { mode: 'oriole', oriole: 0.72, min: 1200, max: 2300, amp: 0.080, lo: 2250, hi: 3400 } },
+    p139: { label: '잔잔한 파도 · 갈매기', kind: 'ocean', master: 0.46,
+           wave: { gain: 0.36, hz: 520, period: 6.4, foam: 0.38 },
+           birds: { mode: 'gull', oriole: 0, min: 1500, max: 2800, amp: 0.070, lo: 900, hi: 1900 } },
+    p19:  { label: '고요한 밤 · 부드러운 바람', kind: 'night', master: 0.38,
+           wind: { gain: 0.26, hz: 240, lfo: 0.07 } },
+    p27:  { label: '밤비 · 처마 빗소리', kind: 'rain', master: 0.44,
+           rain: { bed: 0.17, bedHz: 420, patter: 0.62, dripChance: 0.30 } },
+    p104: { label: '파도 · 강물 · 바닷새', kind: 'coast', master: 0.46,
+            wave: { gain: 0.30, hz: 540, period: 6.8, foam: 0.34 },
+            flow: { gain: 0.19, hz: 360, lfo: 0.15, gurgleHz: 560, gurgle: 0.06 },
+            birds: { mode: 'gull', oriole: 0, min: 1700, max: 3200, amp: 0.066, lo: 900, hi: 1900 } }
   };
   var nature = (function(){
     var actx = null, master = null, analyser = null, probeBuf = null, freqBuf = null;
-    var graph = [], dropTimer = 0, birdTimer = 0, endTimer = 0;
     var active = false, muted = false, profile = 'p1';
     var FADE_IN_MS = 600;                     // 0.6초 페이드인
     var stopAtMs = 8000, fadeStartMs = 6000, fadeEndMs = 8000, startedMs = 0, ducked = false;
-    var flowBuf = null, space = null;
-    var birdLog = [], birdNotes = 0, dropNotes = 0;
+    var scene = null;
+    var birdLog = [], birdNotes = 0, dropNotes = 0, rainGrains = 0, waveSwells = 0;
 
     function AC(){ return window.AudioContext || window.webkitAudioContext; }
     function ctx(){
@@ -3129,212 +3546,426 @@
     function P(){ return NATURE_PROFILES[profile] || NATURE_PROFILES.p1; }
     function targetGain(){ return muted ? 0.0001 : P().master; }
 
-    /* 아주 부드러운 '물결'용 저역 갈색 노이즈 — 반드시 2겹 로우패스(≤ ~430Hz)만 통과시켜 고역 히스가 전혀 없다 */
-    function flowNoise(){
-      var c = ctx(); if (!c) return null;
-      if (flowBuf) return flowBuf;
-      var len = Math.floor(c.sampleRate * 4.0);
+    /* ── 컨텍스트별 노이즈 버퍼 (갈색 = 부드러운 저역 / 흰색 = 아주 짧은 빗방울 알갱이용) ── */
+    function brownBuffer(c, seconds){
+      var len = Math.floor(c.sampleRate * (seconds || 4.0));
       var buf = c.createBuffer(2, len, c.sampleRate);
       for (var ch = 0; ch < 2; ch++){
         var d = buf.getChannelData(ch), last = 0;
         for (var i = 0; i < len; i++){
           var w = Math.random() * 2 - 1;
-          last = 0.996 * last + w * 0.04;
-          d[i] = last * 0.55;
+          last = 0.978 * last + w * 0.022;      // 아주 낮되 들릴 만큼의 저역 물결 (≈150Hz 이하 중심)
+          d[i] = last * 3.4;
         }
       }
-      flowBuf = buf; return buf;
+      return buf;
     }
-    function flt(type, freq, q){
-      var c = ctx(), f = c.createBiquadFilter();
-      f.type = type; f.frequency.value = freq; if (q !== undefined) f.Q.value = q;
-      return f;
-    }
-    function amp(v){ var c = ctx(), g = c.createGain(); g.gain.value = v; return g; }
-    function lfo(freq, depth, param){
-      var c = ctx(), o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.value = freq; g.gain.value = depth;
-      o.connect(g); g.connect(param); o.start();
-      graph.push(o, g); return o;
-    }
-    function panner(v){
-      var c = ctx();
-      if (c.createStereoPanner){ var p = c.createStereoPanner(); p.pan.value = v; return p; }
-      return amp(1);
+    function whiteBuffer(c, seconds){
+      var len = Math.floor(c.sampleRate * (seconds || 1.0));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      return buf;
     }
 
-    /* 여린 잔향(에코) 버스 — 물방울·새소리에만 붙는 좌우 두 갈래의 아주 옅은 딜레이 (연속 노이즈 아님) */
-    function buildSpace(c){
-      var dry = c.createGain(); dry.gain.value = 1; dry.connect(master);
-      var send = c.createGain(); send.gain.value = 1;
-      var outL = c.createDelay(1.0), outR = c.createDelay(1.0);
-      outL.delayTime.value = 0.19; outR.delayTime.value = 0.31;
-      var lpL = flt('lowpass', 2800, 0.5), lpR = flt('lowpass', 2600, 0.5);
-      var fbL = c.createGain(), fbR = c.createGain();
-      fbL.gain.value = 0.19; fbR.gain.value = 0.15;
-      send.connect(outL); send.connect(outR);
-      outL.connect(lpL); lpL.connect(fbL); fbL.connect(outL);
-      outR.connect(lpR); lpR.connect(fbR); fbR.connect(outR);
-      var wet = c.createGain(); wet.gain.value = 0.27;
-      var pL = panner(-0.6), pR = panner(0.6);
-      lpL.connect(pL); pL.connect(wet);
-      lpR.connect(pR); pR.connect(wet);
-      wet.connect(master);
-      var nodes = [dry, send, outL, outR, lpL, lpR, fbL, fbR, wet, pL, pR];
-      for (var i = 0; i < nodes.length; i++) graph.push(nodes[i]);
-      space = { dry: dry, send: send };
-    }
+    /* ── 장면(그래프 + 타임라인 예약) — 실시간 AudioContext와 OfflineAudioContext가 같은 코드를 쓴다 ── */
+    function makeScene(c, dest, offline){
+      var nodes = [];
+      var brown = brownBuffer(c, offline ? 3.0 : 4.0);
+      var white = whiteBuffer(c, offline ? 1.2 : 1.0);
 
-    /* 시냇물 물결: 따뜻하고 아주 여린 저역 물흐름 (2겹 로우패스 — 1kHz 이상은 사실상 0) */
-    function buildFlow(){
-      var c = ctx(), p = P();
-      var src = c.createBufferSource();
-      src.buffer = flowNoise(); src.loop = true;
-      var lp1 = flt('lowpass', p.flowHz, 0.45);
-      var lp2 = flt('lowpass', Math.max(220, p.flowHz * 0.72), 0.40);
-      var body = amp(p.flow), bodyA = amp(1);
-      src.connect(lp1); lp1.connect(lp2); lp2.connect(body); body.connect(bodyA); bodyA.connect(master);
-      src.start();
-      // 완만한 물결의 숨결 (아주 느린 LFO — 흐르는 느낌만)
-      lfo(0.07, p.flowLfo, bodyA.gain);
-      lfo(0.19, p.flowLfo * 0.45, bodyA.gain);
-      lfo(0.05, p.flowHz * 0.16, lp1.frequency);
-      lfo(0.11, p.flowHz * 0.10, lp2.frequency);
-      // 낮게 졸졸거리는 물소리의 결 (또한 저역으로만 — 로우패스 2겹)
-      var lpk = flt('lowpass', p.gurgleHz, 0.8);
-      var lpk2 = flt('lowpass', p.gurgleHz * 0.8, 0.7);
-      var gur = amp(p.gurgle), gurA = amp(1);
-      src.connect(lpk); lpk.connect(lpk2); lpk2.connect(gur); gur.connect(gurA); gurA.connect(master);
-      lfo(0.31, 0.5, gurA.gain);
-      lfo(0.83, 0.22, gurA.gain);
-      lfo(0.37, p.gurgleHz * 0.18, lpk.frequency);
-      graph.push(src, lp1, lp2, body, bodyA, lpk, lpk2, gur, gurA);
-    }
+      function push(n){ nodes.push(n); return n; }
+      function flt(type, freq, q){
+        var f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q !== undefined) f.Q.value = q;
+        return push(f);
+      }
+      function gain(v){ var g = c.createGain(); g.gain.value = v; return push(g); }
+      function mkPan(v){
+        if (c.createStereoPanner){ var p = c.createStereoPanner(); p.pan.value = v; return push(p); }
+        return gain(1);
+      }
+      function lfo(freq, depth, param){
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.value = freq; g.gain.value = depth;
+        o.connect(g); g.connect(param); o.start(0);
+        push(o); push(g); return o;
+      }
+      function noise(buf){
+        var s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+        return push(s);
+      }
 
-    /* 여린 물방울 / 조약돌 굴림 '톡' — 짧은 사인(+아주 옅은 트라이앵글 배음) 피치 엔벨로프, 700~1600Hz */
-    function plink(f, ampPeak, panVal){
-      var c = ctx(); if (!c || !space) return;
-      var now = c.currentTime + 0.01 + Math.random() * 0.03;
-      var dur = 0.09 + Math.random() * 0.11;
-      var o = c.createOscillator(), o2 = c.createOscillator();
-      var g = c.createGain(), g2 = c.createGain();
-      o.type = 'sine'; o2.type = 'sine';
-      var upward = Math.random() < 0.35;
-      o.frequency.setValueAtTime(f, now);
-      o.frequency.exponentialRampToValueAtTime(Math.max(180, f * (upward ? 1.26 : 0.74)), now + dur * 0.55);
-      o.frequency.exponentialRampToValueAtTime(Math.max(160, f * 0.58), now + dur);
-      // 아주 옅은 5도 위 배음(사인) — 700~1600Hz 물방울의 반짝임만 살짝, 고역(2kHz 위)은 거의 만들지 않는다
-      o2.frequency.setValueAtTime(f * 1.5, now);
-      o2.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5 * (upward ? 1.26 : 0.74)), now + dur * 0.55);
-      o2.frequency.exponentialRampToValueAtTime(Math.max(180, f * 1.5 * 0.58), now + dur);
-      g2.gain.value = 0.045;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(ampPeak, now + 0.012);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, ampPeak * 0.35), now + dur * 0.45);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.06);
-      var pn = panner(panVal);
-      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(pn);
-      pn.connect(space.dry); pn.connect(space.send);
-      o.start(now); o2.start(now);
-      o.stop(now + dur + 0.12); o2.stop(now + dur + 0.12);
-      dropNotes++;
-      setTimeout(function(){ try { o.disconnect(); o2.disconnect(); g.disconnect(); g2.disconnect(); pn.disconnect(); } catch (e) {} }, (dur + 0.4) * 1000);
-    }
-    function scheduleDrops(){
-      if (dropTimer) clearTimeout(dropTimer);
-      dropTimer = 0;
-      if (!active) return;
-      var p = P();
-      var wait = p.dropMin + Math.random() * (p.dropMax - p.dropMin);
-      dropTimer = setTimeout(function(){
-        if (!active || !actx) return;
-        var f = p.dropLo + Math.random() * (p.dropHi - p.dropLo);
-        var a = p.dropAmp * (0.55 + Math.random() * 0.6);
-        var pan = (Math.random() * 2 - 1) * 0.55;
-        plink(f, a, pan);
-        if (Math.random() < 0.20){                // 가끔 두 방울이 살짝 이어서 '톡-톡'
-          setTimeout(function(){ if (active) plink(Math.min(p.dropHi, f * 1.22), a * 0.7, -pan); }, 90 + Math.random() * 120);
+      /* 잔향(에코) 버스 — 물방울·새소리·빗방울에만 붙는 좌우 두 갈래의 아주 옅은 딜레이 (연속 노이즈 아님) */
+      var dry = gain(1); dry.connect(dest);
+      var send = gain(1);
+      var dL = push(c.createDelay(1.0)), dR = push(c.createDelay(1.0));
+      dL.delayTime.value = 0.19; dR.delayTime.value = 0.31;
+      var lpL = flt('lowpass', 2600, 0.5), lpR = flt('lowpass', 2400, 0.5);
+      var fbL = gain(0.17), fbR = gain(0.13);
+      send.connect(dL); send.connect(dR);
+      dL.connect(lpL); lpL.connect(fbL); fbL.connect(dL);
+      dR.connect(lpR); lpR.connect(fbR); fbR.connect(dR);
+      var wet = gain(0.24);
+      var eL = mkPan(-0.6), eR = mkPan(0.6);
+      lpL.connect(eL); eL.connect(wet);
+      lpR.connect(eR); eR.connect(wet);
+      wet.connect(dest);
+
+      var S = { c: c, dest: dest, dry: dry, send: send, nodes: nodes, flt: flt, gain: gain, mkPan: mkPan, lfo: lfo, brown: brown, white: white };
+
+      /* 1) 저역 물흐름 — 갈색 노이즈 2겹 로우패스 (1kHz 이상 사실상 0) */
+      S.flow = function(cfg){
+        var src = noise(brown);
+        var lp1 = flt('lowpass', cfg.hz, 0.45), lp2 = flt('lowpass', Math.max(180, cfg.hz * 0.72), 0.40);
+        var body = gain(cfg.gain), bodyA = gain(1);
+        src.connect(lp1); lp1.connect(lp2); lp2.connect(body); body.connect(bodyA); bodyA.connect(dest);
+        src.start(0);
+        lfo(0.07, cfg.lfo, bodyA.gain);
+        lfo(0.19, cfg.lfo * 0.45, bodyA.gain);
+        lfo(0.05, cfg.hz * 0.16, lp1.frequency);
+        lfo(0.11, cfg.hz * 0.10, lp2.frequency);
+        if (cfg.gurgle){
+          var lpk = flt('lowpass', cfg.gurgleHz, 0.7), lpk2 = flt('lowpass', cfg.gurgleHz * 0.78, 0.6);
+          var gur = gain(cfg.gurgle), gurA = gain(1);
+          var src2 = noise(brown);
+          src2.connect(lpk); lpk.connect(lpk2); lpk2.connect(gur); gur.connect(gurA); gurA.connect(dest);
+          src2.start(0);
+          lfo(0.31, 0.5, gurA.gain);
+          lfo(0.83, 0.22, gurA.gain);
+          lfo(0.37, cfg.gurgleHz * 0.16, lpk.frequency);
         }
-        scheduleDrops();
-      }, wait);
+      };
+      /* 2) 아주 부드러운 저역 바람 (산바람·저녁 미풍·밤바람) */
+      S.wind = function(cfg){
+        var src = noise(brown);
+        var lp1 = flt('lowpass', cfg.hz, 0.42), lp2 = flt('lowpass', Math.max(150, cfg.hz * 0.68), 0.36);
+        var body = gain(cfg.gain), bodyA = gain(1);
+        src.connect(lp1); lp1.connect(lp2); lp2.connect(body); body.connect(bodyA); bodyA.connect(dest);
+        src.start(0);
+        lfo(0.055, cfg.lfo, bodyA.gain);       // 아주 느린 산들바람의 숨결
+        lfo(0.13, cfg.lfo * 0.42, bodyA.gain);
+        lfo(0.04, cfg.hz * 0.22, lp1.frequency);
+        lfo(0.09, cfg.hz * 0.12, lp2.frequency);
+      };
+      /* 3) 계곡 폭포 물소리 — 낮고 따뜻한 물벽 + 아주 여린 (역시 로우패스) 물보라 */
+      S.falls = function(cfg){
+        var src = noise(brown);
+        var lp1 = flt('lowpass', cfg.hz, 0.5), lp2 = flt('lowpass', cfg.hz * 0.72, 0.4);
+        var body = gain(cfg.gain), bodyA = gain(1);
+        src.connect(lp1); lp1.connect(lp2); lp2.connect(body); body.connect(bodyA); bodyA.connect(dest);
+        src.start(0);
+        lfo(0.22, cfg.lfo, bodyA.gain);
+        lfo(0.57, cfg.lfo * 0.5, bodyA.gain);
+        lfo(0.13, cfg.hz * 0.12, lp1.frequency);
+        var sp = noise(brown);
+        var lps = flt('lowpass', Math.min(1100, cfg.hz * 1.6), 0.55);
+        var sg = gain(cfg.gain * 0.40), sgA = gain(1);
+        sp.connect(lps); lps.connect(sg); sg.connect(sgA); sgA.connect(dest);
+        sp.start(0);
+        lfo(0.41, 0.4, sgA.gain);
+        lfo(0.97, 0.2, sgA.gain);
+      };
+      /* 4) 파도 — 느린 주기로 밀려왔다 잦아드는 저역 물결 + 아주 옅은 포말 (모두 로우패스) */
+      S.wave = function(cfg, durationSec){
+        function mk(hz1, hz2, curve, peak){
+          var src = noise(brown);
+          var lp1 = flt('lowpass', hz1, 0.45), lp2 = flt('lowpass', hz2, 0.4);
+          var g = gain(0);
+          src.connect(lp1); lp1.connect(lp2); lp2.connect(g); g.connect(dest);
+          src.start(0);
+          return { g: g, curve: curve, peak: peak };
+        }
+        var N = 64, cm = new Float32Array(N), cf = new Float32Array(N);
+        for (var i = 0; i < N; i++){
+          var x = i / (N - 1);
+          var v = Math.pow(Math.sin(Math.PI * Math.pow(x, 0.82)), 2.2);
+          cm[i] = Math.max(0.0001, cfg.gain * v);
+          var xf = Math.min(1, Math.max(0, (x - 0.07) / 0.93));
+          var vf = Math.pow(Math.sin(Math.PI * Math.pow(xf, 0.9)), 3.0);
+          cf[i] = Math.max(0.0001, cfg.gain * (cfg.foam != null ? cfg.foam : 0.38) * vf);
+        }
+        var main = mk(cfg.hz, cfg.hz * 0.68, cm, cfg.gain);
+        var foam = mk(Math.min(1000, cfg.hz * 1.7), cfg.hz * 1.05, cf, cfg.gain * 0.38);
+        var period = cfg.period || 6.4, t0 = 0.3;
+        var cycles = Math.ceil((durationSec - t0 + period) / period);
+        for (var k = 0; k < cycles; k++){
+          var ts = t0 + k * period;
+          if (ts > durationSec - 0.6) break;
+          try { main.g.gain.setValueAtTime(0.0001, ts); main.g.gain.setValueCurveAtTime(cm, ts, period); } catch (e) {}
+          try { foam.g.gain.setValueAtTime(0.0001, ts + 0.08); foam.g.gain.setValueCurveAtTime(cf, ts + 0.08, period * 0.9); } catch (e) {}
+          waveSwells++;
+        }
+      };
+      /* 5) 처마 빗소리 — 따뜻한 저역 빗자락 + 아주 짧고 여린 빗방울 알갱이 (밴드패스 620~1670Hz, 14~34ms) + 처마 낙수 */
+      S.rain = function(cfg, durationSec){
+        var src = noise(brown);
+        var lp1 = flt('lowpass', cfg.bedHz, 0.45), lp2 = flt('lowpass', cfg.bedHz * 0.7, 0.4);
+        var bed = gain(cfg.bed), bedA = gain(1);
+        src.connect(lp1); lp1.connect(lp2); lp2.connect(bed); bed.connect(bedA); bedA.connect(dest);
+        src.start(0);
+        lfo(0.09, 0.35, bedA.gain);
+        lfo(0.23, 0.16, bedA.gain);
+        var bus = gain(1), busLp = flt('lowpass', 2300, 0.4);
+        bus.connect(busLp); busLp.connect(dest);
+        var t = 0.35;
+        while (t < durationSec - 1.7){
+          var cnt = 1 + (Math.random() < 0.25 ? 1 : 0);
+          for (var j = 0; j < cnt; j++){
+            var dur = 0.014 + Math.random() * 0.020;
+            var f = 620 + Math.random() * 1050;
+            var a = (0.010 + Math.random() * 0.020) * cfg.patter;
+            var pan = (Math.random() * 2 - 1) * 0.7;
+            grainRain(t + j * 0.012, dur, f, a, pan, bus);
+            rainGrains++;
+          }
+          if (Math.random() < cfg.dripChance){
+            var df = 460 + Math.random() * 440, da = 0.026 + Math.random() * 0.02;
+            plink(t + 0.02, df, da, (Math.random() * 2 - 1) * 0.5, 0.07 + Math.random() * 0.05);
+            dropNotes++;
+          }
+          t += 0.026 + Math.random() * 0.045;
+        }
+      };
+      function grainRain(when, dur, freq, ampPeak, panVal, bus){
+        var now = c.currentTime + when;
+        var s = c.createBufferSource(); s.buffer = white;
+        s.loop = true;
+        var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 1.3;
+        var g = c.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(ampPeak, now + dur * 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        var pn = mkPan(panVal);
+        s.connect(bp); bp.connect(g); g.connect(pn); pn.connect(bus);
+        var off = Math.random() * Math.max(0, 0.85);
+        s.start(now, off, dur + 0.03);
+        push(s); push(bp); push(g); push(pn);
+      }
+
+      /* 여린 물방울 / 조약돌 굴림 '톡' — 사인(+아주 옅은 5도 배음) 피치 엔벨로프, 460~1600Hz */
+      function plink(when, f, ampPeak, panVal, dur){
+        var now = c.currentTime + when;
+        dur = dur || (0.09 + Math.random() * 0.11);
+        var o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+        o.type = 'sine'; o2.type = 'sine';
+        var upward = Math.random() < 0.35;
+        o.frequency.setValueAtTime(f, now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(180, f * (upward ? 1.26 : 0.74)), now + dur * 0.55);
+        o.frequency.exponentialRampToValueAtTime(Math.max(160, f * 0.58), now + dur);
+        o2.frequency.setValueAtTime(f * 1.5, now);
+        o2.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5 * (upward ? 1.26 : 0.74)), now + dur * 0.55);
+        o2.frequency.exponentialRampToValueAtTime(Math.max(180, f * 1.5 * 0.58), now + dur);
+        g2.gain.value = 0.045;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(ampPeak, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, ampPeak * 0.35), now + dur * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.06);
+        var pn = mkPan(panVal);
+        o.connect(g); o2.connect(g2); g2.connect(g); g.connect(pn);
+        pn.connect(dry); pn.connect(send);
+        o.start(now); o2.start(now);
+        o.stop(now + dur + 0.12); o2.stop(now + dur + 0.12);
+        push(o); push(o2); push(g); push(g2); push(pn);
+      }
+      S.plink = plink;
+
+      /* 고운 새소리 한 음 — 사인/트라이앵글, 부드러운 어택·릴리즈의 2단 피치 글라이드 */
+      function birdNote(when, f0, f1, f2, dur, ampPeak, wave, panVal){
+        var now = c.currentTime + when;
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = wave;
+        o.frequency.setValueAtTime(f0, now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(200, f1), now + dur * 0.42);
+        o.frequency.exponentialRampToValueAtTime(Math.max(200, f2), now + dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(ampPeak, now + Math.min(0.022, dur * 0.3));
+        g.gain.setValueAtTime(ampPeak * 0.82, now + dur * 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.03);
+        var pn = mkPan(panVal);
+        o.connect(g); g.connect(pn);
+        pn.connect(dry); pn.connect(send);
+        o.start(now); o.stop(now + dur + 0.08);
+        push(o); push(g); push(pn);
+        birdNotes++;
+      }
+      /* 꾀꼬리 플루트 한 음 — 순수 사인 + 아주 옅은 배음 + 잔잔한 비브라토 */
+      function flute(when, f0, f1, f2, dur, ampPeak, panVal, vibDepth){
+        f0 = Math.min(3850, Math.max(300, f0)); f1 = Math.min(3900, Math.max(300, f1)); f2 = Math.min(3850, Math.max(300, f2));
+        var now = c.currentTime + when;
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(Math.max(200, f0), now);
+        o.frequency.exponentialRampToValueAtTime(Math.max(200, f1), now + dur * 0.45);
+        o.frequency.exponentialRampToValueAtTime(Math.max(200, f2), now + dur);
+        if (vibDepth){
+          var vo = c.createOscillator(), vg = c.createGain();
+          vo.type = 'sine'; vo.frequency.value = 5.6; vg.gain.value = vibDepth;
+          vo.connect(vg); vg.connect(o.frequency);
+          vo.start(now + dur * 0.2); vo.stop(now + dur + 0.06);
+          push(vo); push(vg);
+        }
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(ampPeak, now + 0.022);
+        g.gain.setValueAtTime(ampPeak * 0.86, now + dur * 0.62);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.05);
+        var pn = mkPan(panVal);
+        o.connect(g); g.connect(pn);
+        pn.connect(dry); pn.connect(send);
+        o.start(now); o.stop(now + dur + 0.1);
+        push(o); push(g); push(pn);
+        birdNotes++;
+      }
+      S.birdNote = birdNote;
+      S.flute = flute;
+
+      /* 산새 문구 — 기존 5가지 자연스러운 지저귐 (2.2~4.0kHz) */
+      S.songbird = function(when, b, ampScale){
+        var lo = b.lo, hi = b.hi, span = hi - lo;
+        var base = lo + Math.random() * span * 0.62;
+        var pan = (Math.random() * 2 - 1) * 0.42;
+        var w = Math.random() < 0.55 ? 'sine' : 'triangle';
+        var a = b.amp * (ampScale || 1) * (0.62 + Math.random() * 0.5);
+        var kind = Math.floor(Math.random() * 5);
+        var t = when + 0.02;
+        if (kind === 0){
+          birdNote(t, base, base + span * 0.10, base + span * 0.16, 0.085, a * 0.85, w, pan);
+          birdNote(t + 0.14, base + span * 0.05, base + span * 0.17, base + span * 0.22, 0.105, a, w, pan);
+        } else if (kind === 1){
+          birdNote(t, base + span * 0.24, base + span * 0.20, base + span * 0.16, 0.075, a, w, pan);
+          birdNote(t + 0.115, base + span * 0.20, base + span * 0.15, base + span * 0.11, 0.075, a * 0.9, w, pan);
+          birdNote(t + 0.23, base + span * 0.16, base + span * 0.10, base + span * 0.06, 0.09, a * 0.8, w, pan);
+        } else if (kind === 2){
+          for (var i = 0; i < 3; i++) birdNote(t + i * 0.095, base + span * 0.06, base + span * 0.13, base + span * 0.12, 0.055, a * 0.62, w, pan);
+        } else if (kind === 3){
+          birdNote(t, base + span * 0.04, base + span * 0.14, base + span * 0.10, 0.24, a * 0.78, w, pan);
+        } else {
+          birdNote(t, base + span * 0.10, base + span * 0.22, base + span * 0.26, 0.07, a * 0.8, w, pan);
+          birdNote(t + 0.12, base + span * 0.28, base + span * 0.18, base + span * 0.12, 0.095, a * 0.95, w, pan);
+          birdNote(t + 0.30, base + span * 0.06, base + span * 0.16, base + span * 0.20, 0.07, a * 0.7, w, pan);
+        }
+      };
+      /* 꾀꼬리 — 맑고 둥근 황금빛 플루트 휘파람 (2.3~3.9kHz) */
+      S.oriole = function(when, b, ampScale){
+        var lo = b.lo, hi = b.hi;
+        var base = Math.min(3400, lo + Math.random() * Math.max(120, (hi - lo) * 0.55));
+        var amp = b.amp * (ampScale || 1) * (0.72 + Math.random() * 0.38);
+        var pan = (Math.random() * 2 - 1) * 0.45;
+        var vib = base * 0.0065;
+        var kind = Math.floor(Math.random() * 3);
+        var t = when + 0.02;
+        if (kind === 0){          // '휘-오-리-오' 4음
+          flute(t, base * 0.94, base * 1.05, base * 1.02, 0.15, amp * 0.85, pan, vib); t += 0.175;
+          flute(t, base * 1.16, base * 1.25, base * 1.22, 0.13, amp, pan, vib); t += 0.16;
+          flute(t, base * 1.10, base * 1.14, base * 1.06, 0.15, amp * 0.9, pan, vib); t += 0.175;
+          flute(t, base * 1.00, base * 0.96, base * 0.91, 0.23, amp * 0.82, pan, vib);
+        } else if (kind === 1){   // 상승하는 4음 플루트
+          flute(t, base, base * 1.03, base * 1.02, 0.11, amp * 0.8, pan, vib); t += 0.13;
+          flute(t, base * 1.10, base * 1.13, base * 1.12, 0.11, amp * 0.88, pan, vib); t += 0.13;
+          flute(t, base * 1.24, base * 1.27, base * 1.25, 0.11, amp * 0.94, pan, vib); t += 0.13;
+          flute(t, base * 1.38, base * 1.42, base * 1.36, 0.22, amp, pan, vib);
+        } else {                  // 내려앉는 3음
+          flute(t, base * 1.26, base * 1.30, base * 1.24, 0.13, amp * 0.95, pan, vib); t += 0.15;
+          flute(t, base * 1.12, base * 1.14, base * 1.08, 0.13, amp * 0.9, pan, vib); t += 0.15;
+          flute(t, base * 0.98, base * 0.93, base * 0.88, 0.26, amp * 0.82, pan, vib);
+        }
+      };
+      /* 갈매기 — 길게 내려앉는 '끼이-옷' 2~3번 */
+      S.gull = function(when, b, ampScale){
+        var n = 2 + Math.floor(Math.random() * 2);
+        var f = (b.lo + Math.random() * (b.hi - b.lo));
+        var pan = (Math.random() * 2 - 1) * 0.5;
+        var amp = b.amp * (ampScale || 1) * (0.7 + Math.random() * 0.35);
+        var t = when + 0.02;
+        for (var i = 0; i < n; i++){
+          var fi = f * (1.02 + (i ? 0.06 + Math.random() * 0.06 : 0));
+          var dur = 0.30 + Math.random() * 0.08;
+          var now = c.currentTime + t;
+          var o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+          o.type = 'triangle'; o2.type = 'sine';
+          o.frequency.setValueAtTime(fi * 0.92, now);
+          o.frequency.exponentialRampToValueAtTime(fi * 1.14, now + dur * 0.28);
+          o.frequency.exponentialRampToValueAtTime(fi * 0.72, now + dur);
+          o2.frequency.setValueAtTime(fi * 0.5, now);
+          o2.frequency.exponentialRampToValueAtTime(fi * 0.38, now + dur);
+          g2.gain.value = 0.30;
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(amp * (i ? 0.78 : 1), now + 0.035);
+          g.gain.setValueAtTime(amp * (i ? 0.7 : 0.9), now + dur * 0.55);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.04);
+          var pn = mkPan(pan);
+          o.connect(g); o2.connect(g2); g2.connect(g); g.connect(pn);
+          pn.connect(dry); pn.connect(send);
+          o.start(now); o2.start(now); o.stop(now + dur + 0.1); o2.stop(now + dur + 0.1);
+          push(o); push(o2); push(g); push(g2); push(pn);
+          birdNotes++;
+          t += dur + 0.14 + Math.random() * 0.12;
+        }
+      };
+      return S;
     }
 
-    /* 고운 새소리 한 음 — 사인/트라이앵글, 부드러운 어택·릴리즈의 2단 피치 글라이드 (2.2~4.2kHz) */
-    function birdNote(f0, f1, f2, dur, ampPeak, wave, panVal, when){
-      var c = ctx(); if (!c || !space) return;
-      var t0 = c.currentTime + when;
-      var o = c.createOscillator(), g = c.createGain();
-      o.type = wave;
-      o.frequency.setValueAtTime(f0, t0);
-      o.frequency.exponentialRampToValueAtTime(Math.max(200, f1), t0 + dur * 0.42);
-      o.frequency.exponentialRampToValueAtTime(Math.max(200, f2), t0 + dur);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(ampPeak, t0 + Math.min(0.022, dur * 0.3));
-      g.gain.setValueAtTime(ampPeak * 0.82, t0 + dur * 0.6);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
-      var pn = panner(panVal);
-      o.connect(g); g.connect(pn);
-      pn.connect(space.dry); pn.connect(space.send);
-      o.start(t0); o.stop(t0 + dur + 0.08);
-      birdNotes++;
-      setTimeout(function(){ try { o.disconnect(); g.disconnect(); pn.disconnect(); } catch (e) {} }, (when + dur + 0.4) * 1000);
-    }
-    function birdPhrase(){
-      var p = P(), c = ctx(); if (!c) return;
-      birdLog.push(Math.round(performance.now()));
+    /* ── 타임라인: 8초 동안의 물방울·새·빗방울·파도를 시작 시점에 한꺼번에 예약 (실시간/오프라인 공용) ── */
+    function birdPhraseAt(S, p, when, scale){
+      var b = p.birds; if (!b) return;
+      birdLog.push(Math.round(when * 1000));
       if (birdLog.length > 40) birdLog.shift();
-      var lo = p.birdLo, hi = p.birdHi, span = hi - lo;
-      var base = lo + Math.random() * span * 0.62;
-      var pan = (Math.random() * 2 - 1) * 0.42;
-      var w = Math.random() < 0.55 ? 'sine' : 'triangle';
-      var a = p.birdAmp * (0.62 + Math.random() * 0.5);
-      var kind = Math.floor(Math.random() * 5);
-      var t = 0.02;
-      if (kind === 0){            // 두 마디로 부드럽게 올라가는 '삐-비'
-        birdNote(base, base + span * 0.10, base + span * 0.16, 0.085, a * 0.85, w, pan, t);
-        birdNote(base + span * 0.05, base + span * 0.17, base + span * 0.22, 0.105, a, w, pan, t + 0.14);
-      } else if (kind === 1){     // 세 마디로 내려앉는 '삐비빅'
-        birdNote(base + span * 0.24, base + span * 0.20, base + span * 0.16, 0.075, a, w, pan, t);
-        birdNote(base + span * 0.20, base + span * 0.15, base + span * 0.11, 0.075, a * 0.9, w, pan, t + 0.115);
-        birdNote(base + span * 0.16, base + span * 0.10, base + span * 0.06, 0.09, a * 0.8, w, pan, t + 0.23);
-      } else if (kind === 2){     // 짧고 여린 트릴
-        for (var i = 0; i < 3; i++){
-          birdNote(base + span * 0.06, base + span * 0.13, base + span * 0.12, 0.055, a * 0.62, w, pan, t + i * 0.095);
-        }
-      } else if (kind === 3){     // 길게 흐르는 고운 휘파람
-        birdNote(base + span * 0.04, base + span * 0.14, base + span * 0.10, 0.24, a * 0.78, w, pan, t);
-      } else {                    // 서로 다른 방향으로 어우러지는 세 마디
-        birdNote(base + span * 0.10, base + span * 0.22, base + span * 0.26, 0.07, a * 0.8, w, pan, t);
-        birdNote(base + span * 0.28, base + span * 0.18, base + span * 0.12, 0.095, a * 0.95, w, pan, t + 0.12);
-        birdNote(base + span * 0.06, base + span * 0.16, base + span * 0.20, 0.07, a * 0.7, w, pan, t + 0.3);
+      var r = Math.random();
+      if (b.mode === 'gull'){ S.gull(when, b, scale || 1); return; }
+      if (b.mode === 'sparse'){
+        if (r < 0.5) S.songbird(when, b, (scale || 1) * 0.55);
+        return;
       }
+      if (b.mode === 'oriole'){
+        if (r < (b.oriole || 0.6)) S.oriole(when, b, scale || 1);
+        else S.songbird(when, b, (scale || 1) * 0.5);
+        return;
+      }
+      // mixed
+      if (r < (b.oriole || 0.4)) S.oriole(when, b, scale || 1);
+      else S.songbird(when, b, scale || 1);
     }
-    function scheduleBirds(){
-      if (birdTimer) clearTimeout(birdTimer);
-      birdTimer = 0;
-      if (!active) return;
-      var p = P();
-      var wait = p.birdMin + Math.random() * (p.birdMax - p.birdMin);   // 약 1.2~2.6초 간격으로 자연스럽게
-      birdTimer = setTimeout(function(){
-        if (!active || !actx) return;
-        birdPhrase();
-        if (Math.random() < 0.25) setTimeout(function(){ if (active) birdPhrase(); }, 380 + Math.random() * 320);
-        scheduleBirds();
-      }, wait);
+    function buildTimeline(S, p, durationSec){
+      if (p.flow) S.flow(p.flow);
+      if (p.wind) S.wind(p.wind);
+      if (p.falls) S.falls(p.falls);
+      if (p.wave) S.wave(p.wave, durationSec);
+      if (p.rain) S.rain(p.rain, durationSec);
+      // 물방울
+      if (p.drops){
+        var d = p.drops, t = 0.45 + Math.random() * 0.35;
+        while (t < durationSec - 1.9){
+          var f = d.lo + Math.random() * (d.hi - d.lo);
+          var a = d.amp * (0.55 + Math.random() * 0.6);
+          S.plink(t, f, a, (Math.random() * 2 - 1) * 0.55);
+          dropNotes++;
+          if (Math.random() < 0.16){
+            S.plink(t + 0.09 + Math.random() * 0.12, Math.min(d.hi, f * 1.22), a * 0.66, (Math.random() * 2 - 1) * 0.55);
+            dropNotes++;
+          }
+          t += (d.min + Math.random() * (d.max - d.min)) / 1000;
+        }
+      }
+      // 새소리
+      if (p.birds && p.birds.mode !== 'none'){
+        var bt = 0.55 + Math.random() * 0.4;
+        while (bt < durationSec - 2.2){
+          birdPhraseAt(S, p, bt, 1);
+          if (Math.random() < 0.22) birdPhraseAt(S, p, bt + 0.38 + Math.random() * 0.32, 0.78);
+          bt += (p.birds.min + Math.random() * (p.birds.max - p.birds.min)) / 1000;
+        }
+      }
     }
 
     function cleanup(){
-      clearTimeout(endTimer); clearTimeout(dropTimer); clearTimeout(birdTimer);
-      endTimer = 0; dropTimer = 0; birdTimer = 0;
-      for (var i = 0; i < graph.length; i++){
-        try { if (graph[i].stop) graph[i].stop(); } catch (e) {}
-        try { graph[i].disconnect(); } catch (e) {}
+      for (var i = 0; i < (scene ? scene.nodes.length : 0); i++){
+        var nd = scene.nodes[i];
+        try { if (nd.stop) nd.stop(0); } catch (e) {}
+        try { nd.disconnect(); } catch (e) {}
       }
-      graph = [];
-      if (master) { try { master.disconnect(); } catch (e) {} master = null; }
-      space = null;
+      scene = null;
       active = false; ducked = false; stopAtMs = 0;
     }
+
     function applySchedule(){
       if (!active || !master || !actx) return;
       var now = actx.currentTime;
@@ -3365,12 +3996,16 @@
         }
       } catch (e) {}
     }
+
+    var endTimer = 0;
     function start(workId, opts){
       opts = opts || {};
       cleanup();
+      clearTimeout(endTimer); endTimer = 0;
       var c = ctx(); if (!c) return;
       if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
       profile = NATURE_PROFILES[workId] ? workId : 'p1';
+      var p = P();
       master = c.createGain();
       master.gain.value = 0.0001;
       if (!analyser){
@@ -3393,24 +4028,16 @@
       fadeEndMs = Math.min(fadeEndMs, stopAtMs);
       active = true;
       startedMs = performance.now();
-      birdLog = []; birdNotes = 0; dropNotes = 0;
-      buildSpace(c);
-      buildFlow();
-      scheduleDrops();
-      // 첫 새소리는 페이드인이 끝나갈 무렵(0.55~1.0초)에 조용히 — 이후 약 1.2~2.6초 간격으로 자연스럽게
-      birdTimer = setTimeout(function(){
-        if (!active || !actx) return;
-        birdPhrase();
-        scheduleBirds();
-      }, 550 + Math.random() * 450);
+      birdLog = []; birdNotes = 0; dropNotes = 0; rainGrains = 0; waveSwells = 0;
+      scene = makeScene(c, master, false);
+      buildTimeline(scene, p, stopAtMs / 1000);
       applySchedule();
       endTimer = setTimeout(function(){ if (active) cleanup(); }, stopAtMs);
     }
     function stop(){
-      if (!active) { if (graph.length || master) cleanup(); return; }
+      clearTimeout(endTimer); endTimer = 0;
+      if (!active) { if (scene) cleanup(); return; }
       active = false;
-      clearTimeout(dropTimer); clearTimeout(birdTimer); clearTimeout(endTimer);
-      dropTimer = 0; birdTimer = 0; endTimer = 0;
       if (master && actx) {
         try {
           var now = actx.currentTime;
@@ -3419,7 +4046,7 @@
           master.gain.linearRampToValueAtTime(0.0001, now + 0.1);
         } catch (e) {}
       }
-      endTimer = setTimeout(cleanup, 160);
+      endTimer = setTimeout(function(){ cleanup(); }, 160);
     }
     function tickElapsed(ms){
       if (active && stopAtMs && ms >= stopAtMs) cleanup();
@@ -3457,13 +4084,95 @@
         level: +level().toFixed(5),
         stopAtMs: stopAtMs, ducked: ducked, ctx: actx ? actx.state : 'none',
         fadeInMs: FADE_IN_MS, fadeStartMs: fadeStartMs, fadeEndMs: fadeEndMs,
-        bandLowDb: bandDb(80, 1000), bandMidDb: bandDb(1000, 2000), bandHighDb: bandDb(2000, 5200),
-        birdNotes: birdNotes, dropNotes: dropNotes, birdLog: birdLog.slice(),
-        design: 'gentle-lowpassed-flow + droplet-plinks + songbird-chirps (no broadband wind noise layer)'
+        bandLowDb: bandDb(80, 500), bandMidDb: bandDb(500, 1500), bandHighDb: bandDb(2000, 5200),
+        birdNotes: birdNotes, dropNotes: dropNotes, rainGrains: rainGrains, waveSwells: waveSwells,
+        birdLog: birdLog.slice(),
+        design: 'low-passed brown-noise flow/wind/wave/rain-bed + droplet plinks + oriole flute & songbird & gull + soft rain grains (no broadband high-freq wind hiss)'
       };
     }
+
+    /* ── 오프라인 렌더 분석: 같은 그래프를 OfflineAudioContext로 렌더해 주파수 대역(저/중/고/공기) 에너지를 계산 ── */
+    function analyseBuffer(buf){
+      var sr = buf.sampleRate, n = buf.length;
+      var ch0 = buf.getChannelData(0), ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : ch0;
+      var mono = new Float32Array(n), peak = 0, ss = 0;
+      for (var i = 0; i < n; i++){ var v = (ch0[i] + ch1[i]) * 0.5; mono[i] = v; if (Math.abs(v) > peak) peak = Math.abs(v); ss += v * v; }
+      var rms = Math.sqrt(ss / n);
+      var N = 4096, half = N / 2;
+      var re = new Float64Array(N), im = new Float64Array(N);
+      var bands = { low: 0, mid: 0, high: 0, air: 0 };
+      var frames = Math.max(1, Math.floor((n - N) / half) + 1);
+      var centroidNum = 0, centroidDen = 0;
+      function fft(){
+        var j = 0, i2, k, tmp;
+        for (i2 = 1; i2 < N; i2++){
+          var bit = N >> 1;
+          for (; j & bit; bit >>= 1) j ^= bit;
+          j ^= bit;
+          if (i2 < j){ tmp = re[i2]; re[i2] = re[j]; re[j] = tmp; tmp = im[i2]; im[i2] = im[j]; im[j] = tmp; }
+        }
+        for (var len = 2; len <= N; len <<= 1){
+          var ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+          for (i2 = 0; i2 < N; i2 += len){
+            var cr = 1, ci = 0;
+            for (k = 0; k < len / 2; k++){
+              var ur = re[i2 + k], ui = im[i2 + k];
+              var vr = re[i2 + k + len / 2] * cr - im[i2 + k + len / 2] * ci;
+              var vi = re[i2 + k + len / 2] * ci + im[i2 + k + len / 2] * cr;
+              re[i2 + k] = ur + vr; im[i2 + k] = ui + vi;
+              re[i2 + k + len / 2] = ur - vr; im[i2 + k + len / 2] = ui - vi;
+              var ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+            }
+          }
+        }
+      }
+      for (var fr = 0; fr < frames; fr++){
+        var off = fr * half;
+        for (var q = 0; q < N; q++){
+          var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * q / (N - 1));
+          re[q] = mono[off + q] * w; im[q] = 0;
+        }
+        fft();
+        for (var k2 = 1; k2 < N / 2; k2++){
+          var f = k2 * sr / N;              // 0 ~ 22050Hz (4096 @44.1k → 10.77Hz/bin)
+          var p2 = re[k2] * re[k2] + im[k2] * im[k2];
+          if (f >= 40 && f < 500) bands.low += p2;
+          else if (f >= 500 && f < 1500) bands.mid += p2;
+          else if (f >=1500 && f < 4000) bands.high += p2;
+          else if (f >= 4000 && f <= 12000) bands.air += p2;
+          centroidNum += f * p2; centroidDen += p2;
+        }
+      }
+      function db(x){ return +(10 * Math.log10(x / frames + 1e-20)).toFixed(2); }
+      var out = { sampleRate: sr, seconds: +(n / sr).toFixed(2), peak: +peak.toFixed(4), rms: +rms.toFixed(5),
+        bandDb: { low: db(bands.low), mid: db(bands.mid), high: db(bands.high), air: db(bands.air) },
+        centroidHz: centroidDen ? Math.round(centroidNum / centroidDen) : 0 };
+      out.highRelLowDb = +(out.bandDb.high - out.bandDb.low).toFixed(2);    // 1.5~4kHz 대비 저역
+      out.airRelLowDb = +(out.bandDb.air - out.bandDb.low).toFixed(2);      // 4~12kHz(히스 영역) 대비 저역
+      return out;
+    }
+    function offlineRender(workId, seconds){
+      var C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!C) return Promise.reject(new Error('OfflineAudioContext unavailable'));
+      var sr = 44100, secs = seconds || 8;
+      var oc = new C(2, Math.floor(sr * secs), sr);
+      var p = NATURE_PROFILES[workId] || NATURE_PROFILES.p1;
+      var m = oc.createGain(); m.gain.value = p.master; m.connect(oc.destination);
+      birdLog = []; birdNotes = 0; dropNotes = 0; rainGrains = 0; waveSwells = 0;
+      waveSwells = 0;
+      var S = makeScene(oc, m, true);
+      buildTimeline(S, p, secs);
+      var stat = { work: workId, label: p.label, birdNotes: birdNotes, dropNotes: dropNotes, rainGrains: rainGrains, waveSwells: waveSwells };
+      return oc.startRendering().then(function(buf){
+        var r = analyseBuffer(buf);
+        r.work = workId; r.label = p.label; r.events = stat;
+        return r;
+      });
+    }
+
     return { unlock: unlock, start: start, stop: stop, tickElapsed: tickElapsed, setMuted: setMuted, toggleMute: toggleMute,
-             isMuted: isMuted, isActive: isActive, labelFor: labelFor, getState: getState };
+             isMuted: isMuted, isActive: isActive, labelFor: labelFor, getState: getState, offlineRender: offlineRender,
+             profileIds: Object.keys(NATURE_PROFILES) };
   })();
 
   /* ══════════════════════ 하늘에서 바람 타고 내리는 작은 7색 무지개 꽃비 (수채화 번짐 직전) ══════════════════════ */
@@ -3632,6 +4341,809 @@
     ctx.globalAlpha = 1;
   }
 
+  /* ══════════════════════ 랜덤 오프닝 연출 + 살아 있는 앰비언트 (Canvas 2D · 외부 영상/에셋 0) ══════════════════════
+     사용자가 뽑은 8가지 연출(새 떼 · 꽃잎 바람 · 먼지 · 섬광/햇살 · 별빛 · 물안개 · 윤슬 · 운무)을 뼈대로,
+     계절감 있는 벚꽃잎 · 단풍·은행잎 · 눈송이 · 잔눈발, 황금 빛줄기 변형까지 한 풀(pool)로 묶었다.
+     · 오프닝(번짐 시작 8초): 매번 하나가 무작위로 뽑혀 흩날린 뒤 수채화 번짐에 자리를 내주고 사라진다(눈·꽃잎 모두 여기서 끝).
+     · 앰비언트(완성 액자): 작품별로 허락된 것만 조용히 남는다 — p1·p23·p52는 원판 앰비언트 그대로,
+       새 작품은 먼지 · 물안개 · 윤슬 · 별빛(밤/새벽/호롱불) · p121만 잔잔한 눈송이. */
+  var FX_LABELS = {
+    petals: '7색 꽃잎 바람', sakura: '벚꽃잎', autumn: '단풍·은행잎', snow: '눈송이', snow_big: '함박눈', snow_flurry: '잔눈발',
+    birds: '새 떼', sunburst: '햇살 섬광', godrays: '황금 빛줄기', mist_veil: '안개·운무', starlight: '별빛',
+    dust: '먼지', water_mist: '물안개', shimmer: '윤슬'
+  };
+  var OPENING_POOL = ['petals', 'sakura', 'autumn', 'snow', 'snow_big', 'snow_flurry', 'birds', 'sunburst', 'godrays', 'mist_veil', 'starlight'];
+  var fxState = { opening: 'petals', ambient: [], seed: 1, label: '' };
+  var openingData = null;
+  var fxPendingRoll = null;     // 봉투 화면 🎲 버튼으로 미리 뽑아 둔 연출(다음 번짐에서 한 번만 사용)
+  var fxQueryForced = null;     // ?fx=birds&amb=dust,shimmer 같은 검증·고정용
+
+  function ambientAllowedFor(id){
+    var w = WORKS[id] || WORKS.p1;
+    if (id === 'p1') return ['dust', 'water_mist', 'shimmer'];
+    if (id === 'p23') return ['water_mist', 'shimmer'];
+    if (id === 'p52') return ['dust'];
+    var a = w.ambient || {}, out = [];
+    if (a.dust) out.push('dust');
+    if (a.mist) out.push('water_mist');
+    if (a.shimmer) out.push('shimmer');
+    if (a.stars) out.push('starlight');
+    return out;
+  }
+  function fxLabel(open, amb){
+    var rest = (amb || []).slice();
+    if (open === 'starlight') rest = rest.filter(function(a){ return a !== 'starlight'; });   // 별빛 오프닝과 겹치면 한 번만
+    return '✦ ' + (FX_LABELS[open] || open) + (rest.length ? ' · ' + rest.map(function(a){ return FX_LABELS[a] || a; }).join('·') : '');
+  }
+  function rollFx(workId, forcedOpening, forcedAmbient){
+    var allowed = ambientAllowedFor(workId);
+    var open = (forcedOpening && FX_LABELS[forcedOpening] && forcedOpening !== 'dust' && forcedOpening !== 'water_mist' && forcedOpening !== 'shimmer') ? forcedOpening : OPENING_POOL[Math.floor(Math.random() * OPENING_POOL.length)];
+    var amb;
+    if (forcedAmbient && forcedAmbient.length){
+      amb = forcedAmbient.filter(function(x){ return allowed.indexOf(x) >= 0; });
+      if (!amb.length) amb = allowed.slice();
+    } else if (workId === 'p1' || workId === 'p23' || workId === 'p52'){
+      amb = allowed.slice();     // 원작 앰비언트는 그대로 보존
+    } else {
+      amb = allowed.filter(function(){ return Math.random() < 0.82; });
+      if (!amb.length) amb = allowed.slice();
+      for (var i = amb.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = amb[i]; amb[i] = amb[j]; amb[j] = t; }
+    }
+    fxState = { opening: open, ambient: amb, seed: (Math.random() * 1e9) | 0, label: fxLabel(open, amb) };
+    return fxState;
+  }
+  function applyFxLabel(){
+    var el = $('stageFxLabel');
+    if (el) el.textContent = fxState.label;
+  }
+
+  /* ── 스프라이트(한 번만 구워 drawImage로 가볍게) ── */
+  function spriteCanvas(size, draw){
+    var cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+    var c = cv.getContext('2d'); c.translate(size / 2, size / 2); draw(c, size);
+    return cv;
+  }
+  var snowSprites = null;
+  function buildSnowSprites(){
+    var mk = function(r, blur, a){
+      return spriteCanvas(96, function(c){
+        try { c.filter = 'blur(' + blur + 'px)'; } catch (e) {}
+        var g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+        g.addColorStop(0, 'rgba(255,255,255,' + a + ')');
+        g.addColorStop(0.42, 'rgba(252,254,255,' + (a * 0.94) + ')');
+        g.addColorStop(0.70, 'rgba(206,222,244,' + (a * 0.68) + ')');   // 밝은 화선지 위에서도 윤곽이 보이는 옅은 푸른 기
+        g.addColorStop(0.88, 'rgba(164,186,222,' + (a * 0.32) + ')');
+        g.addColorStop(1, 'rgba(160,182,220,0)');
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill();
+      });
+    };
+    return [ { spr: mk(19, 0, 0.96), r: 19 }, { spr: mk(26, 1.4, 0.86), r: 26 }, { spr: mk(34, 3.6, 0.70), r: 34 } ];
+  }
+  var sakuraSprites = null;
+  function buildSakuraSprites(){
+    var pal = [
+      ['#f7c9d4', '#f0a3b6', '#fde6ea', '#d68098'],
+      ['#f9d6dd', '#f3b3c2', '#fff0f2', '#db94a7'],
+      ['#f4bccb', '#e98ea7', '#fbdde4', '#c96e89'],
+      ['#fbe3e8', '#f6c4cf', '#fff5f6', '#e0a1b0']
+    ];
+    var arr = [], R = 52, size = 128;
+    for (var f = 0; f < pal.length; f++){
+      for (var v = 0; v < 2; v++){
+        var p = pal[f];
+        var cv = spriteCanvas(size, function(c){
+          var main = p[v], deep = p[3 - v], light = p[2];
+          c.scale(1, 1.06);
+          var g = c.createRadialGradient(0, R * 0.14, R * 0.04, 0, 0, R * 1.08);
+          g.addColorStop(0, hexToRgba(light, 0.96));
+          g.addColorStop(0.45, hexToRgba(main, 0.88));
+          g.addColorStop(0.82, hexToRgba(deep, 0.68));
+          g.addColorStop(1, hexToRgba(deep, 0.30));
+          c.fillStyle = g;
+          petalPath(c, R); c.fill();
+          c.save();
+          c.scale(0.62, 0.66); c.translate(0, R * 0.14);
+          var g2 = c.createRadialGradient(0, 0, R * 0.05, 0, 0, R * 0.9);
+          g2.addColorStop(0, hexToRgba(light, 0.62));
+          g2.addColorStop(0.65, hexToRgba(main, 0.26));
+          g2.addColorStop(1, hexToRgba(main, 0));
+          c.fillStyle = g2;
+          petalPath(c, R); c.fill();
+          c.restore();
+          // 꽃잎 끝 살짝 갈라진 결
+          c.strokeStyle = hexToRgba(deep, 0.36);
+          c.lineWidth = 1.8; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(0, -R * 0.22); c.lineTo(0, -R * 0.80); c.stroke();
+          c.strokeStyle = hexToRgba(deep, 0.30); c.lineWidth = 2.0;
+          petalPath(c, R * 0.98); c.stroke();
+        });
+        arr.push(cv);
+        var fv = spriteCanvas(size, function(c){ try { c.filter = 'blur(1.8px)'; } catch (e) {} c.globalAlpha = 0.82; c.drawImage(cv, -size / 2, -size / 2); });
+        arr.push(fv);
+      }
+    }
+    return arr;
+  }
+  function maplePath(c, R){
+    var pts = [[0, -1.0], [0.18, -0.50], [0.52, -0.74], [0.46, -0.26], [0.94, -0.30], [0.58, 0.06], [0.80, 0.44], [0.32, 0.34], [0.17, 0.80], [0, 0.56],
+               [-0.17, 0.80], [-0.32, 0.34], [-0.80, 0.44], [-0.58, 0.06], [-0.94, -0.30], [-0.46, -0.26], [-0.52, -0.74], [-0.18, -0.50]];
+    c.beginPath();
+    for (var i = 0; i < pts.length; i++){
+      var x = pts[i][0] * R, y = pts[i][1] * R;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.closePath();
+  }
+  function ginkgoPath(c, R){
+    c.beginPath();
+    c.moveTo(0, R * 0.62);
+    c.quadraticCurveTo(-R * 0.80, R * 0.12, -R * 0.86, -R * 0.44);
+    c.quadraticCurveTo(-R * 0.52, -R * 0.94, -R * 0.07, -R * 0.80);
+    c.lineTo(0, -R * 0.58);                              // 가운데 살짝 갈라진 노치
+    c.lineTo(R * 0.07, -R * 0.80);
+    c.quadraticCurveTo(R * 0.52, -R * 0.94, R * 0.86, -R * 0.44);
+    c.quadraticCurveTo(R * 0.80, R * 0.12, 0, R * 0.62);
+    c.closePath();
+  }
+  var autumnSprites = null;
+  function buildAutumnSprites(){
+    if (autumnSprites) return autumnSprites;
+    var arr = [], size = 128, R = 46;
+    var maplePal = [['#d9652e', '#a8321e', '#f0a04a'], ['#e07a2e', '#b4421f', '#f6b660'], ['#c9472a', '#93251c', '#e88a4a'], ['#d99b2b', '#b06f1f', '#f2c25a'], ['#c2552e', '#8e2c1c', '#eaa25c']];
+    var ginkgoPal = [['#e8b93c', '#c28e22', '#f7dd7a'], ['#f0cf5a', '#cfa22c', '#fbea9e'], ['#dda832', '#b07a1e', '#f0d06a']];
+    var mkLeaf = function(pathFn, pal, stem){
+      var cv = spriteCanvas(size, function(c){
+        c.rotate(-0.25);
+        c.lineWidth = 3.4; c.strokeStyle = pal[1]; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(0, R * 0.5); c.lineTo(0, R * 1.12); c.stroke();
+        var g = c.createRadialGradient(-R * 0.1, -R * 0.15, R * 0.05, 0, 0, R * 1.05);
+        g.addColorStop(0, hexToRgba(pal[2], 0.98));
+        g.addColorStop(0.55, hexToRgba(pal[0], 0.94));
+        g.addColorStop(1, hexToRgba(pal[1], 0.86));
+        c.fillStyle = g; pathFn(c, R); c.fill();
+        c.strokeStyle = hexToRgba(pal[1], 0.55); c.lineWidth = 1.6;
+        pathFn(c, R * 0.97); c.stroke();
+        // 잎맥
+        c.strokeStyle = hexToRgba(pal[1], 0.55); c.lineWidth = 1.5;
+        if (stem === 'maple'){
+          for (var a = -2; a <= 2; a++){ c.beginPath(); c.moveTo(0, R * 0.5); c.lineTo(Math.sin(a * 0.62) * R * 0.72, -Math.cos(a * 0.62) * R * 0.72); c.stroke(); }
+        } else {
+          for (var b = -2; b <= 2; b++){ c.beginPath(); c.moveTo(0, R * 0.5); c.lineTo(Math.sin(b * 0.33) * R * 0.78, R * 0.5 - Math.cos(b * 0.33) * R * 1.16); c.stroke(); }
+        }
+      });
+      arr.push(cv);
+      var fv = spriteCanvas(size, function(c){ try { c.filter = 'blur(1.8px)'; } catch (e) {} c.globalAlpha = 0.82; c.drawImage(cv, -size / 2, -size / 2); });
+      arr.push(fv);
+      return cv;
+    };
+    for (var i = 0; i < maplePal.length; i++) mkLeaf(maplePath, maplePal[i], 'maple');
+    for (var j = 0; j < ginkgoPal.length; j++) mkLeaf(ginkgoPath, ginkgoPal[j], 'ginkgo');
+    autumnSprites = arr;
+    return arr;
+  }
+  var starSprite = null;
+  function getStarSprite(){
+    if (starSprite) return starSprite;
+    starSprite = spriteCanvas(48, function(c){
+      var g = c.createRadialGradient(0, 0, 0, 0, 0, 22);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.25, 'rgba(255,250,230,0.85)');
+      g.addColorStop(0.6, 'rgba(255,244,210,0.28)');
+      g.addColorStop(1, 'rgba(255,244,210,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(0, 0, 22, 0, Math.PI * 2); c.fill();
+    });
+    return starSprite;
+  }
+
+  /* ── 오프닝 연출 데이터 빌더 ── */
+  function buildOpeningData(kind, seed, workId){
+    var rng = mulberry32(seed | 0);
+    var W = CW, H = CH, d = { kind: kind };
+    if (kind === 'sakura' || kind === 'autumn'){
+      var isSak = kind === 'sakura';
+      var sprites = isSak ? (sakuraSprites || (sakuraSprites = buildSakuraSprites())) : buildAutumnSprites();
+      var count = isSak ? 210 : 100;
+      var list = [];
+      for (var i = 0; i < count; i++){
+        var depth = rng();
+        var spr = sprites[Math.floor(rng() * sprites.length)];
+        var fromLeft = rng() < (isSak ? 0.32 : 0.40);
+        var x0, y0;
+        if (fromLeft){ x0 = -0.18 * W + rng() * 0.16 * W; y0 = -0.10 * H + rng() * 0.42 * H; }
+        else { x0 = -0.08 * W + rng() * 1.0 * W; y0 = -0.22 * H + rng() * 0.2 * H; }
+        list.push({
+          spr: spr, x0: x0, y0: y0,
+          vx: isSak ? (30 + rng() * 52) * (0.7 + depth * 0.5) : (38 + rng() * 64) * (0.7 + depth * 0.5),
+          vy: isSak ? (34 + rng() * 44) * (0.7 + depth * 0.55) : (48 + rng() * 54) * (0.7 + depth * 0.55),
+          delay: Math.pow(rng(), 1.25) * 0.74,
+          sz: (isSak ? (5.6 + rng() * 5.2) : (8.2 + rng() * 7.8)) * (0.84 + depth * 0.42),
+          rot0: rng() * Math.PI * 2,
+          vr: (rng() - 0.5) * (isSak ? 1.9 : 1.5),
+          fx: 0.5 + rng() * 0.9, fph: rng() * Math.PI * 2,
+          famp: (isSak ? 6 + rng() * 12 : 9 + rng() * 16),
+          flutPh: rng() * Math.PI * 2, flutW: 0.7 + rng() * 1.5,
+          a: (isSak ? 0.68 : 0.58 + depth * 0.40) * (0.78 + rng() * 0.3),
+          tumble: isSak ? 0 : 0.55 + rng() * 1.35, tumPh: rng() * Math.PI * 2
+        });
+      }
+      d.list = list;
+      d.sprR = isSak ? 52 : 46;
+      d.outStart = 0.72;
+    } else if (kind === 'snow' || kind === 'snow_big' || kind === 'snow_flurry'){
+      if (!snowSprites) snowSprites = buildSnowSprites();
+      var conf = {
+        snow:        { n: 170, r: [3.0, 7.0], vy: [34, 70], vx: [8, 22], sway: [6, 18], a: [0.64, 0.98], delayMax: 0.52, spr: [0, 1, 2, 2], outStart: 0.74 },
+        snow_big:    { n: 50,  r: [8.5, 19],  vy: [14, 30], vx: [6, 18], sway: [14, 34], a: [0.52, 0.92], delayMax: 0.46, spr: [2, 2, 1], outStart: 0.74 },
+        snow_flurry: { n: 320, r: [1.4, 3.4], vy: [62, 122], vx: [150, 300], sway: [0, 4], a: [0.56, 0.96], delayMax: 0.30, spr: [0, 0, 1], outStart: 0.70 }
+      }[kind];
+      var flakes = [], M = 40;
+      for (var q = 0; q < conf.n; q++){
+        var depth2 = rng();
+        flakes.push({
+          spr: conf.spr[Math.floor(rng() * conf.spr.length)],
+          x0: -M + rng() * (W + M * 2), y0: -M + rng() * (H + M * 2),
+          r: conf.r[0] + rng() * (conf.r[1] - conf.r[0]),
+          vy: conf.vy[0] + rng() * (conf.vy[1] - conf.vy[0]),
+          vx: conf.vx[0] + rng() * (conf.vx[1] - conf.vx[0]),
+          sway: conf.sway[0] + rng() * (conf.sway[1] - conf.sway[0]),
+          sw: 0.45 + rng() * 0.85, ph: rng() * Math.PI * 2,
+          a: conf.a[0] + rng() * (conf.a[1] - conf.a[0]),
+          delay: Math.pow(rng(), 1.2) * conf.delayMax,
+          tw: 0.9 + rng() * 1.3
+        });
+      }
+      d.flakes = flakes; d.mode = kind; d.outStart = conf.outStart; d.M = M;
+    } else if (kind === 'birds'){
+      var flocks = 4, birds = [];
+      for (var f = 0; f < flocks; f++){
+        var y0 = (0.14 + 0.105 * f + rng() * 0.05) * H;
+        var y1 = y0 - (rng() * 0.07 - 0.015) * H;
+        var arc = (rng() * 0.09 - 0.025) * H;
+        var delay = 0.015 + f * 0.075 + rng() * 0.045;
+        var dur = 0.42 + rng() * 0.22;
+        var members = 5 + Math.floor(rng() * 5);
+        var size = 10 + rng() * 5.5;
+        var spacing = 21 + rng() * 12;
+        var phase = rng() * Math.PI * 2, flap = 4.6 + rng() * 2.2, depthB = 0.55 + rng() * 0.4;
+        for (var m = 0; m < members; m++){
+          var side = m === 0 ? 0 : (m % 2 ? 1 : -1), rank = Math.ceil(m / 2);
+          birds.push({
+            delay: delay + rank * 0.016 + rng() * 0.014, dur: dur,
+            offX: -rank * spacing, offY: side * rank * spacing * 0.52,
+            size: size * (0.8 + rng() * 0.3), flap: flap + rng() * 0.9, phase: phase + rng() * 0.6,
+            depth: depthB, y0: y0, y1: y1, arc: arc, wsp: 0.8 + rng() * 0.5
+          });
+        }
+      }
+      birds.push({ delay: 0.24 + rng() * 0.1, dur: 0.5, offX: 0, offY: 0, size: 15, flap: 5.2, phase: 0.6, depth: 0.52, y0: 0.3 * H, y1: 0.23 * H, arc: 0.05 * H, wsp: 1.2 });
+      d.birds = birds;
+    } else if (kind === 'sunburst'){
+      var rays = [];
+      for (var r = 0; r < 16; r++){
+        rays.push({ ang: (r / 16) * Math.PI * 2 + rng() * 0.25, w: 0.022 + rng() * 0.05, a: 0.10 + rng() * 0.20, spin: (rng() - 0.5) * 0.22, ph: rng() * Math.PI * 2 });
+      }
+      d.rays = rays;
+    } else if (kind === 'godrays'){
+      var gd = [];
+      for (var g2 = 0; g2 < 9; g2++){
+        gd.push({
+          ang: 0.92 + rng() * 0.42,                          // 오른쪽 아래로 내리쬐는 대각선
+          w: 34 + rng() * 86, len: Math.hypot(W, H) * (0.85 + rng() * 0.35),
+          off: (g2 / 8 - 0.5) * W * 0.86 + (rng() - 0.5) * 60,
+          a: 0.10 + rng() * 0.16, sway: 18 + rng() * 44, sp: 0.55 + rng() * 0.85, ph: rng() * Math.PI * 2, ph2: rng() * Math.PI * 2
+        });
+      }
+      d.god = gd;
+      var specks = [];
+      for (var s2 = 0; s2 < 34; s2++) specks.push({ x: rng() * W, y: rng() * H, r: 1.0 + rng() * 2.2, vx: 10 + rng() * 20, vy: -(4 + rng() * 10), p: rng() * Math.PI * 2, f: 0.8 + rng() * 1.4 });
+      d.specks = specks;
+    } else if (kind === 'mist_veil'){
+      var bill = [];
+      for (var b = 0; b < 18; b++){
+        bill.push({ x: rng() * 1.35 - 0.1, y: 0.04 + rng() * 0.92, r: 0.20 + rng() * 0.24, a: 0.34 + rng() * 0.36, ph: rng() * Math.PI * 2, sp: 0.6 + rng() * 1.0 });
+      }
+      d.billows = bill;
+    } else if (kind === 'starlight'){
+      var stars = [], n = 128;
+      for (var k = 0; k < n; k++){
+        var big = k < 14;
+        stars.push({
+          x: rng() * W, y: rng() * H * 0.9, s: big ? 8 + rng() * 9 : 0.9 + rng() * 2.0,
+          f: big ? 0.9 + rng() * 1.2 : 1.6 + rng() * 2.6, ph: rng() * Math.PI * 2,
+          delay: Math.pow(rng(), 1.15) * 0.34, vy: 6 + rng() * 22, vx: 4 + rng() * 16,
+          warm: rng() < 0.42, big: big, rot: rng() * Math.PI, rotv: (rng() - 0.5) * 1.2
+        });
+      }
+      d.stars = stars;
+      d.shoot = [
+        { t0: 0.14, dur: 0.085, x0: W * 0.82, y0: H * 0.10, dx: -W * 0.32, dy: H * 0.20 },
+        { t0: 0.40, dur: 0.08, x0: W * 0.55, y0: H * 0.05, dx: -W * 0.28, dy: H * 0.16 },
+        { t0: 0.60, dur: 0.075, x0: W * 0.95, y0: H * 0.22, dx: -W * 0.30, dy: H * 0.17 }
+      ];
+    }
+    return d;
+  }
+
+  /* ── 오프닝 연출 그리기 (u: 0→1, 8초) ── */
+  function fxSmooth(a, b, x){ var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function drawOpeningFx(u, now){
+    if (u <= 0 || u >= 1) return;
+    var kind = fxState.opening;
+    if (kind === 'petals'){ drawPetals(u, now); return; }
+    if (!openingData || openingData.kind !== kind) return;
+    if (kind === 'sakura' || kind === 'autumn') drawLeafFall(u, now);
+    else if (kind === 'snow' || kind === 'snow_big' || kind === 'snow_flurry') drawSnowFall(u, now);
+    else if (kind === 'birds') drawBirds(u, now);
+    else if (kind === 'sunburst') drawSunburst(u, now);
+    else if (kind === 'godrays') drawGodrays(u, now);
+    else if (kind === 'mist_veil') drawMistVeil(u, now);
+    else if (kind === 'starlight') drawStarlight(u, now);
+  }
+
+  /* 벚꽃잎 · 단풍·은행잎 — 꽃잎 바람과 같은 바람결에 팔랑이며 내려앉는다 */
+  function drawLeafFall(u, now){
+    var d = openingData;
+    var gOut = u < d.outStart ? 1 : Math.max(0, 1 - (u - d.outStart) / (0.96 - d.outStart));
+    gOut = gOut * gOut * (3 - 2 * gOut);
+    if (gOut <= 0.002) return;
+    var tms = u * PETAL_MS, sprR = d.sprR, list = d.list;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < list.length; i++){
+      var p = list[i];
+      var t = (tms - p.delay * PETAL_MS) / 1000;
+      if (t < 0) continue;
+      var a = p.a * Math.min(1, t / 0.3) * gOut;
+      if (a <= 0.012) continue;
+      var sway = Math.sin(t * p.fx * Math.PI * 2 + p.fph) * p.famp * Math.min(1, 0.25 + t * 0.85);
+      var gust = Math.sin(t * 0.52 + p.fph * 0.5) * 13 * (0.4 + t * 0.32);
+      var x = p.x0 + p.vx * t + sway + gust;
+      var y = p.y0 + p.vy * t + 4.4 * t * t + Math.sin(t * p.fx * 1.3 * Math.PI * 2 + p.fph) * p.famp * 0.3;
+      if (x < -70 || x > CW + 70 || y < -80 || y > CH + 90) continue;
+      var rot = p.rot0 + p.vr * t;
+      var fl = Math.cos(t * p.flutW * 2 * Math.PI + p.flutPh);
+      var sx = (fl < 0 ? -1 : 1) * (0.34 + 0.66 * Math.abs(fl));
+      var sy = 1;
+      if (p.tumble){
+        var tb = Math.cos(t * p.tumble * 2 * Math.PI + p.tumPh);
+        sy = 0.52 + 0.48 * Math.abs(tb);
+        sx *= (tb < 0 ? -1 : 1);
+      }
+      var sc = p.sz / sprR;
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc * sx, sc * sy);
+      ctx.globalAlpha = a;
+      ctx.drawImage(p.spr, -64, -64);
+      ctx.restore();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 눈송이 · 함박눈 · 잔눈발 — 오프닝 동안만 흩날리고 수채화에 사라지듯 녹아든다 */
+  function drawSnowFall(u, now){
+    var d = openingData;
+    var gIn = fxSmooth(0, 0.05, u);
+    var gOut = u < d.outStart ? 1 : Math.max(0, 1 - (u - d.outStart) / (0.96 - d.outStart));
+    gOut = gOut * gOut * (3 - 2 * gOut);
+    var env = gIn * gOut;
+    if (env <= 0.002) return;
+    var tsec = u * PETAL_MS / 1000, W = CW, H = CH, M = d.M;
+    var fl = d.flakes, isFlurry = d.mode === 'snow_flurry';
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < fl.length; i++){
+      var f = fl[i];
+      var t = tsec - f.delay * PETAL_MS / 1000;
+      if (t <= 0) continue;
+      var a = f.a * env * Math.min(1, t / 0.28);
+      if (isFlurry) a *= 0.62 + 0.38 * Math.sin(t * 2.1 + f.ph);
+      a *= 0.82 + 0.18 * Math.sin(t * f.tw * 2 + f.ph);
+      if (a <= 0.012) continue;
+      var x, y;
+      if (isFlurry){
+        x = ((f.x0 + f.vx * t) % (W + M * 2) + (W + M * 2)) % (W + M * 2) - M;
+        y = ((f.y0 + f.vy * t + Math.sin(t * f.sw * 2 + f.ph) * f.sway) % (H + M * 2) + (H + M * 2)) % (H + M * 2) - M;
+      } else {
+        x = ((f.x0 + f.vx * t + Math.sin(t * f.sw * 2 * Math.PI * 0.5 + f.ph) * f.sway) % (W + M * 2) + (W + M * 2)) % (W + M * 2) - M;
+        y = ((f.y0 + f.vy * t) % (H + M * 2) + (H + M * 2)) % (H + M * 2) - M;
+      }
+      var sp = snowSprites[f.spr];
+      var dsz = f.r / sp.r * 96;
+      ctx.globalAlpha = a;
+      if (isFlurry){
+        // 가랑눈: 살짝 길어진 바람 결 (진행 방향으로 늘임)
+        var ang = Math.atan2(f.vy, f.vx);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(2.3, 0.92);
+        ctx.drawImage(sp.spr, -dsz / 2, -dsz / 2, dsz, dsz);
+        ctx.restore();
+      } else {
+        ctx.drawImage(sp.spr, x - dsz / 2, y - dsz / 2, dsz, dsz);
+      }
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 지나가는 새 떼 — 곡선을 그리며 날갯짓하는 우아한 실루엣 */
+  function drawBirdGlyph(x, y, s, flapPhase, tilt, alpha){
+    var wy = Math.sin(flapPhase);
+    var tipY = (-0.42 - 0.44 * wy) * s;
+    var midY = (-0.10 - 0.18 * wy) * s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgb(52, 39, 30)';
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-0.42 * s, midY - 0.20 * s, -1.05 * s, tipY);
+    ctx.quadraticCurveTo(-0.55 * s, midY + 0.10 * s, -0.05 * s, 0.13 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(0.42 * s, midY - 0.20 * s, 1.05 * s, tipY);
+    ctx.quadraticCurveTo(0.55 * s, midY + 0.10 * s, 0.05 * s, 0.13 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 0.06 * s, 0.17 * s, 0.34 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0.02 * s, -0.28 * s, 0.11 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-0.10 * s, 0.30 * s); ctx.lineTo(0, 0.60 * s); ctx.lineTo(0.10 * s, 0.30 * s); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0.10 * s, -0.31 * s); ctx.lineTo(0.26 * s, -0.26 * s); ctx.lineTo(0.10 * s, -0.21 * s); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function drawBirds(u, now){
+    var d = openingData, birds = d.birds, W = CW, H = CH;
+    var gOut = u < 0.80 ? 1 : Math.max(0, 1 - (u - 0.80) / 0.15);
+    if (gOut <= 0.002) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < birds.length; i++){
+      var b = birds[i];
+      var t = (u - b.delay) / b.dur;
+      if (t <= 0 || t >= 1) continue;
+      var xBase = -0.16 * W + t * (W * 1.32);
+      var yBase = b.y0 + (b.y1 - b.y0) * t + Math.sin(Math.PI * t) * b.arc + Math.sin(t * Math.PI * 2 * b.wsp) * 3.2;
+      var dy = (b.y1 - b.y0) + Math.cos(Math.PI * t) * Math.PI * b.arc + Math.cos(t * Math.PI * 2 * b.wsp) * Math.PI * 2 * b.wsp * 3.2;
+      var tilt = Math.atan2(dy, W * 1.32) * 0.9;
+      var x = xBase + b.offX, y = yBase + b.offY + Math.sin(t * Math.PI * 2 * b.wsp + b.phase) * 2.4;
+      var aIn = Math.min(1, t / 0.06), aOut = Math.min(1, (1 - t) / 0.08);
+      var a = b.depth * aIn * aOut * gOut;
+      if (a <= 0.02) continue;
+      drawBirdGlyph(x, y, b.size, t * b.dur * PETAL_MS / 1000 * b.flap * Math.PI * 2 + b.phase, tilt, a);
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 동틀 녘 햇살 섬광 — 눈부신 금빛 아침 번짐 + 회전하는 빛살 + 대각선 스윕 */
+  function drawSunburst(u, now){
+    var sun = (WORKS[state.work] && WORKS[state.work].sun) || [640, 190];
+    var sx = sun[0] * SC, sy = sun[1] * SC;
+    var e = fxSmooth(0, 0.10, u) * (1 - fxSmooth(0.26, 0.80, u));
+    if (e <= 0.002) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'screen';
+    var diag = Math.hypot(CW, CH);
+    var R = (0.12 + 0.95 * fxSmooth(0, 0.55, u)) * diag * 0.62;
+    var g = ctx.createRadialGradient(sx, sy, Math.max(1, R * 0.03), sx, sy, R);
+    g.addColorStop(0, 'rgba(255,252,238,' + (0.98 * e).toFixed(3) + ')');
+    g.addColorStop(0.18, 'rgba(255,246,214,' + (0.82 * e).toFixed(3) + ')');
+    g.addColorStop(0.46, 'rgba(255,232,178,' + (0.46 * e).toFixed(3) + ')');
+    g.addColorStop(0.78, 'rgba(255,220,150,' + (0.16 * e).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+    var rays = openingData.rays;
+    for (var i = 0; i < rays.length; i++){
+      var r = rays[i];
+      var a = r.ang + (u - 0.4) * r.spin + Math.sin(now * 0.0003 + r.ph) * 0.02;
+      var len = diag * (0.95 + 0.2 * Math.sin(now * 0.0005 + r.ph));
+      var w = r.w * (0.7 + 0.5 * fxSmooth(0.05, 0.4, u));
+      var al = r.a * e * (0.65 + 0.35 * Math.sin(now * 0.0012 + r.ph * 1.7));
+      var x1 = sx + Math.cos(a - w) * len, y1 = sy + Math.sin(a - w) * len;
+      var x2 = sx + Math.cos(a + w) * len, y2 = sy + Math.sin(a + w) * len;
+      var rg = ctx.createLinearGradient(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len);
+      rg.addColorStop(0, 'rgba(255,246,214,' + al.toFixed(3) + ')');
+      rg.addColorStop(0.55, 'rgba(255,236,182,' + (al * 0.5).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(255,226,160,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+    }
+    var sw = fxSmooth(0.10, 0.58, u);
+    if (sw > 0.01 && sw < 0.999){
+      var bx = -0.35 * CW + sw * 1.7 * CW;
+      ctx.save();
+      ctx.translate(bx, CH * 0.5); ctx.rotate(-0.38);
+      var band = ctx.createLinearGradient(-CW * 0.24, 0, CW * 0.24, 0);
+      var ba = 0.30 * e * Math.sin(Math.PI * sw);
+      band.addColorStop(0, 'rgba(255,248,226,0)');
+      band.addColorStop(0.5, 'rgba(255,250,232,' + ba.toFixed(3) + ')');
+      band.addColorStop(1, 'rgba(255,248,226,0)');
+      ctx.fillStyle = band;
+      ctx.fillRect(-CW * 0.24, -CH * 0.9, CW * 0.48, CH * 1.8);
+      ctx.restore();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 황금 빛줄기 — 구름 사이로 내리쬐는 부드러운 대각선 광선이 천천히 흔들린다 */
+  function drawGodrays(u, now){
+    var sun = (WORKS[state.work] && WORKS[state.work].sun) || [640, 190];
+    var sx = sun[0] * SC, sy = sun[1] * SC;
+    var e = fxSmooth(0, 0.12, u) * (1 - fxSmooth(0.66, 0.94, u));
+    if (e <= 0.002) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'screen';
+    // 따뜻한 발원지 글로우
+    var gg = ctx.createRadialGradient(sx, sy, 2, sx, sy, CW * 0.42);
+    gg.addColorStop(0, 'rgba(255,240,200,' + (0.42 * e).toFixed(3) + ')');
+    gg.addColorStop(1, 'rgba(255,230,170,0)');
+    ctx.fillStyle = gg; ctx.fillRect(0, 0, CW, CH);
+    var gd = openingData.god;
+    for (var i = 0; i < gd.length; i++){
+      var r = gd[i];
+      var ph = now * 0.00035 * r.sp + r.ph;
+      var ox = Math.sin(ph) * r.sway;
+      var al = r.a * e * (0.55 + 0.45 * Math.sin(ph * 1.6 + r.ph2));
+      if (al <= 0.004) continue;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(r.ang);
+      var lg = ctx.createLinearGradient(0, -r.w * 0.8, 0, r.w * 0.8);
+      lg.addColorStop(0, 'rgba(255,232,170,0)');
+      lg.addColorStop(0.5, 'rgba(255,240,192,' + al.toFixed(3) + ')');
+      lg.addColorStop(1, 'rgba(255,232,170,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(ox * 0.2, -r.w * 0.18);
+      ctx.lineTo(ox + r.len, -r.w * 0.85);
+      ctx.lineTo(ox + r.len, r.w * 0.85);
+      ctx.lineTo(ox * 0.2, r.w * 0.18);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    var sp = openingData.specks, t = u * PETAL_MS / 1000;
+    for (var k = 0; k < sp.length; k++){
+      var s = sp[k];
+      var x = ((s.x + s.vx * t) % CW + CW) % CW;
+      var y = ((s.y + s.vy * t) % CH + CH) % CH;
+      var tw = Math.pow(Math.max(0, Math.sin(t * s.f * 2 + s.p)), 2);
+      var a = (0.15 + 0.65 * tw) * e;
+      if (a < 0.03) continue;
+      var gr = ctx.createRadialGradient(x, y, 0, x, y, s.r * 3.2);
+      gr.addColorStop(0, 'rgba(255,244,200,' + a.toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(255,232,160,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, s.r * 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 안개·운무 — 짙은 운무가 왼쪽부터 걷히며 오른쪽으로 흘러간다 */
+  function drawMistVeil(u, now){
+    var d = openingData, W = CW, H = CH;
+    var gOut = u < 0.74 ? 1 : Math.max(0, 1 - (u - 0.74) / 0.22);
+    gOut = gOut * gOut * (3 - 2 * gOut);
+    if (gOut <= 0.002) return;
+    var front = -0.30 + u * 1.55;                        // 0→1 : 왼쪽부터 지워지는 경계
+    var fx = front * W;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over';
+    // 운무 시트 (안개 경계 왼쪽은 투명, 오른쪽은 짙은 안개)
+    var baseA = 0.88 * gOut;
+    var sg = ctx.createLinearGradient(fx - 40, 0, fx + W * 0.46, 0);
+    sg.addColorStop(0, 'rgba(244,249,252,0)');
+    sg.addColorStop(0.5, 'rgba(246,250,253,' + (baseA * 0.92).toFixed(3) + ')');
+    sg.addColorStop(1, 'rgba(246,250,253,' + baseA.toFixed(3) + ')');
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+    // 안개 덩어리들 — 오른쪽으로 천천히 흐르며 앞 경계가 지나가면 녹아 사라진다
+    var bill = d.billows;
+    for (var i = 0; i < bill.length; i++){
+      var b = bill[i];
+      var bxp = b.x * W + u * 130 + Math.sin(now * 0.0004 * b.sp + b.ph) * 26;
+      var byp = b.y * H + Math.sin(now * 0.0005 + b.ph * 1.3) * 10;
+      var distBehind = bxp - fx;
+      var clear = clamp(distBehind / (W * 0.30), 0, 1);
+      var al = b.a * gOut * clear;
+      if (al <= 0.01) continue;
+      var r = b.r * W;
+      var g = ctx.createRadialGradient(bxp, byp, r * 0.08, bxp, byp, r);
+      g.addColorStop(0, 'rgba(252,253,254,' + (al * 0.95).toFixed(3) + ')');
+      g.addColorStop(0.5, 'rgba(240,246,250,' + (al * 0.55).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(240,246,250,0)');
+      ctx.save();
+      ctx.translate(bxp, byp); ctx.scale(1.5, 0.68);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* 별빛 스파클 샤워 — 반짝이며 내려앉는 별빛 + 별똥별 */
+  function drawStarlight(u, now){
+    var d = openingData, stars = d.stars;
+    var e = fxSmooth(0, 0.06, u) * (1 - fxSmooth(0.70, 0.94, u));
+    if (e <= 0.002) return;
+    var tsec = u * PETAL_MS / 1000;
+    var spr = getStarSprite();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < stars.length; i++){
+      var s = stars[i];
+      var t = tsec - s.delay * PETAL_MS / 1000;
+      if (t <= 0) continue;
+      var x = s.x + s.vx * t, y = s.y + s.vy * t;
+      if (y > CH + 30 || x > CW + 30) continue;
+      var tw = Math.pow(Math.max(0, Math.sin(t * s.f * 2 + s.ph)), 2.2);
+      var a = (s.big ? (0.30 + 0.70 * tw) : (0.12 + 0.88 * tw)) * e * Math.min(1, t / 0.25);
+      if (a < 0.02) continue;
+      var col = s.warm ? [255, 238, 196] : [228, 240, 255];
+      if (s.big){
+        var sz = s.s * (0.7 + 0.5 * tw) * 2.4;
+        ctx.globalAlpha = a;
+        ctx.drawImage(spr, x - sz / 2, y - sz / 2, sz, sz);
+        // 십자 반짝임
+        ctx.save(); ctx.translate(x, y); ctx.rotate(s.rot + t * s.rotv);
+        var L = s.s * (1.2 + 1.0 * tw);
+        var lg = ctx.createLinearGradient(-L, 0, L, 0);
+        lg.addColorStop(0, 'rgba(' + col.join(',') + ',0)');
+        lg.addColorStop(0.5, 'rgba(' + col.join(',') + ',' + (0.85 * a).toFixed(3) + ')');
+        lg.addColorStop(1, 'rgba(' + col.join(',') + ',0)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(-L, -0.7, L * 2, 1.4);
+        ctx.fillRect(-0.7, -L, 1.4, L * 2);
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = a * 0.9;
+        var ds = s.s * 7 * (0.75 + 0.45 * tw);
+        ctx.drawImage(spr, x - ds / 2, y - ds / 2, ds, ds);
+      }
+    }
+    // 별똥별
+    for (var k = 0; k < d.shoot.length; k++){
+      var sh = d.shoot[k];
+      var st = (u - sh.t0) / sh.dur;
+      if (st <= 0 || st >= 1) continue;
+      var hx = sh.x0 + sh.dx * st, hy = sh.y0 + sh.dy * st;
+      var tx = hx - sh.dx * 0.34, ty = hy - sh.dy * 0.34;
+      var sa = Math.sin(Math.PI * st) * e;
+      var gl = ctx.createLinearGradient(tx, ty, hx, hy);
+      gl.addColorStop(0, 'rgba(255,250,235,0)');
+      gl.addColorStop(1, 'rgba(255,252,240,' + (0.85 * sa).toFixed(3) + ')');
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = gl; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.globalAlpha = sa; ctx.drawImage(spr, hx - 16, hy - 16, 32, 32);
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  /* ── 새 작품용 앰비언트 데이터 (작품별 1회 생성 후 캐시) ── */
+  var ambientCache = {};
+  function ambientDataFor(id){
+    if (ambientCache[id]) return ambientCache[id];
+    var w = WORKS[id] || WORKS.p1, a = w.ambient || {}, rng = mulberry32((w.ambSeed || 4242) + 17), d = {};
+    if (a.dust){
+      var n = a.dust.n || 22, motes = [];
+      for (var i = 0; i < n; i++) motes.push({ x0: rng() * GW_W, y0: 50 + rng() * 610, r: 1.5 + rng() * 2.4, vx: 3 + rng() * 8, vy: -(1.0 + rng() * 2.8), p: rng() * Math.PI * 2, f: 1 + Math.floor(rng() * 3), amp: 8 + rng() * 12, tw: 0.7 + rng() * 0.5 });
+      d.motes = motes;
+    }
+    if (a.mist){
+      d.mistLayers = a.mist.map(function(L){ return { y: L.y, r: L.r, a: L.a, ph: L.ph || 0, amp: L.amp || 7, k0: L.k0 || 0, sx: L.sx || 1.2, sp: (L.sp || 20) }; });
+    }
+    if (a.shimmer){
+      var sp = a.shimmer, pts = [], rects = sp.rects || [[0, 0, GW_W, GW_H]], total = sp.n || 36;
+      for (var k = 0; k < total; k++){
+        var rc = rects[k % rects.length];
+        pts.push({ x: rc[0] + rng() * rc[2], y: rc[1] + rng() * rc[3], s: 1.8 + rng() * 1.5, p: rng() * Math.PI * 2, f: 1.6 + rng() * 1.7 });
+      }
+      d.sparkles = pts;
+    }
+    if (a.stars){
+      var st = a.stars, stars = [], rects2 = st.rects || [[0, 0, GW_W, 420]], n2 = st.n || 46;
+      for (var q = 0; q < n2; q++){
+        var r2 = rects2[q % rects2.length];
+        var big = rng() < 0.10;
+        stars.push({ x: r2[0] + rng() * r2[2], y: r2[1] + rng() * r2[3], s: big ? 2.3 + rng() * 1.7 : 0.8 + rng() * 1.05, p: rng() * Math.PI * 2, f: 1.2 + rng() * 2.2, big: big, cool: rng() < 0.58 });
+      }
+      d.stars = stars;
+    }
+    if (a.snow){
+      var sn = [], ns = a.snow.n || 18;
+      for (var z = 0; z < ns; z++) sn.push({ x0: rng() * GW_W, y0: rng() * GW_H, r: 1.3 + rng() * 2.1, vx: 5 + rng() * 10, vy: 12 + rng() * 18, ph: rng() * Math.PI * 2, sp: 0.4 + rng() * 0.7, a: 0.26 + rng() * 0.30, far: rng() < 0.5 });
+      d.snow = sn;
+    }
+    ambientCache[id] = d;
+    return d;
+  }
+
+  /* 새 작품용 앰비언트 — 허락된 효과(fxState.ambient)만 조용히 그린다 */
+  function drawAmbientGeneric(now, alpha, id){
+    var d = ambientDataFor(id);
+    var act = fxState.ambient || [];
+    var tSec = Math.max(0, (now - ambientEpoch) / 1000);
+    var t = (tSec % GW_PERIOD) / GW_PERIOD, ang = t * Math.PI * 2;
+    ctx.save(); ctx.setTransform(SC, 0, 0, SC, 0, 0); ctx.globalCompositeOperation = 'source-over';
+
+    // 1) 물안개 / 운무 — 좌→오른쪽으로 천천히 흐르는 안개 띠
+    if (d.mistLayers && act.indexOf('water_mist') >= 0){
+      for (var li = 0; li < d.mistLayers.length; li++){
+        var L = d.mistLayers[li];
+        var span = 340, drift = (L.k0 + tSec * L.sp) % span;
+        for (var k = 0; k < 6; k++){
+          var mx = -360 + k * span + drift;
+          var ef = gwEdgeFade(mx, -60, 320, GW_W + 60, 320);
+          if (ef <= 0.01) continue;
+          var my = L.y + Math.sin(ang + k * 1.4 + L.ph) * L.amp;
+          var a0 = L.a * alpha * ef * (0.78 + 0.22 * Math.sin(ang + k + L.ph));
+          ctx.save();
+          ctx.translate(mx, my); ctx.scale(L.sx, 0.6);
+          var mg = ctx.createRadialGradient(0, 0, 8, 0, 0, L.r);
+          mg.addColorStop(0, 'rgba(255, 252, 244,' + a0.toFixed(3) + ')');
+          mg.addColorStop(0.55, 'rgba(250, 246, 236,' + (a0 * 0.5).toFixed(3) + ')');
+          mg.addColorStop(1, 'rgba(250, 246, 236, 0)');
+          ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, L.r, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+    // 2) 윤슬 — 물결 위 잔잔한 햇빛 반짝임
+    if (d.sparkles && act.indexOf('shimmer') >= 0){
+      for (var i = 0; i < d.sparkles.length; i++){
+        var sp = d.sparkles[i];
+        var tw = Math.pow(Math.max(0, Math.sin(ang * sp.f + sp.p)), 3);
+        if (tw < 0.08) continue;
+        var g = ctx.createRadialGradient(sp.x, sp.y, 0.4, sp.x, sp.y, sp.s * 2.7);
+        g.addColorStop(0, 'rgba(255, 250, 215,' + (tw * 0.64 * alpha).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255, 240, 185, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, sp.s * 2.7, sp.s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // 3) 별빛 — 밤/새벽/호롱불 작품 하늘에 조용히 반짝이는 별
+    if (d.stars && act.indexOf('starlight') >= 0){
+      for (var q = 0; q < d.stars.length; q++){
+        var s = d.stars[q];
+        var tw2 = 0.5 + 0.5 * Math.sin(ang * s.f + s.p);
+        var sa = (0.16 + 0.84 * tw2 * tw2) * alpha * (s.big ? 0.95 : 0.85);
+        var c3 = s.cool ? '224,238,255' : '255,244,212';
+        var rr = s.s * (s.big ? 3.4 : 2.6);
+        var sg2 = ctx.createRadialGradient(s.x, s.y, 0.2, s.x, s.y, rr);
+        sg2.addColorStop(0, 'rgba(' + c3 + ',' + sa.toFixed(3) + ')');
+        sg2.addColorStop(0.35, 'rgba(' + c3 + ',' + (sa * 0.45).toFixed(3) + ')');
+        sg2.addColorStop(1, 'rgba(' + c3 + ',0)');
+        ctx.fillStyle = sg2; ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, Math.PI * 2); ctx.fill();
+        if (s.big){
+          ctx.strokeStyle = 'rgba(' + c3 + ',' + (sa * 0.5).toFixed(3) + ')';
+          ctx.lineWidth = 0.8;
+          var cl = s.s * 3.2 * (0.7 + 0.3 * tw2);
+          ctx.beginPath(); ctx.moveTo(s.x - cl, s.y); ctx.lineTo(s.x + cl, s.y);
+          ctx.moveTo(s.x, s.y - cl); ctx.lineTo(s.x, s.y + cl); ctx.stroke();
+        }
+      }
+    }
+    // 4) 먼지 — 왼→오른쪽으로 천천히 떠도는 황금빛 빛먼지
+    if (d.motes && act.indexOf('dust') >= 0){
+      for (var m = 0; m < d.motes.length; m++){
+        var mo = d.motes[m];
+        var px = ((mo.x0 + mo.vx * tSec) % (GW_W + 120)) - 60;
+        var py = 40 + ((((mo.y0 - 40 + mo.vy * tSec * 0.6 + Math.sin(ang + mo.p) * mo.amp) % 640) + 640) % 640);
+        var efx = gwEdgeFade(px, -60, 120, GW_W + 60, 120) * gwEdgeFade(py, 20, 80, 700, 80);
+        if (efx <= 0.01) continue;
+        var tw3 = 0.5 + 0.5 * Math.sin(ang * mo.f + mo.p);
+        var ma = (0.10 + 0.44 * tw3 * tw3) * alpha * efx;
+        var mr = mo.r * (2.1 + 0.5 * tw3);
+        var gm = ctx.createRadialGradient(px, py, 0.2, px, py, mr);
+        gm.addColorStop(0, 'rgba(255, 244, 198,' + ma.toFixed(3) + ')');
+        gm.addColorStop(1, 'rgba(255, 232, 160, 0)');
+        ctx.fillStyle = gm; ctx.beginPath(); ctx.arc(px, py, mr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // 5) p121 만 — 아주 잔잔한 눈송이 (겨울 설산 한정)
+    if (d.snow && d.snow.length){
+      if (!snowSprites) snowSprites = buildSnowSprites();
+      for (var z2 = 0; z2 < d.snow.length; z2++){
+        var f2 = d.snow[z2];
+        var fx2 = ((f2.x0 + f2.vx * tSec + Math.sin(tSec * f2.sp + f2.ph) * 10) % (GW_W + 60) + (GW_W + 60)) % (GW_W + 60) - 30;
+        var fy2 = ((f2.y0 + f2.vy * tSec) % (GW_H + 60) + (GW_H + 60)) % (GW_H + 60) - 30;
+        var sp2 = snowSprites[f2.far ? 1 : 0];
+        var dsz = f2.r / sp2.r * 96;
+        ctx.globalAlpha = f2.a * alpha * (0.7 + 0.3 * Math.sin(tSec * 1.1 + f2.ph));
+        ctx.drawImage(sp2.spr, fx2 - dsz / 2, fy2 - dsz / 2, dsz, dsz);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
   /* ── 번짐 재생 상태 ── */
   function resetArtToSketch(){
     bloomToken++;
@@ -3642,6 +5154,7 @@
     if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
     bloomP = 0;
     petalSet = null;
+    openingData = null;
     ambientEpoch = 0;
     $('artProgressBar').style.width = '0%';
   }
@@ -3654,7 +5167,7 @@
     bloomP = P;
     petalU = clamp(T / PETAL_MS, 0, 1);
     drawArt(P, now);
-    if (T < PETAL_MS) drawPetals(petalU, now);
+    if (T < PETAL_MS) drawOpeningFx(petalU, now);
     // 자연소리: 꽃잎이 사라지는 순간(또는 내 MP3에 자리를 내줄 때) 깔끔하게 멈춘다
     nature.tickElapsed(T);
     if ($('natureChip').classList.contains('on') && !nature.isActive()) showNatureChip(false);
@@ -3695,6 +5208,12 @@
       bloomTotal = Math.max(durMs, PETAL_MS + 3200);
       bloomLead = Math.round(PETAL_MS * PETAL_LEAD);
       bloomDur = bloomTotal - bloomLead;
+      // 이번 번짐의 랜덤 오프닝 연출 + 앰비언트 조합 뽑기 (🎲 수동 뽑기 · ?fx= 고정이 있으면 그대로)
+      if (fxPendingRoll){ fxState = fxPendingRoll; fxPendingRoll = null; }
+      else if (fxQueryForced) rollFx(state.work, fxQueryForced.opening, fxQueryForced.ambient);
+      else rollFx(state.work);
+      applyFxLabel();
+      openingData = buildOpeningData(fxState.opening, fxState.seed, state.work);
       if (!petalSprites) petalSprites = buildPetalSprites();
       petalSeed = (petalSeed * 16807 + 12345) | 0;
       petalSet = makePetalShower(petalSeed);
@@ -4161,7 +5680,8 @@
     var w = state.work;
     if (w === 'p23') gwAmbientP23(now, alpha);
     else if (w === 'p52') gwAmbientP52(now, alpha);
-    else gwAmbientP1(now, alpha);
+    else if (w === 'p1') gwAmbientP1(now, alpha);
+    else drawAmbientGeneric(now, alpha, w);
   }
 
   function drawLiving(now){
@@ -4197,7 +5717,85 @@
     var lt = livingRAF ? (performance.now() - livingT0) : null;
     lastObjPos = '';
     applyStageFraming(performance.now(), lt);
+    layoutStageVerse();
   });
+
+  /* ══════════════════════ 액자 위에 떠오르는 핵심 성구 (개역한글 · 2~4절만 짧게) ══════════════════════ */
+  var stageVerseEl = $('stageVerse'), stageVerseLinesEl = $('stageVerseLines'), stageVerseRefEl = $('stageVerseRef');
+  function escHtml(t){ return String(t).replace(/[&<>"]/g, function(c){ return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+  function currentVerseLines(){
+    var w = currentWork();
+    if (w.verseLines && w.verseLines.length) return w.verseLines;
+    return [{ n: '', t: w.verse || '' }];
+  }
+  function renderStageVerse(){
+    var w = currentWork(), lines = currentVerseLines(), html = '<p class="sv-body">';
+    for (var i = 0; i < lines.length; i++){
+      var L = lines[i], num = L.n ? '<b class="sv-num">' + escHtml(L.n) + '</b>' : '';
+      html += num + escHtml(L.t) + ' ';
+    }
+    html += '</p>';
+    stageVerseLinesEl.innerHTML = html;
+    stageVerseRefEl.textContent = '— ' + w.verseRef;
+    var a = (w.versePos && w.versePos.a) || 'tc';
+    stageVerseEl.classList.toggle('sv-right', a === 'tr');
+    stageVerseEl.classList.toggle('sv-left', a === 'tl');
+  }
+  function layoutStageVerse(){
+    if (!stageVerseEl || stageVerseEl.hidden) return;
+    var w = currentWork(), pos = w.versePos || { a: 'tc', w: 0.92, y: 0.04 };
+    var vw = window.innerWidth, vh = window.innerHeight, portrait = isPortraitStage();
+    var art;
+    if (portrait){ var ah = vw * 9 / 16; art = { l: 0, t: (vh - ah) / 2, w: vw, h: ah }; }
+    else art = { l: 0, t: 0, w: vw, h: vh };
+    var wfrac = pos.w || 0.92;
+    if (portrait) wfrac = Math.max(wfrac, 0.90);     // 세로: 좁은 단으로 줄이 길어지지 않게 폭을 넓게
+    var mw = Math.round(art.w * wfrac);
+    mw = Math.min(mw, vw - 20);
+    stageVerseEl.style.width = mw + 'px';
+    stageVerseEl.style.maxWidth = mw + 'px';
+    var a = pos.a || 'tc', lx;
+    if (a === 'tl') lx = portrait ? 14 : 18;
+    else if (a === 'tr') lx = vw - mw - (portrait ? 14 : 18);
+    else lx = Math.round((vw - mw) / 2);
+    lx = Math.max(8, Math.min(vw - mw - 8, lx));
+    stageVerseEl.style.left = lx + 'px';
+    var topY;
+    if (portrait){
+      topY = art.t + Math.max(7, art.h * (pos.y != null ? pos.y : 0.04));
+    } else {
+      var topEl = document.querySelector('#stage .stage-top');
+      var tr = topEl ? topEl.getBoundingClientRect() : { bottom: 30 };
+      topY = Math.max(tr.bottom + 7, vh * 0.105);
+    }
+    stageVerseEl.style.top = Math.round(topY) + 'px';
+    var fs = portrait ? clamp(vw * 0.0287, 10.2, 12.8) : clamp(vh * 0.0355, 11.2, 15);
+    stageVerseEl.style.fontSize = fs.toFixed(2) + 'px';
+    var safeBottom = portrait ? (art.t + art.h - 5) : (vh - 42);
+    for (var tries = 0; tries < 10; tries++){
+      var r = stageVerseEl.getBoundingClientRect();
+      if (r.bottom <= safeBottom + 0.5 && r.top >= 2) break;
+      fs -= 0.7;
+      if (fs < 8.6) break;
+      stageVerseEl.style.fontSize = fs.toFixed(2) + 'px';
+    }
+  }
+
+  /* ── 🎲 랜덤 연출 버튼 ── */
+  function doRandFxEnvelope(){
+    var r = rollFx(state.work);
+    fxPendingRoll = r;
+    applyFxLabel();
+    toast('🎲 이번 연출: ' + FX_LABELS[r.opening] + (r.ambient.length ? ' · ' + r.ambient.map(function(a){ return FX_LABELS[a]; }).join('·') : ''));
+  }
+  function doRandFxStage(){
+    fxPendingRoll = null;
+    rollFx(state.work);
+    applyFxLabel();
+    bloomHoldMs = null;
+    if (phase === 'complete' || phase === 'blooming' || phase === 'resting' || phase === 'ready') startBloom();
+    toast('🎲 랜덤 연출: ' + FX_LABELS[fxState.opening]);
+  }
 
   /* ══════════════════════ UI 상태 동기화 ══════════════════════ */
   function syncArtUI(){
@@ -4210,6 +5808,18 @@
     $('pillShare').hidden = !(hasSavedLetter && !arrivedFromLink);
     $('pillEdit').hidden = !!arrivedFromLink;
     $('btnToStage').hidden = !(!stageVisible && phase === 'complete');
+    $('pillFx').hidden = !!arrivedFromLink;
+    var showVerse = stageVisible && (phase === 'complete' || phase === 'resting') && artReady;
+    if (stageVerseEl){
+      if (showVerse){
+        if (stageVerseEl.hidden){ renderStageVerse(); stageVerseEl.hidden = false; layoutStageVerse(); }
+        stageVerseEl.classList.add('on');
+      } else {
+        stageVerseEl.classList.remove('on');
+        if (!stageVerseEl.hidden) stageVerseEl.hidden = true;
+      }
+    }
+    if ($('stageFxLabel')) $('stageFxLabel').hidden = !(stageVisible && phase !== 'writing' && phase !== 'idle' && fxState.label);
     syncSoundUI();
 
     var w = currentWork(), n = SEEDS.length;
@@ -4603,6 +6213,8 @@
   });
   $('btnLetterBack').addEventListener('click', function(){ showLetterReview(); });
   $('btnSoundToggle').addEventListener('click', function(){ keepCtrlPillOpen(); toggleNatureMute(); });
+  $('pillFx').addEventListener('click', function(){ keepCtrlPillOpen(); doRandFxStage(); });
+  $('btnRandFx').addEventListener('click', function(e){ if (e.stopPropagation) e.stopPropagation(); doRandFxEnvelope(); });
   $('pillEdit').addEventListener('click', function(){ hideCtrlPill(); openEditModal(); });
   $('pillShare').addEventListener('click', function(){ keepCtrlPillOpen(); openShareModal(); });
   $('pillEnv').addEventListener('click', function(){ keepCtrlPillOpen(); backToEnvelopeFromStage(); });
@@ -4645,6 +6257,8 @@
   $('btnToStage').addEventListener('click', function(){ returnToStage(); });
 
   // 첫 터치에서 AudioContext를 깨워 둔다 (모바일 자동재생 잠금 대비)
+  window.addEventListener('pagehide', function(){ nature.stop(); });
+  window.addEventListener('beforeunload', function(){ nature.stop(); });
   document.addEventListener('pointerdown', function(){ nature.unlock(); }, { passive: true });
   document.addEventListener('click', function(){ nature.unlock(); }, { passive: true });
 
@@ -4667,6 +6281,8 @@
     var hash = location.hash || '';
     var cardM = hash.match(/(?:^|[#&])card=([A-Za-z0-9_\-]+)/);
     var cardArt = cardM ? resolveWorkId(cardM[1]) : null;
+    var qfx = getQueryParam('fx'), qamb = getQueryParam('amb');
+    if (qfx && qfx !== 'random') fxQueryForced = { opening: qfx, ambient: qamb ? qamb.split(',') : null };
     if (qArt) state.work = qArt;
     if (cardArt) state.work = cardArt;
     SEEDS = currentWork().seeds;
@@ -4675,11 +6291,22 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 } }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
       setWork: function(id){ return selectWork(id, {}); },
+      rerollFx: function(){ doRandFxStage(); return { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label }; },
+      setFx: function(opening, amb){ fxQueryForced = (opening && opening !== 'random') ? { opening: opening, ambient: amb ? (Array.isArray(amb) ? amb : String(amb).split(',')) : null } : null; return fxQueryForced; },
+      getFx: function(){ return { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '' }; },
+      offlineAudio: function(workId, secs){ return nature.offlineRender(workId, secs); },
+      startBloom: function(){ startBloom(); },
+      openList: function(){ return OPENING_POOL.slice(); },
+      workIds: function(){ return Object.keys(WORKS); },
+      layoutVerse: layoutStageVerse,
+      renderVerse: renderStageVerse,
+      getVerseRect: function(){ var e = document.getElementById('stageVerse'), r = e.getBoundingClientRect(); return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), hidden: e.hidden, on: e.classList.contains('on'), fs: +getComputedStyle(e).fontSize.replace('px','') }; },
+      getVerseText: function(){ var body = document.querySelector('#stageVerseLines .sv-body'); var tx = body ? body.textContent.replace(/\s+/g, ' ').trim() : ''; return { ref: document.getElementById('stageVerseRef').textContent, lines: tx ? [tx] : [], text: tx, scrollW: document.getElementById('stageVerse').scrollWidth, clientW: document.getElementById('stageVerse').clientWidth }; },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },

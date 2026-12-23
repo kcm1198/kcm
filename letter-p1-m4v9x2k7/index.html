@@ -417,7 +417,8 @@
 
   .letter-scroll{
     flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
-    padding:2px 14px calc(18px + env(safe-area-inset-bottom));
+    /* 위쪽 60px 여유: 첫 줄에 만년필을 놓아도 펜 끝(펜촉)부터 꼭지(피니얼)까지 18K 골드 만년필 전체가 헤더 아래에서 온전히 보이도록 */
+    padding:60px 14px calc(18px + env(safe-area-inset-bottom));
     display:flex; flex-direction:column; align-items:center; gap:14px;
   }
   .letter-scroll > *{ flex-shrink:0; }
@@ -428,6 +429,8 @@
     border-radius:5px 14px 6px 12px / 13px 5px 14px 6px;
     box-shadow:0 20px 46px -16px rgba(0,0,0,.8), 0 0 0 1px rgba(160,125,80,.28), inset 0 1px 0 rgba(255,255,255,.65);
     padding:24px 20px 18px;
+    /* 세로 화면: 짧은 편지도 화면을 듬뿍 채우는 고급 편지지 한 장처럼 — 남는 공간은 flex로 늘어나고, 긴 편지는 내용만큼 자라 스크롤된다 */
+    display:flex; flex-direction:column; flex:1 0 auto; min-height:calc(100dvh - 240px);
   }
   .paper-frame{
     position:absolute; inset:7px; z-index:0; pointer-events:none; opacity:.92;
@@ -464,7 +467,7 @@
     transition:color .4s, border-color .4s;
   }
 
-  .letter-text{ display:block; min-width:0; }
+  .letter-text{ display:block; min-width:0; flex:0 0 auto; margin-bottom:12px; }
   .paper-head{
     font-family:var(--hand); font-size:23px; line-height:1.2; color:#4a3323;
     padding-right:50px; min-height:34px; word-break:keep-all;
@@ -511,7 +514,8 @@
   .audio-name{ font-size:10.5px; color:#8a6e55; word-break:break-all; }
 
   .paper-note{
-    margin-top:12px; padding-top:7px; border-top:1px dashed rgba(140,105,65,.32);
+    /* 편지지 맨 아래 여백에 성구를 가지런히 붙인다 (짧은 편지에서도 종이 아래가 휑하게 비지 않도록) */
+    margin-top:auto; padding-top:7px; border-top:1px dashed rgba(140,105,65,.32);
     display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:2px 10px;
     font-family:var(--serif); font-size:10.5px; color:#9a8167; letter-spacing:.03em;
   }
@@ -534,7 +538,8 @@
 
   /* gold fountain pen (금촉 골드 만년필) — 편지지 스크롤 컨테이너에 잘리지 않도록 뷰포트 기준 고정 레이어 */
   #pen{
-    position:fixed; left:0; top:0; width:48px; height:300px; z-index:20; pointer-events:none;
+    /* 편지 화면(#screenLetter z-index:50)과 헤더 위에 그려져 펜촉·배럴·피니얼이 잘리지 않고 온전히 보인다 */
+    position:fixed; left:0; top:0; width:48px; height:300px; z-index:60; pointer-events:none;
     overflow:visible; opacity:0; transition:opacity .3s ease; will-change:transform;
     transform-origin:0 0;
     filter:drop-shadow(3px 5px 3.5px rgba(56,34,8,.42)) drop-shadow(0 0 6px rgba(255,214,120,.25));
@@ -829,7 +834,9 @@
     .letter-scroll{ padding:2px 12px 8px; gap:8px; }
     .paper{
       max-width:min(760px, calc((100dvh - 76px) * 2.25)); padding:11px 16px 9px;
+      display:block; flex:0 0 auto; min-height:0;
     }
+    .letter-text{ margin-bottom:0; }
     .paper-frame{ inset:5px; }
     .paper-frame::before{ inset:2px; }
     .letter-text{ width:100%; min-width:0; }
@@ -997,7 +1004,7 @@
   </div>
   <button class="nature-chip" id="natureChip" type="button" aria-label="자연소리 켜기/끄기">
     <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
-    <span id="natureLabel">시냇물 · 바람 소리</span>
+    <span id="natureLabel">시냇물 · 새소리</span>
     <span id="natureMuteIcon" aria-hidden="true">🔊</span>
   </button>
   <div class="stage-progress" aria-hidden="true"><i id="artProgressBar"></i></div>
@@ -2938,6 +2945,7 @@
 
   function drawArt(P, now){
     if (!artReady) return;
+    if (!livingRAF) applyStageFraming(now, null);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -3009,28 +3017,34 @@
   }
 
   /* ══════════════════════ 상황별 자연소리 (Web Audio API · 외부 오디오 파일 0) ══════════════════════
-     · p1  (시냇가 나무)        졸졸 흐르는 냇물 + 물방울 + 산들바람
-     · p23 (푸른 초원·양 떼)    천천히 쏠리는 초원 바람 + 먼 개울 속삭임
-     · p52 (감람나무 안뜰)      감람잎 사락사락 + 따뜻한 낮은 바람 숨결
-     꽃잎이 흩날리는 동안만 재생되고, 꽃잎이 사라질 때 자연스럽게 잦아들며 멈춘다. */
+     · 거친 바람/광대역 노이즈 히스 층은 완전히 제거했다 — 아주 부드럽고 따뜻한 저역 물결(2겹 로우패스) +
+       여린 물방울 '톡'(700~1600Hz 사인/트라이앵글 피치 엔벨로프) + 맑고 자연스러운 새소리(2~3음, 2.2~4.2kHz)만.
+     · p1  (시냇가 나무)        시냇물 · 새소리      — 가까운 시냇물의 잔물결 + 아침 새소리
+     · p23 (푸른 초원·양 떼)    맑은 개울 · 새소리   — 먼 개울의 속삭임 + 들판 새소리
+     · p52 (감람나무 안뜰)      고요한 뜰 · 새소리   — 고요한 뜰의 새소리 + 아주 여린 물방울(분수)
+     꽃잎이 흩날리는 동안(8초)만 재생되고, 0.6초 페이드인 → 마지막 2.0초 페이드아웃 → 8.0초에 깔끔하게 멈춘다. */
   var NATURE_PROFILES = {
-    p1:  { label: '시냇물 · 바람 소리', kind: 'brook' },
-    p23: { label: '초원 바람 · 개울 소리', kind: 'meadow' },
-    p52: { label: '감람나무 미풍 소리', kind: 'olive' }
+    p1:  { label: '시냇물 · 새소리', kind: 'brook',
+           master: 0.50, flow: 0.34, flowHz: 430, flowLfo: 0.18, gurgleHz: 700, gurgle: 0.15,
+           dropMin: 150, dropMax: 480, dropAmp: 0.055, dropLo: 760, dropHi: 1560,
+           birdMin: 1150, birdMax: 2250, birdAmp: 0.110, birdLo: 2350, birdHi: 4050 },
+    p23: { label: '맑은 개울 · 새소리', kind: 'meadow',
+           master: 0.44, flow: 0.26, flowHz: 340, flowLfo: 0.14, gurgleHz: 600, gurgle: 0.10,
+           dropMin: 240, dropMax: 760, dropAmp: 0.042, dropLo: 700, dropHi: 1300,
+           birdMin: 1400, birdMax: 2550, birdAmp: 0.098, birdLo: 2250, birdHi: 3650 },
+    p52: { label: '고요한 뜰 · 새소리', kind: 'olive',
+           master: 0.46, flow: 0.20, flowHz: 300, flowLfo: 0.11, gurgleHz: 540, gurgle: 0.07,
+           dropMin: 300, dropMax: 900, dropAmp: 0.050, dropLo: 820, dropHi: 1620,
+           birdMin: 1250, birdMax: 2400, birdAmp: 0.108, birdLo: 2300, birdHi: 3950 }
   };
   var nature = (function(){
-    var actx = null, master = null, analyser = null, probeBuf = null;
-    var graph = [], dropTimer = 0, endTimer = 0;
+    var actx = null, master = null, analyser = null, probeBuf = null, freqBuf = null;
+    var graph = [], dropTimer = 0, birdTimer = 0, endTimer = 0;
     var active = false, muted = false, profile = 'p1';
-    /* 작품별로 측정한 실제 음량(RMS)에 맞춰 마스터 이득을 보정 — 세 작품 모두 은은하게 비슷한 크기 */
-    var KIND_GAIN = { brook: 0.22, meadow: 0.115, olive: 0.14 };
-    function targetGain(){
-      if (muted) return 0.0001;
-      var k = (NATURE_PROFILES[profile] || NATURE_PROFILES.p1).kind;
-      return KIND_GAIN[k] || 0.14;
-    }
-    var stopAtMs = 8000, fadeStartMs = 5760, fadeEndMs = 7760, startedMs = 0, ducked = false;
-    var noiseBuf = null;
+    var FADE_IN_MS = 600;                     // 0.6초 페이드인
+    var stopAtMs = 8000, fadeStartMs = 6000, fadeEndMs = 8000, startedMs = 0, ducked = false;
+    var flowBuf = null, space = null;
+    var birdLog = [], birdNotes = 0, dropNotes = 0;
 
     function AC(){ return window.AudioContext || window.webkitAudioContext; }
     function ctx(){
@@ -3043,31 +3057,24 @@
       var c = ctx(); if (!c) return;
       if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
     }
-    function noise(){
+    function P(){ return NATURE_PROFILES[profile] || NATURE_PROFILES.p1; }
+    function targetGain(){ return muted ? 0.0001 : P().master; }
+
+    /* 아주 부드러운 '물결'용 저역 갈색 노이즈 — 반드시 2겹 로우패스(≤ ~430Hz)만 통과시켜 고역 히스가 전혀 없다 */
+    function flowNoise(){
       var c = ctx(); if (!c) return null;
-      if (noiseBuf) return noiseBuf;
-      var len = Math.floor(c.sampleRate * 3.0);
-      var buf = c.createBuffer(1, len, c.sampleRate);
-      var d = buf.getChannelData(0), b0 = 0, b1 = 0, b2 = 0;
-      for (var i = 0; i < len; i++){
-        var w = Math.random() * 2 - 1;
-        b0 = 0.99765 * b0 + w * 0.0990460;
-        b1 = 0.96300 * b1 + w * 0.2965164;
-        b2 = 0.57000 * b2 + w * 1.0526913;
-        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11;
+      if (flowBuf) return flowBuf;
+      var len = Math.floor(c.sampleRate * 4.0);
+      var buf = c.createBuffer(2, len, c.sampleRate);
+      for (var ch = 0; ch < 2; ch++){
+        var d = buf.getChannelData(ch), last = 0;
+        for (var i = 0; i < len; i++){
+          var w = Math.random() * 2 - 1;
+          last = 0.996 * last + w * 0.04;
+          d[i] = last * 0.55;
+        }
       }
-      noiseBuf = buf; return buf;
-    }
-    function src(){
-      var c = ctx(), s = c.createBufferSource();
-      s.buffer = noise(); s.loop = true; s.start();
-      graph.push(s); return s;
-    }
-    function lfo(freq, depth, param){
-      var c = ctx(), o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.value = freq; g.gain.value = depth;
-      o.connect(g); g.connect(param); o.start();
-      graph.push(o, g); return o;
+      flowBuf = buf; return buf;
     }
     function flt(type, freq, q){
       var c = ctx(), f = c.createBiquadFilter();
@@ -3075,70 +3082,188 @@
       return f;
     }
     function amp(v){ var c = ctx(), g = c.createGain(); g.gain.value = v; return g; }
-    function chain(){
-      for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]);
-      return arguments[arguments.length - 1];
+    function lfo(freq, depth, param){
+      var c = ctx(), o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = freq; g.gain.value = depth;
+      o.connect(g); g.connect(param); o.start();
+      graph.push(o, g); return o;
     }
-    function buildBrook(){
-      var f1 = flt('bandpass', 760, 0.9), g1 = amp(2.6); chain(src(), f1, g1, master);
-      lfo(0.17, 260, f1.frequency); lfo(0.43, 90, f1.frequency);
-      var f1b = flt('bandpass', 1450, 0.75), g1b = amp(1.5); chain(src(), f1b, g1b, master);
-      lfo(0.29, 420, f1b.frequency);
-      var f2 = flt('bandpass', 2700, 1.15), g2 = amp(0.7), g2a = amp(1); chain(src(), f2, g2, g2a, master);
-      lfo(0.61, 520, f2.frequency); lfo(0.23, 0.32, g2a.gain);
-      var f3 = flt('lowpass', 420, 0.6), g3 = amp(1.3), g3a = amp(1); chain(src(), f3, g3, g3a, master);
-      lfo(0.09, 0.22, g3a.gain); lfo(0.06, 130, f3.frequency);
-      scheduleDrops(150, 480, 720, 1700, 0.12);
+    function panner(v){
+      var c = ctx();
+      if (c.createStereoPanner){ var p = c.createStereoPanner(); p.pan.value = v; return p; }
+      return amp(1);
     }
-    function buildMeadow(){
-      var f1 = flt('lowpass', 360, 0.7), g1 = amp(2.8), g1a = amp(1); chain(src(), f1, g1, g1a, master);
-      lfo(0.07, 200, f1.frequency); lfo(0.13, 80, f1.frequency); lfo(0.05, 0.3, g1a.gain);
-      var f2 = flt('bandpass', 860, 0.6), g2 = amp(1.6), g2a = amp(1); chain(src(), f2, g2, g2a, master);
-      lfo(0.11, 260, f2.frequency); lfo(0.08, 0.24, g2a.gain);
-      var f3 = flt('bandpass', 1500, 1.3), g3 = amp(0.55), g3a = amp(1); chain(src(), f3, g3, g3a, master);
-      lfo(0.27, 130, f3.frequency); lfo(0.19, 0.1, g3a.gain);
-      scheduleDrops(900, 2200, 900, 1500, 0.03);
+
+    /* 여린 잔향(에코) 버스 — 물방울·새소리에만 붙는 좌우 두 갈래의 아주 옅은 딜레이 (연속 노이즈 아님) */
+    function buildSpace(c){
+      var dry = c.createGain(); dry.gain.value = 1; dry.connect(master);
+      var send = c.createGain(); send.gain.value = 1;
+      var outL = c.createDelay(1.0), outR = c.createDelay(1.0);
+      outL.delayTime.value = 0.19; outR.delayTime.value = 0.31;
+      var lpL = flt('lowpass', 2800, 0.5), lpR = flt('lowpass', 2600, 0.5);
+      var fbL = c.createGain(), fbR = c.createGain();
+      fbL.gain.value = 0.19; fbR.gain.value = 0.15;
+      send.connect(outL); send.connect(outR);
+      outL.connect(lpL); lpL.connect(fbL); fbL.connect(outL);
+      outR.connect(lpR); lpR.connect(fbR); fbR.connect(outR);
+      var wet = c.createGain(); wet.gain.value = 0.27;
+      var pL = panner(-0.6), pR = panner(0.6);
+      lpL.connect(pL); pL.connect(wet);
+      lpR.connect(pR); pR.connect(wet);
+      wet.connect(master);
+      var nodes = [dry, send, outL, outR, lpL, lpR, fbL, fbR, wet, pL, pR];
+      for (var i = 0; i < nodes.length; i++) graph.push(nodes[i]);
+      space = { dry: dry, send: send };
     }
-    function buildOlive(){
-      var f1 = flt('bandpass', 3400, 0.55), g1 = amp(1.7), g1a = amp(1); chain(src(), f1, g1, g1a, master);
-      lfo(0.21, 900, f1.frequency); lfo(0.37, 0.3, g1a.gain); lfo(0.09, 0.16, g1a.gain);
-      var f2 = flt('bandpass', 5200, 1.4), g2 = amp(0.55), g2a = amp(1); chain(src(), f2, g2, g2a, master);
-      lfo(0.53, 700, f2.frequency); lfo(0.31, 0.14, g2a.gain);
-      var f3 = flt('lowpass', 300, 0.6), g3 = amp(2.4), g3a = amp(1); chain(src(), f3, g3, g3a, master);
-      lfo(0.06, 90, f3.frequency); lfo(0.05, 0.26, g3a.gain);
+
+    /* 시냇물 물결: 따뜻하고 아주 여린 저역 물흐름 (2겹 로우패스 — 1kHz 이상은 사실상 0) */
+    function buildFlow(){
+      var c = ctx(), p = P();
+      var src = c.createBufferSource();
+      src.buffer = flowNoise(); src.loop = true;
+      var lp1 = flt('lowpass', p.flowHz, 0.45);
+      var lp2 = flt('lowpass', Math.max(220, p.flowHz * 0.72), 0.40);
+      var body = amp(p.flow), bodyA = amp(1);
+      src.connect(lp1); lp1.connect(lp2); lp2.connect(body); body.connect(bodyA); bodyA.connect(master);
+      src.start();
+      // 완만한 물결의 숨결 (아주 느린 LFO — 흐르는 느낌만)
+      lfo(0.07, p.flowLfo, bodyA.gain);
+      lfo(0.19, p.flowLfo * 0.45, bodyA.gain);
+      lfo(0.05, p.flowHz * 0.16, lp1.frequency);
+      lfo(0.11, p.flowHz * 0.10, lp2.frequency);
+      // 낮게 졸졸거리는 물소리의 결 (또한 저역으로만 — 로우패스 2겹)
+      var lpk = flt('lowpass', p.gurgleHz, 0.8);
+      var lpk2 = flt('lowpass', p.gurgleHz * 0.8, 0.7);
+      var gur = amp(p.gurgle), gurA = amp(1);
+      src.connect(lpk); lpk.connect(lpk2); lpk2.connect(gur); gur.connect(gurA); gurA.connect(master);
+      lfo(0.31, 0.5, gurA.gain);
+      lfo(0.83, 0.22, gurA.gain);
+      lfo(0.37, p.gurgleHz * 0.18, lpk.frequency);
+      graph.push(src, lp1, lp2, body, bodyA, lpk, lpk2, gur, gurA);
     }
-    function scheduleDrops(minMs, maxMs, fLo, fHi, dropAmp){
+
+    /* 여린 물방울 / 조약돌 굴림 '톡' — 짧은 사인(+아주 옅은 트라이앵글 배음) 피치 엔벨로프, 700~1600Hz */
+    function plink(f, ampPeak, panVal){
+      var c = ctx(); if (!c || !space) return;
+      var now = c.currentTime + 0.01 + Math.random() * 0.03;
+      var dur = 0.09 + Math.random() * 0.11;
+      var o = c.createOscillator(), o2 = c.createOscillator();
+      var g = c.createGain(), g2 = c.createGain();
+      o.type = 'sine'; o2.type = 'sine';
+      var upward = Math.random() < 0.35;
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.exponentialRampToValueAtTime(Math.max(180, f * (upward ? 1.26 : 0.74)), now + dur * 0.55);
+      o.frequency.exponentialRampToValueAtTime(Math.max(160, f * 0.58), now + dur);
+      // 아주 옅은 5도 위 배음(사인) — 700~1600Hz 물방울의 반짝임만 살짝, 고역(2kHz 위)은 거의 만들지 않는다
+      o2.frequency.setValueAtTime(f * 1.5, now);
+      o2.frequency.exponentialRampToValueAtTime(Math.max(200, f * 1.5 * (upward ? 1.26 : 0.74)), now + dur * 0.55);
+      o2.frequency.exponentialRampToValueAtTime(Math.max(180, f * 1.5 * 0.58), now + dur);
+      g2.gain.value = 0.045;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(ampPeak, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, ampPeak * 0.35), now + dur * 0.45);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.06);
+      var pn = panner(panVal);
+      o.connect(g); o2.connect(g2); g2.connect(g); g.connect(pn);
+      pn.connect(space.dry); pn.connect(space.send);
+      o.start(now); o2.start(now);
+      o.stop(now + dur + 0.12); o2.stop(now + dur + 0.12);
+      dropNotes++;
+      setTimeout(function(){ try { o.disconnect(); o2.disconnect(); g.disconnect(); g2.disconnect(); pn.disconnect(); } catch (e) {} }, (dur + 0.4) * 1000);
+    }
+    function scheduleDrops(){
       if (dropTimer) clearTimeout(dropTimer);
       dropTimer = 0;
       if (!active) return;
+      var p = P();
+      var wait = p.dropMin + Math.random() * (p.dropMax - p.dropMin);
       dropTimer = setTimeout(function(){
-        if (!active || !actx || !master) return;
-        try {
-          var now = actx.currentTime;
-          var o = actx.createOscillator(), gg = actx.createGain();
-          o.type = 'sine';
-          var f = fLo + Math.random() * (fHi - fLo);
-          o.frequency.setValueAtTime(f, now);
-          o.frequency.exponentialRampToValueAtTime(Math.max(120, f * (0.46 + Math.random() * 0.2)), now + 0.085);
-          gg.gain.setValueAtTime(0.0001, now);
-          gg.gain.exponentialRampToValueAtTime(dropAmp, now + 0.008);
-          gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.11 + Math.random() * 0.05);
-          o.connect(gg); gg.connect(master);
-          o.start(now); o.stop(now + 0.22);
-          setTimeout(function(){ try { o.disconnect(); gg.disconnect(); } catch (e) {} }, 420);
-        } catch (e) {}
-        scheduleDrops(minMs, maxMs, fLo, fHi, dropAmp);
-      }, minMs + Math.random() * (maxMs - minMs));
+        if (!active || !actx) return;
+        var f = p.dropLo + Math.random() * (p.dropHi - p.dropLo);
+        var a = p.dropAmp * (0.55 + Math.random() * 0.6);
+        var pan = (Math.random() * 2 - 1) * 0.55;
+        plink(f, a, pan);
+        if (Math.random() < 0.20){                // 가끔 두 방울이 살짝 이어서 '톡-톡'
+          setTimeout(function(){ if (active) plink(Math.min(p.dropHi, f * 1.22), a * 0.7, -pan); }, 90 + Math.random() * 120);
+        }
+        scheduleDrops();
+      }, wait);
     }
+
+    /* 고운 새소리 한 음 — 사인/트라이앵글, 부드러운 어택·릴리즈의 2단 피치 글라이드 (2.2~4.2kHz) */
+    function birdNote(f0, f1, f2, dur, ampPeak, wave, panVal, when){
+      var c = ctx(); if (!c || !space) return;
+      var t0 = c.currentTime + when;
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = wave;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(200, f1), t0 + dur * 0.42);
+      o.frequency.exponentialRampToValueAtTime(Math.max(200, f2), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(ampPeak, t0 + Math.min(0.022, dur * 0.3));
+      g.gain.setValueAtTime(ampPeak * 0.82, t0 + dur * 0.6);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
+      var pn = panner(panVal);
+      o.connect(g); g.connect(pn);
+      pn.connect(space.dry); pn.connect(space.send);
+      o.start(t0); o.stop(t0 + dur + 0.08);
+      birdNotes++;
+      setTimeout(function(){ try { o.disconnect(); g.disconnect(); pn.disconnect(); } catch (e) {} }, (when + dur + 0.4) * 1000);
+    }
+    function birdPhrase(){
+      var p = P(), c = ctx(); if (!c) return;
+      birdLog.push(Math.round(performance.now()));
+      if (birdLog.length > 40) birdLog.shift();
+      var lo = p.birdLo, hi = p.birdHi, span = hi - lo;
+      var base = lo + Math.random() * span * 0.62;
+      var pan = (Math.random() * 2 - 1) * 0.42;
+      var w = Math.random() < 0.55 ? 'sine' : 'triangle';
+      var a = p.birdAmp * (0.62 + Math.random() * 0.5);
+      var kind = Math.floor(Math.random() * 5);
+      var t = 0.02;
+      if (kind === 0){            // 두 마디로 부드럽게 올라가는 '삐-비'
+        birdNote(base, base + span * 0.10, base + span * 0.16, 0.085, a * 0.85, w, pan, t);
+        birdNote(base + span * 0.05, base + span * 0.17, base + span * 0.22, 0.105, a, w, pan, t + 0.14);
+      } else if (kind === 1){     // 세 마디로 내려앉는 '삐비빅'
+        birdNote(base + span * 0.24, base + span * 0.20, base + span * 0.16, 0.075, a, w, pan, t);
+        birdNote(base + span * 0.20, base + span * 0.15, base + span * 0.11, 0.075, a * 0.9, w, pan, t + 0.115);
+        birdNote(base + span * 0.16, base + span * 0.10, base + span * 0.06, 0.09, a * 0.8, w, pan, t + 0.23);
+      } else if (kind === 2){     // 짧고 여린 트릴
+        for (var i = 0; i < 3; i++){
+          birdNote(base + span * 0.06, base + span * 0.13, base + span * 0.12, 0.055, a * 0.62, w, pan, t + i * 0.095);
+        }
+      } else if (kind === 3){     // 길게 흐르는 고운 휘파람
+        birdNote(base + span * 0.04, base + span * 0.14, base + span * 0.10, 0.24, a * 0.78, w, pan, t);
+      } else {                    // 서로 다른 방향으로 어우러지는 세 마디
+        birdNote(base + span * 0.10, base + span * 0.22, base + span * 0.26, 0.07, a * 0.8, w, pan, t);
+        birdNote(base + span * 0.28, base + span * 0.18, base + span * 0.12, 0.095, a * 0.95, w, pan, t + 0.12);
+        birdNote(base + span * 0.06, base + span * 0.16, base + span * 0.20, 0.07, a * 0.7, w, pan, t + 0.3);
+      }
+    }
+    function scheduleBirds(){
+      if (birdTimer) clearTimeout(birdTimer);
+      birdTimer = 0;
+      if (!active) return;
+      var p = P();
+      var wait = p.birdMin + Math.random() * (p.birdMax - p.birdMin);   // 약 1.2~2.6초 간격으로 자연스럽게
+      birdTimer = setTimeout(function(){
+        if (!active || !actx) return;
+        birdPhrase();
+        if (Math.random() < 0.25) setTimeout(function(){ if (active) birdPhrase(); }, 380 + Math.random() * 320);
+        scheduleBirds();
+      }, wait);
+    }
+
     function cleanup(){
-      clearTimeout(endTimer); clearTimeout(dropTimer);
-      endTimer = 0; dropTimer = 0;
+      clearTimeout(endTimer); clearTimeout(dropTimer); clearTimeout(birdTimer);
+      endTimer = 0; dropTimer = 0; birdTimer = 0;
       for (var i = 0; i < graph.length; i++){
         try { if (graph[i].stop) graph[i].stop(); } catch (e) {}
         try { graph[i].disconnect(); } catch (e) {}
       }
       graph = [];
       if (master) { try { master.disconnect(); } catch (e) {} master = null; }
+      space = null;
       active = false; ducked = false; stopAtMs = 0;
     }
     function applySchedule(){
@@ -3148,25 +3273,26 @@
       var target = targetGain();
       try {
         master.gain.cancelScheduledValues(now);
-        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
-        if (ducked) {
-          master.gain.linearRampToValueAtTime(target, now + 0.2);
-          var ds = Math.max(0, stopAtMs * 0.7 - elapsed) / 1000;
-          master.gain.setValueAtTime(target, now + 0.2 + ds);
-          master.gain.linearRampToValueAtTime(0.0001, now + 0.2 + ds + Math.max(0.12, (stopAtMs - Math.max(elapsed, stopAtMs * 0.7)) / 1000));
+        if (elapsed <= 0){
+          master.gain.setValueAtTime(0.0001, now);
+          master.gain.linearRampToValueAtTime(target, now + FADE_IN_MS / 1000);
+          master.gain.setValueAtTime(target, now + Math.max(FADE_IN_MS, fadeStartMs) / 1000);
+          master.gain.linearRampToValueAtTime(0.0001, now + Math.max(FADE_IN_MS, fadeEndMs) / 1000);
+        } else if (elapsed < FADE_IN_MS){
+          master.gain.setValueAtTime(Math.max(0.0001, target * (elapsed / FADE_IN_MS)), now);
+          master.gain.linearRampToValueAtTime(target, now + (FADE_IN_MS - elapsed) / 1000);
+          if (fadeStartMs > FADE_IN_MS) master.gain.setValueAtTime(target, now + (fadeStartMs - elapsed) / 1000);
+          master.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.01, (fadeEndMs - elapsed) / 1000));
+        } else if (elapsed < fadeStartMs){
+          master.gain.setValueAtTime(target, now);
+          master.gain.setValueAtTime(target, now + (fadeStartMs - elapsed) / 1000);
+          master.gain.linearRampToValueAtTime(0.0001, now + (fadeEndMs - elapsed) / 1000);
+        } else if (elapsed < fadeEndMs){
+          var frac = (fadeEndMs - elapsed) / Math.max(1, fadeEndMs - fadeStartMs);
+          master.gain.setValueAtTime(Math.max(0.0001, target * frac), now);
+          master.gain.linearRampToValueAtTime(0.0001, now + (fadeEndMs - elapsed) / 1000);
         } else {
-          var untilFade = fadeStartMs - elapsed;
-          if (untilFade > 0) {
-            master.gain.linearRampToValueAtTime(target, now + 0.2);
-            master.gain.setValueAtTime(target, now + untilFade / 1000 + 0.2);
-            master.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.15, (fadeEndMs - elapsed) / 1000 + 0.2));
-          } else if (elapsed < fadeEndMs) {
-            var frac = (fadeEndMs - elapsed) / Math.max(1, fadeEndMs - fadeStartMs);
-            master.gain.linearRampToValueAtTime(target * Math.max(0.04, frac), now + 0.18);
-            master.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.14, (fadeEndMs - elapsed) / 1000));
-          } else {
-            master.gain.linearRampToValueAtTime(target, now + 0.2);
-          }
+          master.gain.setValueAtTime(0.0001, now);
         }
       } catch (e) {}
     }
@@ -3176,35 +3302,46 @@
       var c = ctx(); if (!c) return;
       if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
       profile = NATURE_PROFILES[workId] ? workId : 'p1';
-      var kind = NATURE_PROFILES[profile].kind;
       master = c.createGain();
       master.gain.value = 0.0001;
       if (!analyser){
         try {
           analyser = c.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.2;
           probeBuf = new Float32Array(analyser.fftSize);
+          freqBuf = new Float32Array(analyser.frequencyBinCount);
         } catch (e) { analyser = null; }
       }
       if (analyser) { master.connect(analyser); analyser.connect(c.destination); }
       else master.connect(c.destination);
       var petalMs = opts.petalMs || PETAL_MS || 8000;
-      fadeStartMs = opts.fadeStartMs != null ? opts.fadeStartMs : Math.round(petalMs * 0.72);
-      fadeEndMs = opts.fadeEndMs != null ? opts.fadeEndMs : Math.round(petalMs * 0.97);
+      var fadeOutMs = opts.fadeOutMs != null ? opts.fadeOutMs : 2000;
+      fadeStartMs = opts.fadeStartMs != null ? opts.fadeStartMs : Math.max(FADE_IN_MS, petalMs - fadeOutMs);
+      fadeEndMs = opts.fadeEndMs != null ? opts.fadeEndMs : petalMs;
       ducked = !!opts.duckMs;
       stopAtMs = ducked ? opts.duckMs : petalMs;
+      if (ducked) { fadeStartMs = Math.round(stopAtMs * 0.55); fadeEndMs = stopAtMs; }
+      fadeStartMs = Math.min(fadeStartMs, stopAtMs);
+      fadeEndMs = Math.min(fadeEndMs, stopAtMs);
       active = true;
       startedMs = performance.now();
-      if (kind === 'meadow') buildMeadow();
-      else if (kind === 'olive') buildOlive();
-      else buildBrook();
+      birdLog = []; birdNotes = 0; dropNotes = 0;
+      buildSpace(c);
+      buildFlow();
+      scheduleDrops();
+      // 첫 새소리는 페이드인이 끝나갈 무렵(0.55~1.0초)에 조용히 — 이후 약 1.2~2.6초 간격으로 자연스럽게
+      birdTimer = setTimeout(function(){
+        if (!active || !actx) return;
+        birdPhrase();
+        scheduleBirds();
+      }, 550 + Math.random() * 450);
       applySchedule();
-      endTimer = setTimeout(function(){ if (active) cleanup(); }, stopAtMs + 40);
+      endTimer = setTimeout(function(){ if (active) cleanup(); }, stopAtMs);
     }
     function stop(){
       if (!active) { if (graph.length || master) cleanup(); return; }
       active = false;
-      clearTimeout(dropTimer); clearTimeout(endTimer);
-      dropTimer = 0; endTimer = 0;
+      clearTimeout(dropTimer); clearTimeout(birdTimer); clearTimeout(endTimer);
+      dropTimer = 0; birdTimer = 0; endTimer = 0;
       if (master && actx) {
         try {
           var now = actx.currentTime;
@@ -3232,13 +3369,28 @@
         return Math.sqrt(s / probeBuf.length);
       } catch (e) { return 0; }
     }
+    function bandDb(binLo, binHi){
+      if (!analyser || !freqBuf || !actx) return -140;
+      try {
+        analyser.getFloatFrequencyData(freqBuf);
+        var binHz = actx.sampleRate / analyser.fftSize;
+        var lo = Math.max(1, Math.floor(binLo / binHz)), hi = Math.min(freqBuf.length - 1, Math.ceil(binHi / binHz));
+        var s = 0, n = 0;
+        for (var i = lo; i <= hi; i++){ if (isFinite(freqBuf[i])) { s += Math.pow(10, freqBuf[i] / 10); n++; } }
+        return n ? +(10 * Math.log10(s / n + 1e-20)).toFixed(2) : -140;
+      } catch (e) { return -140; }
+    }
     function getState(){
       return {
         active: active, work: profile, kind: (NATURE_PROFILES[profile] || NATURE_PROFILES.p1).kind,
         label: labelFor(profile), muted: muted,
         gain: master ? +master.gain.value.toFixed(4) : 0,
         level: +level().toFixed(5),
-        stopAtMs: stopAtMs, ducked: ducked, ctx: actx ? actx.state : 'none'
+        stopAtMs: stopAtMs, ducked: ducked, ctx: actx ? actx.state : 'none',
+        fadeInMs: FADE_IN_MS, fadeStartMs: fadeStartMs, fadeEndMs: fadeEndMs,
+        bandLowDb: bandDb(80, 1000), bandMidDb: bandDb(1000, 2000), bandHighDb: bandDb(2000, 5200),
+        birdNotes: birdNotes, dropNotes: dropNotes, birdLog: birdLog.slice(),
+        design: 'gentle-lowpassed-flow + droplet-plinks + songbird-chirps (no broadband wind noise layer)'
       };
     }
     return { unlock: unlock, start: start, stop: stop, tickElapsed: tickElapsed, setMuted: setMuted, toggleMute: toggleMute,
@@ -3480,11 +3632,10 @@
       bloomP = 0;
       petalU = 0;
       phase = 'blooming';
-      // 자연소리: 꽃잎이 흩날리는 동안 재생, 꽃잎이 사라질 때 자연스럽게 잦아들며 멈춘다
+      // 자연소리(시냇물·새소리): 꽃잎이 흩날리는 8초 동안 재생, 0.6초 페이드인 → 마지막 2초 페이드아웃 → 8.0초에 깔끔하게 멈춘다
       nature.start(state.work, {
         petalMs: PETAL_MS,
-        fadeStartMs: Math.round(PETAL_MS * 0.72),
-        fadeEndMs: Math.round(PETAL_MS * 0.97),
+        fadeOutMs: 2000,                // 6.0s → 8.0s 부드럽게 잦아든다
         duckMs: hasAudio ? 2600 : 0     // 내 MP3가 있으면 자연소리가 부드럽게 비켜 준다
       });
       showNatureChip(true);
@@ -3670,6 +3821,8 @@
   function drawLiving(now){
     if (!artReady || !colorLayer) return;
     var t = (now - livingT0) / 1000;
+    // 세로 화면: 작품별 초점에서 시작해 36초 주기로 아주 천천히 좌우로 미끄러지듯 팬 (가로 화면은 전체 16:9 구도 그대로)
+    applyStageFraming(now, now - livingT0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
@@ -3728,6 +3881,43 @@
     }
     drawLivingPetals(now);
   }
+
+  /* ══════════════════════ 세로 화면 구도 보정 (작품별 초점 + 완성 액자의 느린 좌우 팬) ══════════════════════
+     가로 화면(16:9)에서는 기존처럼 전체 구도를 가운데 정렬(object-position 50% 50%)로 온전히 보여 주고,
+     세로 화면(390×844)에서는 작품마다 가장 아름다운 초점(나무 아래 가족 · 목자와 양 떼 · 감람나무와 안뜰)을
+     잘라 보여 준 뒤, 살아 있는 액자에서 약 36초 주기로 아주 천천히 좌우로 팬한다.
+     (1280×720 원화 기준 실제 구도를 확인해 초점을 정했다: p1 16% = 벤치 아빠·나무·엄마·아기·손짓하는 아이가 모두 보이는 프레임) */
+  var PORTRAIT_FRAMING = {
+    p1:  { focus: 16, panFrom: 16, panTo: 58, periodMs: 36000 },   // 나무·벤치 아빠·엄마·아기·손짓하는 아이 → 안개 강·낚시꾼
+    p23: { focus: 30, panFrom: 30, panTo: 62, periodMs: 36000 },   // 목자와 양 떼 → 햇살 드는 푸른 초원·시냇물
+    p52: { focus: 36, panFrom: 36, panTo: 64, periodMs: 36000 }    // 감람나무와 안뜰 사람들 → 뜰의 가족
+  };
+  var stageFramingX = 16, lastObjPos = '';
+  function isPortraitStage(){
+    var w = window.innerWidth || 0, h = window.innerHeight || 0;
+    return h > w;
+  }
+  function framingFor(workId){ return PORTRAIT_FRAMING[workId] || PORTRAIT_FRAMING.p1; }
+  function applyStageFraming(now, livingT){
+    var fr = framingFor(state.work);
+    var x = fr.focus;
+    if (!isPortraitStage()){
+      x = 50;                       // 가로: 전체 16:9 구도 그대로 가운데 정렬
+    } else if (livingT != null && livingT >= 0){
+      var u = 0.5 - 0.5 * Math.cos(((livingT % fr.periodMs) / fr.periodMs) * Math.PI * 2);
+      x = fr.panFrom + (fr.panTo - fr.panFrom) * u;
+    } else {
+      x = fr.focus + Math.sin(now * 0.00024) * 0.9;    // 꽃비·번짐 중에는 초점 근처에서 아주 여리게 숨쉬기만
+    }
+    stageFramingX = x;
+    var v = x.toFixed(2) + '% 50%';
+    if (v !== lastObjPos && artCanvas){ lastObjPos = v; artCanvas.style.objectPosition = v; }
+  }
+  window.addEventListener('resize', function(){
+    var lt = livingRAF ? (performance.now() - livingT0) : null;
+    lastObjPos = '';
+    applyStageFraming(performance.now(), lt);
+  });
 
   /* ══════════════════════ UI 상태 동기화 ══════════════════════ */
   function syncArtUI(){
@@ -4169,9 +4359,10 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: livingMotes ? livingMotes.length : 0, petals: livingPetals.length }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: livingMotes ? livingMotes.length : 0, petals: livingPetals.length }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: framingFor(state.work).focus, panFrom: framingFor(state.work).panFrom, panTo: framingFor(state.work).panTo, periodMs: framingFor(state.work).periodMs }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
+      labelForNature: nature.labelFor,
       setWork: function(id){ return selectWork(id, {}); },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },

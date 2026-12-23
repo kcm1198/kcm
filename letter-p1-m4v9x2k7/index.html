@@ -1278,7 +1278,7 @@
     p1: {
       id: 'p1', label: '시편 1편', verseRef: '시편 1편 1–3절 · 개역한글',
       verse: '복 있는 사람은 악인의 꾀를 좇지 아니하며…',
-      bg: 'bg.jpg', sketch: 'sketch.jpg',
+      watercolor: 'bg.jpg', bg: 'assets/p1-photo.jpg', sketch: 'sketch.jpg',   // 3단 전환(스케치→수채화→실사): 2막 = 기존 bg.jpg · 3막 = 순수 실사
       sun: [700, 200], versePos: { a: 'tc', w: 0.92, y: 0.04 },
       verseLines: [
         { n: 1, t: '복 있는 사람은 악인의 꾀를 좇지 아니하며' },
@@ -3259,9 +3259,10 @@
   var baseLayer = null, colorLayer = null, photoLayer = null;
   var artReady = false, artRAF = 0, bloomT0 = 0, bloomDur = 14000, bloomP = 0;
   var bloomTimer = 0, restTimer = 0;
-  var TS_HOLD_MS = 2500;        // p104 2막 수채화 완성 감상 여운 (2.2~2.8s)
-  var TS_DISSOLVE_MS = 2300;    // p104 2막 → 3막 순수 실사 빛·디졸브 (2.0~2.6s)
+  var TS_HOLD_MS = 2500;        // 3단 전환(p104·p1) 2막 수채화 완성 감상 여운 (2.2~2.8s)
+  var TS_DISSOLVE_MS = 2300;    // 3단 전환(p104·p1) 2막 → 3막 순수 실사 빛·디졸브 (2.0~2.6s)
   var finalLayerShown = false;  // 3막 실사까지 도달했는지 — true면 photoLayer를 그린다
+  var photoStageOn = false;     // 디졸브 후반부(실사가 절반 넘게 덮인 순간) — 앰비언트 물결 띠도 실사에서 샘플
   function isThreeStage(){ var w = WORKS[state.work] || WORKS.p1; return !!w.watercolor; }
   var bloomHoldMs = null;   // 검증용: 지정 시 번짐/꽃비 시간을 해당 ms에 고정 (평소 null)
   var audioEl = $('audioEl');
@@ -3505,12 +3506,13 @@
     ctx.globalAlpha = e;
     ctx.drawImage(photoLayer, 0, 0);  // 3막 순수 실사
     ctx.globalAlpha = 1;
-    // 부드러운 빛 — 작품의 태양 발원점(330,170)에서 번지는 황금빛 bloom, 전환 중간(d=0.5)에 가장 밝다
+    // 부드러운 빛 — 작품의 태양 발원점(p104 330,170 · p1 700,200)에서 번지는 황금빛 bloom, 전환 중간(d=0.5)에 가장 밝다
     var glow = Math.sin(Math.PI * d);
     if (glow > 0.001) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      var sx = 330 * SC, sy = 170 * SC;
+      var sunW = (WORKS[state.work] || WORKS.p1).sun || [330, 170];
+      var sx = sunW[0] * SC, sy = sunW[1] * SC;
       var g1 = ctx.createRadialGradient(sx, sy, 10 * SC, sx, sy, 600 * SC);
       g1.addColorStop(0, 'rgba(255,240,205,' + (0.40 * glow).toFixed(3) + ')');
       g1.addColorStop(0.36, 'rgba(255,230,180,' + (0.17 * glow).toFixed(3) + ')');
@@ -3524,7 +3526,7 @@
     }
     // 3막 앰비언트가 디졸브 끝자락에서 부드럽게 스며들어 완성 액자(living)로 끊김 없이 이어진다
     var ambA = clamp((d - 0.55) / 0.45, 0, 1);
-    if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = now; gwDrawAmbient(now, ambA); }
+    if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = now; photoStageOn = d >= 0.5; gwDrawAmbient(now, ambA); photoStageOn = false; }
   }
 
   function activeSeedCount(P){
@@ -5369,7 +5371,7 @@
     petalSet = null; petalU = 1;
     nature.stop();
     $('natureChip').classList.remove('on');
-    if (isThreeStage()) finalLayerShown = true;   // p104: 완성 = 3막 순수 실사
+    if (isThreeStage()) finalLayerShown = true;   // p104·p1: 완성 = 3막 순수 실사
     drawArt(1, performance.now());
     $('artProgressBar').style.width = '100%';
     syncArtUI();
@@ -5539,6 +5541,8 @@
     var ang = t * Math.PI * 2;
 
     // 5. 강 표면의 잔물결 — 가로 물결 띠를 아주 미세하게 좌우로 민다 (원판과 동일, y=480~720)
+    //    3막 실사(p1)에서는 물결 띠도 지금 보이는 실사 원본에서 잘라 민다
+    var waveSrc = (photoLayer && (finalLayerShown || photoStageOn)) ? photoLayer : colorLayer;
     ctx.save();
     ctx.setTransform(SC, 0, 0, SC, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
@@ -5550,7 +5554,7 @@
       ctx.beginPath();
       ctx.rect(280, sy, GW_W - 280, 6);
       ctx.clip();
-      ctx.drawImage(colorLayer, 280 * SC, sy * SC, (GW_W - 280) * SC, 6 * SC, 280 + dx, sy, GW_W - 280, 6);
+      ctx.drawImage(waveSrc, 280 * SC, sy * SC, (GW_W - 280) * SC, 6 * SC, 280 + dx, sy, GW_W - 280, 6);
       ctx.restore();
     }
     ctx.restore();

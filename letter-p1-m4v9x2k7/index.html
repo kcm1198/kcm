@@ -3260,7 +3260,7 @@
   var artReady = false, artRAF = 0, bloomT0 = 0, bloomDur = 14000, bloomP = 0;
   var bloomTimer = 0, restTimer = 0;
   var TS_HOLD_MS = 2500;        // 3단 전환(p104·p1) 2막 수채화 완성 감상 여운 (2.2~2.8s)
-  var TS_DISSOLVE_MS = 2300;    // 3단 전환(p104·p1) 2막 → 3막 순수 실사 빛·디졸브 (2.0~2.6s)
+  var TS_DISSOLVE_MS = 3500;    // 3단 전환(p104·p1) 2막 → 3막 유기적 햇살 번짐 실사 (3.2~3.8s, 여유롭고 신비롭게)
   var finalLayerShown = false;  // 3막 실사까지 도달했는지 — true면 photoLayer를 그린다
   var photoStageOn = false;     // 디졸브 후반부(실사가 절반 넘게 덮인 순간) — 앰비언트 물결 띠도 실사에서 샘플
   function isThreeStage(){ var w = WORKS[state.work] || WORKS.p1; return !!w.watercolor; }
@@ -3486,7 +3486,7 @@
     }
   }
 
-  /* ── p104 3단 전환: 2막 수채화 완성 여운 / 2막→3막 빛·디졸브 ── */
+  /* ── p1·p104 3단 전환: 2막 수채화 완성 여운 / 2막→3막 유기적 햇살 번짐 실사 ── */
   function drawStage2Hold(now){
     if (!artReady) return;
     if (!livingRAF) applyStageFraming(now, null);
@@ -3495,38 +3495,210 @@
     ctx.clearRect(0, 0, CW, CH);
     ctx.drawImage(colorLayer, 0, 0);   // 2막: 투명 수채화 완성본
   }
+  /* 유기적 햇살 번짐: 작품의 햇살 발원점(sun)에서 번지는 큰 소프트 블룸 + 곁가지 + 씨앗 덩어리들이
+     햇살에서 먼 곳일수록 조금 늦게 깨어나며 물감이 번지듯 실사가 드러난다. (전체 opacity 디졸브 아님) */
+  var photoBloomCache = null, photoBloomKey = '', photoBloomD = 0;
+  function photoBloomParams(){
+    var w = WORKS[state.work] || WORKS.p1;
+    if (photoBloomCache && photoBloomKey === w.id) return photoBloomCache;
+    var sun = w.sun || [640, 190];
+    var maxDist = 0;
+    var corners = [[0, 0], [1280, 0], [0, 720], [1280, 720]];
+    for (var c = 0; c < corners.length; c++){
+      var cd = Math.sqrt(Math.pow(corners[c][0] - sun[0], 2) + Math.pow(corners[c][1] - sun[1], 2));
+      if (cd > maxDist) maxDist = cd;
+    }
+    var seedBase = w.ambSeed || 1013;
+    var rng = mulberry32(seedBase + 77);
+    var sunLobes = [];
+    for (var j = 0; j < 7; j++){
+      sunLobes.push({
+        ang: (j / 7) * Math.PI * 2 + (rng() - 0.5) * 0.55,
+        dist: 0.24 + rng() * 0.20,
+        rad: 0.34 + rng() * 0.18
+      });
+    }
+    var sched = [];
+    for (var i = 0; i < w.seeds.length; i++){
+      var s = w.seeds[i];
+      var dd = Math.sqrt(Math.pow(s.x - sun[0], 2) + Math.pow(s.y - sun[1], 2));
+      var nd = Math.min(1, dd / maxDist);
+      var r2 = mulberry32(seedBase + 131 + i * 53);
+      sched.push({ delay: 0.05 + 0.60 * nd + (r2() - 0.5) * 0.05, dur: 0.34 + 0.10 * nd, scale: 1.26 + r2() * 0.18 });
+    }
+    photoBloomCache = { sun: sun, maxDist: maxDist, sunLobes: sunLobes, sched: sched };
+    photoBloomKey = w.id;
+    return photoBloomCache;
+  }
+  /* 유기적 햇살 번짐 마스크 전용 저해상도 캔버스 (240×135) — 넓고 부드러운 feather라 1/4 해상도로도 충분하고 60fps를 지킨다 */
+  var PMW = 240, PMH = 135, PMS = PMW / 1280;
+  var bloomCanvas = document.createElement('canvas'); bloomCanvas.width = PMW; bloomCanvas.height = PMH;
+  var bctx = bloomCanvas.getContext('2d', { willReadFrequently: true });
+  var edgeCanvas = document.createElement('canvas'); edgeCanvas.width = PMW; edgeCanvas.height = PMH;
+  var ectx = edgeCanvas.getContext('2d');
+  var edgeImgData = null, edgeLastD = -1;
+  var bloomStopsCache = {};
+
+  function bloomStops(strength){
+    var key = strength.toFixed(2);
+    var c = bloomStopsCache[key];
+    if (c) return c;
+    c = [
+      'rgba(255,255,255,' + strength.toFixed(3) + ')',
+      'rgba(255,255,255,' + (strength * 0.97).toFixed(3) + ')',
+      'rgba(255,255,255,' + (strength * 0.80).toFixed(3) + ')',
+      'rgba(255,255,255,' + (strength * 0.44).toFixed(3) + ')',
+      'rgba(255,255,255,' + (strength * 0.15).toFixed(3) + ')',
+      'rgba(255,255,255,0)'
+    ];
+    bloomStopsCache[key] = c;
+    return c;
+  }
+
+  function softPhotoBloom(cx, cy, r, strength){
+    if (r < 0.3) return;
+    var c = bloomStops(strength);
+    var g = bctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+    g.addColorStop(0, c[0]);
+    g.addColorStop(0.40, c[1]);
+    g.addColorStop(0.62, c[2]);
+    g.addColorStop(0.80, c[3]);
+    g.addColorStop(0.92, c[4]);
+    g.addColorStop(1, c[5]);
+    bctx.fillStyle = g;
+    bctx.beginPath(); bctx.arc(cx, cy, r, 0, Math.PI * 2); bctx.fill();
+  }
+
+  function paintPhotoBloomMask(d){
+    photoBloomD = clamp(d, 0, 1);
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.globalAlpha = 1;
+    bctx.globalCompositeOperation = 'source-over';
+    bctx.clearRect(0, 0, PMW, PMH);
+    var bp = photoBloomParams();
+    var u = photoBloomD;
+    var e = Math.pow(u, 1.18);                  // 천천히 시작해 은은하게 퍼지는 곡선
+    var R = bp.maxDist * (0.055 + 1.02 * e) * PMS;
+    var sx = bp.sun[0] * PMS, sy = bp.sun[1] * PMS;
+    // 1) 햇살 발원점에서 번지는 큰 소프트 블룸 (아주 넓은 feather)
+    softPhotoBloom(sx, sy, R, 1);
+    // 2) 가장자리를 유기적으로 물결치게 하는 햇살 곁가지들
+    for (var j = 0; j < bp.sunLobes.length; j++){
+      var lb = bp.sunLobes[j];
+      softPhotoBloom(
+        sx + Math.cos(lb.ang) * lb.dist * R,
+        sy + Math.sin(lb.ang) * lb.dist * R,
+        R * lb.rad * (0.58 + 0.42 * e),
+        0.90
+      );
+    }
+    // 3) 작품의 씨앗 점들 — 햇살에서 먼 곳일수록 조금 늦게 깨어나 물감 덩어리처럼 번진다
+    for (var i = 0; i < SEEDS.length; i++){
+      var s = SEEDS[i], sc = bp.sched[i];
+      if (!sc) continue;
+      var p = clamp((u - sc.delay) / sc.dur, 0, 1);
+      if (p <= 0) continue;
+      var ep = 1 - Math.pow(1 - p, 2.0);
+      var sR = s.r * sc.scale * ep * PMS;
+      if (sR < 0.3) continue;
+      var x = s.x * PMS, y = s.y * PMS;
+      softPhotoBloom(x, y, sR, 0.94);
+      // 유기적인 물감 덩어리 — 씨앗의 로브 10개 중 5개만 써도 겹침이 충분하고 60fps를 지킨다
+      for (var k = 0; k < s.lobes.length; k += 2){
+        var lob = s.lobes[k];
+        softPhotoBloom(
+          x + Math.cos(lob.ang) * lob.dist * sR,
+          y + Math.sin(lob.ang) * lob.dist * sR,
+          lob.rad * sR * 1.12,
+          0.86
+        );
+      }
+    }
+    // 4) 마무리 wash: 남은 구석까지 전체가 은은하게 물들며 하나의 실사로 안착 (d 0.78 → 1)
+    var wash = clamp((u - 0.78) / 0.22, 0, 1);
+    wash = wash * wash * (3 - 2 * wash);
+    if (wash > 0.001){
+      bctx.fillStyle = 'rgba(255,255,255,' + wash.toFixed(3) + ')';
+      bctx.fillRect(0, 0, PMW, PMH);
+    }
+  }
+
+  function drawPhotoBloomRim(d){
+    var u = clamp(d, 0, 1);
+    if (!edgeImgData) edgeImgData = ectx.createImageData(PMW, PMH);
+    if (Math.abs(u - edgeLastD) > 0.007 || edgeLastD < 0){
+      edgeLastD = u;
+      var md = bctx.getImageData(0, 0, PMW, PMH).data;
+      var ed = edgeImgData.data;
+      var n = PMW * PMH;
+      for (var i = 0; i < n; i++){
+        var a = md[i * 4 + 3] / 255;
+        var wgt = 4 * a * (1 - a);
+        wgt = wgt * wgt;                      // 부드러운 경계 띠만 은은하게 추려낸다
+        var q = i * 4;
+        ed[q] = 255; ed[q + 1] = 246; ed[q + 2] = 220;
+        ed[q + 3] = (wgt * 255) | 0;
+      }
+      ectx.putImageData(edgeImgData, 0, 0);
+    }
+    var pulse = Math.pow(Math.sin(Math.PI * u), 0.7) * 0.085 + 0.02;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = pulse;
+    ctx.drawImage(edgeCanvas, 0, 0, PMW, PMH, 0, 0, CW, CH);
+    ctx.restore();
+  }
+
   function drawPhotoDissolve(d, now){
     if (!artReady || !photoLayer) return;
     if (!livingRAF) applyStageFraming(now, null);
+    var u = clamp(d, 0, 1);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, CW, CH);
-    var e = d * d * (3 - 2 * d);      // smoothstep: 천천히 떠오라다 부드럽게 안착
-    ctx.drawImage(colorLayer, 0, 0);  // 2막 수채화
-    ctx.globalAlpha = e;
-    ctx.drawImage(photoLayer, 0, 0);  // 3막 순수 실사
-    ctx.globalAlpha = 1;
-    // 부드러운 빛 — 작품의 태양 발원점(p104 330,170 · p1 700,200)에서 번지는 황금빛 bloom, 전환 중간(d=0.5)에 가장 밝다
-    var glow = Math.sin(Math.PI * d);
+    ctx.drawImage(colorLayer, 0, 0);            // 2막 수채화 위에…
+
+    // 1) 유기적 멀티-블룸 마스크로 3막 순수 실사를 번지듯 깨운다
+    paintPhotoBloomMask(u);
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.globalAlpha = 1;
+    tctx.globalCompositeOperation = 'source-over';
+    tctx.clearRect(0, 0, CW, CH);
+    tctx.imageSmoothingEnabled = true;
+    tctx.imageSmoothingQuality = 'high';
+    tctx.drawImage(photoLayer, 0, 0);           // 3막 순수 실사
+    tctx.globalCompositeOperation = 'destination-in';
+    tctx.drawImage(bloomCanvas, 0, 0, PMW, PMH, 0, 0, CW, CH);
+    tctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(tmpCanvas, 0, 0);
+
+    // 2) 번짐 경계의 아주 은은한 수채 빛결
+    drawPhotoBloomRim(u);
+
+    // 3) 햇살 bloom — 작품의 태양 발원점(p104 330,170 · p1 700,200)에서 번지는 황금빛, 전환 중간에 가장 밝다
+    var glow = Math.sin(Math.PI * u);
     if (glow > 0.001) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      var sunW = (WORKS[state.work] || WORKS.p1).sun || [330, 170];
-      var sx = sunW[0] * SC, sy = sunW[1] * SC;
-      var g1 = ctx.createRadialGradient(sx, sy, 10 * SC, sx, sy, 600 * SC);
-      g1.addColorStop(0, 'rgba(255,240,205,' + (0.40 * glow).toFixed(3) + ')');
-      g1.addColorStop(0.36, 'rgba(255,230,180,' + (0.17 * glow).toFixed(3) + ')');
+      var bp = photoBloomParams();
+      var sx = bp.sun[0] * SC, sy = bp.sun[1] * SC;
+      var g1 = ctx.createRadialGradient(sx, sy, 10 * SC, sx, sy, 560 * SC);
+      g1.addColorStop(0, 'rgba(255,240,205,' + (0.28 * glow).toFixed(3) + ')');
+      g1.addColorStop(0.36, 'rgba(255,230,180,' + (0.11 * glow).toFixed(3) + ')');
       g1.addColorStop(1, 'rgba(255,224,170,0)');
       ctx.fillStyle = g1; ctx.fillRect(0, 0, CW, CH);
       var g2 = ctx.createRadialGradient(CW * 0.5, CH * 0.45, CH * 0.12, CW * 0.5, CH * 0.5, CW * 0.74);
-      g2.addColorStop(0, 'rgba(255,246,226,' + (0.10 * glow).toFixed(3) + ')');
+      g2.addColorStop(0, 'rgba(255,246,226,' + (0.07 * glow).toFixed(3) + ')');
       g2.addColorStop(1, 'rgba(255,246,226,0)');
       ctx.fillStyle = g2; ctx.fillRect(0, 0, CW, CH);
       ctx.restore();
     }
-    // 3막 앰비언트가 디졸브 끝자락에서 부드럽게 스며들어 완성 액자(living)로 끊김 없이 이어진다
-    var ambA = clamp((d - 0.55) / 0.45, 0, 1);
-    if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = now; photoStageOn = d >= 0.5; gwDrawAmbient(now, ambA); photoStageOn = false; }
+
+    // 4) 3막 앰비언트가 번짐 끝자락에서 부드럽게 스며들어 완성 액자(living)로 끊김 없이 이어진다
+    var ambA = clamp((u - 0.58) / 0.42, 0, 1);
+    if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = now; photoStageOn = u >= 0.82; gwDrawAmbient(now, ambA); photoStageOn = false; }
   }
 
   function activeSeedCount(P){
@@ -5249,8 +5421,8 @@
         $('artCaption').textContent = WORKS[state.work].label + ' · 수채화 완성';
         $('artCaptionSub').textContent = '잠시 수채화 여운을 눈에 담아요';
       } else {
-        $('artCaption').textContent = WORKS[state.work].label + ' · 실사 전환 중';
-        $('artCaptionSub').textContent = '빛결이 스며들며 실사로 살아나요';
+        $('artCaption').textContent = WORKS[state.work].label + ' · 실사가 스며드는 중';
+        $('artCaptionSub').textContent = '빛과 함께 실사로 깨어나요';
       }
     } else {
       if (three) $('artCaption').textContent = WORKS[state.work].label + (T < bloomLead ? ' · 스케치' : ' · 수채화가 번지는 중');
@@ -5311,6 +5483,7 @@
       bloomP = 0;
       petalU = 0;
       ambientEpoch = 0;   // 새 번짐과 함께 앰비언트 주기도 리셋
+      edgeLastD = -1;     // 새 번짐의 첫 프레임에서 가장자리 빛결 버퍼를 다시 계산
       phase = 'blooming';
       // 자연소리(시냇물·새소리): 꽃잎이 흩날리는 8초 동안 재생, 0.6초 페이드인 → 마지막 2초 페이드아웃 → 8.0초에 깔끔하게 멈춘다
       nature.start(state.work, {
@@ -6415,7 +6588,13 @@
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
       seekAmbient: function(ms){ ambientEpoch = performance.now() - Math.max(0, ms); },
       holdWrite: function(ms){ writeHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); },
-      holdBloom: function(ms){ bloomHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); }
+      holdBloom: function(ms){ bloomHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); },
+      getOrganicBloom: function(){
+        var md = bctx.getImageData(0, 0, PMW, PMH).data, n = PMW * PMH, sum = 0, f50 = 0, f90 = 0;
+        for (var i = 0; i < n; i++){ var a = md[i * 4 + 3] / 255; sum += a; if (a > 0.5) f50++; if (a > 0.9) f90++; }
+        var bp = photoBloomParams();
+        return { d: +photoBloomD.toFixed(3), mean: +(sum / n).toFixed(3), f50: +(f50 / n).toFixed(3), f90: +(f90 / n).toFixed(3), sun: bp.sun, maxDist: Math.round(bp.maxDist), dissolveMs: TS_DISSOLVE_MS, holdMs: TS_HOLD_MS };
+      }
     };
 
     // 2) 공유 링크(#letter=) — 받는 사람은 ‘순수 감상 모드’(recipient-mode)

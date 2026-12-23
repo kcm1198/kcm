@@ -1611,6 +1611,7 @@
       id: 'p104', label: '시편 104편', verseRef: '시편 104편 1–2, 24절 · 개역한글',
       verse: '내 영혼아 여호와를 송축하라…',
       bg: 'assets/p104-bg.jpg', sketch: 'assets/p104-sketch.jpg',
+      watercolor: 'assets/p104-watercolor.jpg', frameLandY: 88,   // 3단 전환(스케치→수채화→실사) · 가로 cover에서 하단 깡통 보존
       sun: [330, 170], versePos: { a: 'tr', w: 0.64, y: 0.04 }, ambSeed: 1041,
       verseLines: [
         { n: 1, t: '내 영혼아 여호와를 송축하라 여호와 나의 하나님이여' },
@@ -3255,9 +3256,13 @@
   var mctx = maskCanvas.getContext('2d');
   var tmpCanvas = document.createElement('canvas'); tmpCanvas.width = CW; tmpCanvas.height = CH;
   var tctx = tmpCanvas.getContext('2d');
-  var baseLayer = null, colorLayer = null;
+  var baseLayer = null, colorLayer = null, photoLayer = null;
   var artReady = false, artRAF = 0, bloomT0 = 0, bloomDur = 14000, bloomP = 0;
   var bloomTimer = 0, restTimer = 0;
+  var TS_HOLD_MS = 2500;        // p104 2막 수채화 완성 감상 여운 (2.2~2.8s)
+  var TS_DISSOLVE_MS = 2300;    // p104 2막 → 3막 순수 실사 빛·디졸브 (2.0~2.6s)
+  var finalLayerShown = false;  // 3막 실사까지 도달했는지 — true면 photoLayer를 그린다
+  function isThreeStage(){ var w = WORKS[state.work] || WORKS.p1; return !!w.watercolor; }
   var bloomHoldMs = null;   // 검증용: 지정 시 번짐/꽃비 시간을 해당 ms에 고정 (평소 null)
   var audioEl = $('audioEl');
   var audioUrl = null, audioNameStr = '', audioBlocked = false;
@@ -3296,23 +3301,35 @@
     c.imageSmoothingQuality = 'high';
     c.drawImage(colorImg, 0, 0, CW, CH);
     colorLayer = cc;
+
+    // photoLayer: 3막 순수 실사 (watercolor가 있는 작품만 — p104)
+    if (photoImg){
+      var pc = document.createElement('canvas'); pc.width = CW; pc.height = CH;
+      var pctx = pc.getContext('2d');
+      pctx.imageSmoothingQuality = 'high';
+      pctx.drawImage(photoImg, 0, 0, CW, CH);
+      photoLayer = pc;
+    } else {
+      photoLayer = null;
+    }
   }
 
-  var sketchImg = null, colorImg = null;
+  var sketchImg = null, colorImg = null, photoImg = null;
   var artCache = {};        // workId → { sketch, color }
   var artLoadToken = 0;
   function loadWorkArt(workId){
     var w = WORKS[workId] || WORKS.p1;
     var token = ++artLoadToken;
     var entry = artCache[w.id];
-    var p = entry ? Promise.resolve(entry) : Promise.all([loadImage(w.sketch), loadImage(w.bg)]).then(function(arr){
-      var e = { sketch: arr[0], color: arr[1] };
+    var srcs = w.watercolor ? [w.sketch, w.watercolor, w.bg] : [w.sketch, w.bg];
+    var p = entry ? Promise.resolve(entry) : Promise.all(srcs.map(loadImage)).then(function(arr){
+      var e = w.watercolor ? { sketch: arr[0], color: arr[1], photo: arr[2] } : { sketch: arr[0], color: arr[1] };
       artCache[w.id] = e;
       return e;
     });
     return p.then(function(e){
       if (token !== artLoadToken) return;
-      sketchImg = e.sketch; colorImg = e.color;
+      sketchImg = e.sketch; colorImg = e.color; photoImg = e.photo || null;
       SEEDS = w.seeds;
       buildLayers();
       ambientEpoch = 0;   // 새 작품의 앰비언트 주기는 처음부터
@@ -3346,6 +3363,7 @@
       if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
       nature.stop();
       openingData = null;
+      finalLayerShown = false;
       bloomP = 0;
       $('artProgressBar').style.width = '0%';
       if (!opts.keepPhase) phase = 'idle';
@@ -3406,7 +3424,7 @@
     ctx.clearRect(0, 0, CW, CH);
 
     if (P >= 0.9995) {
-      ctx.drawImage(colorLayer, 0, 0);
+      ctx.drawImage((finalLayerShown && photoLayer) ? photoLayer : colorLayer, 0, 0);
     } else {
       ctx.drawImage(baseLayer, 0, 0);
 
@@ -3465,6 +3483,48 @@
         ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
       }
     }
+  }
+
+  /* ── p104 3단 전환: 2막 수채화 완성 여운 / 2막→3막 빛·디졸브 ── */
+  function drawStage2Hold(now){
+    if (!artReady) return;
+    if (!livingRAF) applyStageFraming(now, null);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, CW, CH);
+    ctx.drawImage(colorLayer, 0, 0);   // 2막: 투명 수채화 완성본
+  }
+  function drawPhotoDissolve(d, now){
+    if (!artReady || !photoLayer) return;
+    if (!livingRAF) applyStageFraming(now, null);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, CW, CH);
+    var e = d * d * (3 - 2 * d);      // smoothstep: 천천히 떠오라다 부드럽게 안착
+    ctx.drawImage(colorLayer, 0, 0);  // 2막 수채화
+    ctx.globalAlpha = e;
+    ctx.drawImage(photoLayer, 0, 0);  // 3막 순수 실사
+    ctx.globalAlpha = 1;
+    // 부드러운 빛 — 작품의 태양 발원점(330,170)에서 번지는 황금빛 bloom, 전환 중간(d=0.5)에 가장 밝다
+    var glow = Math.sin(Math.PI * d);
+    if (glow > 0.001) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      var sx = 330 * SC, sy = 170 * SC;
+      var g1 = ctx.createRadialGradient(sx, sy, 10 * SC, sx, sy, 600 * SC);
+      g1.addColorStop(0, 'rgba(255,240,205,' + (0.40 * glow).toFixed(3) + ')');
+      g1.addColorStop(0.36, 'rgba(255,230,180,' + (0.17 * glow).toFixed(3) + ')');
+      g1.addColorStop(1, 'rgba(255,224,170,0)');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, CW, CH);
+      var g2 = ctx.createRadialGradient(CW * 0.5, CH * 0.45, CH * 0.12, CW * 0.5, CH * 0.5, CW * 0.74);
+      g2.addColorStop(0, 'rgba(255,246,226,' + (0.10 * glow).toFixed(3) + ')');
+      g2.addColorStop(1, 'rgba(255,246,226,0)');
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, CW, CH);
+      ctx.restore();
+    }
+    // 3막 앰비언트가 디졸브 끝자락에서 부드럽게 스며들어 완성 액자(living)로 끊김 없이 이어진다
+    var ambA = clamp((d - 0.55) / 0.45, 0, 1);
+    if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = now; gwDrawAmbient(now, ambA); }
   }
 
   function activeSeedCount(P){
@@ -5155,6 +5215,7 @@
     bloomP = 0;
     petalSet = null;
     openingData = null;
+    finalLayerShown = false;
     ambientEpoch = 0;
     $('artProgressBar').style.width = '0%';
   }
@@ -5162,19 +5223,45 @@
   function bloomLoop(now){
     if (phase !== 'blooming' && phase !== 'resting') return;
     if (!bloomT0) { artRAF = requestAnimationFrame(bloomLoop); return; }
-    var T = clamp(bloomHoldMs !== null ? bloomHoldMs : (now - bloomT0), 0, bloomTotal);
+    var three = isThreeStage();
+    var totalAll = three ? (bloomTotal + TS_HOLD_MS + TS_DISSOLVE_MS) : bloomTotal;
+    var T = clamp(bloomHoldMs !== null ? bloomHoldMs : (now - bloomT0), 0, totalAll);
     var P = clamp((T - bloomLead) / bloomDur, 0, 1);
     bloomP = P;
     petalU = clamp(T / PETAL_MS, 0, 1);
-    drawArt(P, now);
+    if (!three || T < bloomTotal) {
+      drawArt(P, now);   // 1막 스케치 → 2막 수채화 번짐 (p104는 colorLayer = 수채화)
+    } else if (T < bloomTotal + TS_HOLD_MS) {
+      drawStage2Hold(now);                  // 2막 수채화 완성 — 잠시 여운
+    } else {
+      drawPhotoDissolve(clamp((T - bloomTotal - TS_HOLD_MS) / TS_DISSOLVE_MS, 0, 1), now);   // 2막 → 3막 실사
+    }
     if (T < PETAL_MS) drawOpeningFx(petalU, now);
     // 자연소리: 꽃잎이 사라지는 순간(또는 내 MP3에 자리를 내줄 때) 깔끔하게 멈춘다
     nature.tickElapsed(T);
     if ($('natureChip').classList.contains('on') && !nature.isActive()) showNatureChip(false);
-    var totalP = clamp(T / bloomTotal, 0, 1);
+    var totalP = clamp(T / totalAll, 0, 1);
     $('artProgressBar').style.width = Math.round(totalP * 100) + '%';
-    if (T < bloomLead) $('artCaptionSub').textContent = '꽃잎이 흩날리며 번져요';
-    else $('artCaptionSub').textContent = activeSeedCount(P) + ' / ' + SEEDS.length + ' 씨앗 점이 번지는 중';
+    if (three && T >= bloomTotal) {
+      if (T < bloomTotal + TS_HOLD_MS) {
+        $('artCaption').textContent = WORKS[state.work].label + ' · 수채화 완성';
+        $('artCaptionSub').textContent = '잠시 수채화 여운을 눈에 담아요';
+      } else {
+        $('artCaption').textContent = WORKS[state.work].label + ' · 실사 전환 중';
+        $('artCaptionSub').textContent = '빛결이 스며들며 실사로 살아나요';
+      }
+    } else {
+      if (three) $('artCaption').textContent = WORKS[state.work].label + (T < bloomLead ? ' · 스케치' : ' · 수채화가 번지는 중');
+      if (T < bloomLead) $('artCaptionSub').textContent = '꽃잎이 흩날리며 번져요';
+      else $('artCaptionSub').textContent = activeSeedCount(P) + ' / ' + SEEDS.length + ' 씨앗 점이 번지는 중';
+    }
+
+    if (three) {
+      // p104: 2막 여운 + 3막 디졸브까지 마친 뒤 완성 액자로
+      if (T >= totalAll - 1) { completeBloom(); return; }
+      artRAF = requestAnimationFrame(bloomLoop);
+      return;
+    }
 
     if (P >= 1 && T >= bloomTotal - 1) {
       if (audioNameStr && audioEl && !audioEl.ended && !audioEl.paused) {
@@ -5201,6 +5288,7 @@
     cancelAnimationFrame(artRAF);
     stopLiving();
     hideVeil(true);
+    finalLayerShown = false;   // 번짐은 항상 1막 스케치부터 (p104 3단 전환 재시작)
     var hasAudio = !!(audioUrl && audioEl);
     var begin = function(durMs){
       if (token !== bloomToken) return;
@@ -5281,6 +5369,7 @@
     petalSet = null; petalU = 1;
     nature.stop();
     $('natureChip').classList.remove('on');
+    if (isThreeStage()) finalLayerShown = true;   // p104: 완성 = 3막 순수 실사
     drawArt(1, performance.now());
     $('artProgressBar').style.width = '100%';
     syncArtUI();
@@ -5305,6 +5394,7 @@
       petalSet = null; petalU = 1;
       bloomP = 1;
       phase = 'complete';
+      finalLayerShown = true;   // 정지 = 바로 최종 화면 (p104는 3막 실사)
       $('natureChip').classList.remove('on');
       drawArt(1, performance.now());
       $('artProgressBar').style.width = '100%';
@@ -5691,7 +5781,7 @@
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     // 그림 원본은 제자리에 고정 — 호흡 줌·드리프트 없이 그대로 그린다 (그림 자체는 움직이지 않는다)
-    ctx.drawImage(colorLayer, 0, 0);
+    ctx.drawImage((finalLayerShown && photoLayer) ? photoLayer : colorLayer, 0, 0);
     if (!ambientEpoch) ambientEpoch = now;
     // Grace Watercolor 원판의 앰비언트가 그림 위를 흐른다
     gwDrawAmbient(now, 1);
@@ -5710,7 +5800,10 @@
   function applyStageFraming(now, livingT){
     // 세로·가로 모두 자르지 않은 16:9 전체 구도를 가운데 정렬한다 (세로 화면의 클로즈업 크롭·좌우 팬 제거)
     stageFramingX = 50;
+    var w = WORKS[state.work] || WORKS.p1;
     var v = '50.00% 50%';
+    // p104만: 가로(cover)에서 아래쪽을 살려 맨 아래 바위 위 깡통이 잘리지 않게 (상단 빛줄기는 유지)
+    if (!isPortraitStage() && w.frameLandY != null) v = '50.00% ' + w.frameLandY + '%';
     if (v !== lastObjPos && artCanvas){ lastObjPos = v; artCanvas.style.objectPosition = v; }
   }
   window.addEventListener('resize', function(){
@@ -5830,14 +5923,19 @@
       cap.textContent = w.label + ' · 수채화 스케치';
       capSub.textContent = n + '개의 씨앗 점이 기다리고 있어요';
     } else if (phase === 'blooming') {
-      cap.textContent = w.label + ' · 수채화가 번지는 중';
+      cap.textContent = w.label + (isThreeStage() ? ' · 스케치' : ' · 수채화가 번지는 중');
       if (!audioNameStr) capSub.textContent = n + '개의 씨앗 점에서 번져요';
     } else if (phase === 'resting') {
       cap.textContent = w.label + ' · 수채화 완성';
       capSub.textContent = '음악이 끝나기를 기다리는 여운…';
     } else if (phase === 'complete') {
-      cap.textContent = bloomP >= 0.999 ? w.label + ' · 수채화 완성' : w.label + ' · 수채화';
-      capSub.textContent = bloomP >= 0.999 ? '살아 숨 쉬는 수채화 액자' : '여운 속에서 멈췄어요';
+      if (isThreeStage()) {
+        cap.textContent = bloomP >= 0.999 ? w.label + ' · 실사 완성' : w.label + ' · 실사';
+        capSub.textContent = bloomP >= 0.999 ? '살아 숨 쉬는 실사 액자' : '여운 속에서 멈췄어요';
+      } else {
+        cap.textContent = bloomP >= 0.999 ? w.label + ' · 수채화 완성' : w.label + ' · 수채화';
+        capSub.textContent = bloomP >= 0.999 ? '살아 숨 쉬는 수채화 액자' : '여운 속에서 멈췄어요';
+      }
     }
   }
   function hideVeil(hide){
@@ -5857,7 +5955,8 @@
     $('audioName').textContent = '♪ ' + audioNameStr + (isFinite(d) && d > 0 ? ' · ' + fmtTime(d) + ' 전체 길이에 맞춰 번져요' : ' · 전체 길이에 맞춰 번져요');
   });
   audioEl.addEventListener('ended', function(){
-    if (phase === 'blooming' || phase === 'resting') completeBloom();
+    // p104 3단 전환은 2막 여운 → 3막 디졸브까지 bloomLoop 타임라인이 이어서 마무리한다
+    if ((phase === 'blooming' || phase === 'resting') && !isThreeStage()) completeBloom();
   });
 
   $('fileAudio').addEventListener('change', function(e){
@@ -6291,7 +6390,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,

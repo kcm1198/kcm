@@ -396,7 +396,14 @@
   .env-subactions{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
 
   /* ───────── letter screen ───────── */
-  #screenLetter{ height:100dvh; overflow:hidden; }
+  #screenLetter{ height:100dvh; overflow:hidden; position:relative; z-index:50; }
+  /* 편지지가 위로 스르르 빠져나가며 전체화면 액자가 드러난다 */
+  #screenLetter.exiting{
+    animation:none; transform:translateY(-104vh); opacity:0; pointer-events:none;
+    transition:transform 1.0s cubic-bezier(.47,0,.74,.36), opacity .82s ease .06s;
+  }
+  #screenLetter.writing .share-row{ margin-top:2px; }
+  #screenLetter.writing .title-text{ display:none; }
   .letter-top{ align-items:center; }
   .letter-title{ display:flex; align-items:center; gap:6px; min-width:0; flex:1; }
   .type-chip{
@@ -563,6 +570,112 @@
     background:rgba(255,240,215,.1); border:1px solid rgba(230,191,114,.4); color:#f1dfbf; font-size:17px; cursor:pointer;
   }
 
+  /* ───────── 전체화면 라이브 수채화 액자 (stage) ───────── */
+  #stage{
+    position:fixed; inset:0; z-index:40; overflow:hidden; isolation:isolate;
+    background:#120c0a; opacity:0; transform:scale(1.045); pointer-events:none;
+    transition:opacity .9s ease, transform 1.25s cubic-bezier(.2,.8,.2,1);
+  }
+  #stage.on{ opacity:1; transform:none; pointer-events:auto; }
+  #stage #artCanvas{
+    position:absolute; inset:0; width:100%; height:100%; display:block;
+    object-fit:cover; object-position:50% 50%; background:#f6efe0;
+  }
+  .stage-vignette{
+    position:absolute; inset:0; pointer-events:none;
+    background:
+      linear-gradient(180deg, rgba(14,9,7,.46) 0%, rgba(14,9,7,0) 15%, rgba(14,9,7,0) 76%, rgba(14,9,7,.52) 100%),
+      radial-gradient(125% 92% at 50% 50%, rgba(0,0,0,0) 56%, rgba(16,9,5,.52) 100%);
+  }
+  .stage-grain{
+    position:absolute; inset:0; pointer-events:none; background-image:var(--noiseLight); background-size:240px;
+    opacity:.15; mix-blend-mode:multiply;
+  }
+  .stage-frame{
+    position:absolute; inset:max(11px, env(safe-area-inset-top)) 11px max(11px, env(safe-area-inset-bottom)) 11px;
+    pointer-events:none; border:1px solid rgba(247,226,176,.3); border-radius:14px;
+    box-shadow:inset 0 0 0 1px rgba(24,14,8,.3), inset 0 0 46px rgba(22,12,6,.3);
+  }
+  .stage .art-veil{
+    position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:20px;
+    background:rgba(248,242,228,.82); color:#6b5442; font-family:var(--serif); font-size:13px; line-height:1.6;
+    transition:opacity .6s ease; pointer-events:none; opacity:1;
+  }
+  .stage .art-veil.hide{ opacity:0; }
+  .stage-top{
+    position:absolute; left:16px; top:max(18px, env(safe-area-inset-top)); right:16px;
+    display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; pointer-events:none; z-index:4;
+    text-shadow:0 1px 10px rgba(10,6,4,.8);
+  }
+  .stage-caption-main{ font-family:var(--serif); font-weight:700; font-size:12.5px; color:#f8e8c4; opacity:.88; letter-spacing:.02em; white-space:nowrap; }
+  .stage-caption-sub{ font-family:var(--sans); font-size:10.5px; color:#ecd6ad; opacity:.74; }
+  .stage-progress{
+    position:absolute; left:0; right:0; bottom:0; height:2px; background:rgba(255,240,210,.08); pointer-events:none; z-index:4;
+  }
+  .stage-progress i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#e6bf72,#f6e2ae); box-shadow:0 0 10px rgba(246,206,120,.6); }
+  .nature-chip{
+    position:absolute; left:50%; bottom:calc(26px + env(safe-area-inset-bottom, 0px)); transform:translate(-50%, 10px);
+    display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; cursor:pointer;
+    background:rgba(16,11,8,.56); border:1px solid rgba(242,214,150,.36);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    color:#f7e8c8; font-family:var(--sans); font-size:11.5px; font-weight:600; letter-spacing:.01em; white-space:nowrap;
+    opacity:0; transition:opacity .65s ease, transform .65s ease; pointer-events:none; z-index:6;
+    text-shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+  .nature-chip.on{ opacity:.96; transform:translate(-50%, 0); pointer-events:auto; }
+  .pill-open .nature-chip{ opacity:0; pointer-events:none; }
+  .nature-chip .eq{ display:inline-flex; align-items:flex-end; gap:2px; height:11px; }
+  .nature-chip .eq i{ width:2.5px; height:4px; border-radius:2px; background:linear-gradient(180deg,#f6e2ae,#d9a44a); animation:eqBob 1.05s ease-in-out infinite; }
+  .nature-chip .eq i:nth-child(2){ animation-delay:-.35s; height:8px; }
+  .nature-chip .eq i:nth-child(3){ animation-delay:-.7s; height:6px; }
+  @keyframes eqBob{ 0%,100%{ transform:scaleY(.4); opacity:.6; } 50%{ transform:scaleY(1.15); opacity:1; } }
+  .nature-chip.muted .eq i{ animation-play-state:paused; opacity:.32; }
+  .nature-chip.muted #natureLabel{ opacity:.55; }
+  .ctrl-pill{
+    position:absolute; left:50%; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); transform:translate(-50%, 14px);
+    width:min(92vw, 470px); padding:10px; border-radius:20px;
+    display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:7px;
+    background:rgba(18,12,9,.74); border:1px solid rgba(236,206,144,.36);
+    box-shadow:0 14px 36px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,244,214,.12);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    opacity:0; pointer-events:none; transition:opacity .3s ease, transform .3s ease; z-index:8;
+  }
+  .ctrl-pill.on{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  .pill-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:8px 12px; min-height:36px;
+    border-radius:999px; cursor:pointer; white-space:nowrap;
+    font-family:var(--sans); font-size:12px; font-weight:700; color:#f6e7c8;
+    background:rgba(255,240,215,.09); border:1px solid rgba(230,191,114,.34);
+    transition:transform .12s ease, background .2s ease;
+  }
+  .pill-btn:active{ transform:scale(.96); }
+  .pill-btn.is-ready{
+    background:linear-gradient(180deg,#f8dc97 0%, #e0ae53 55%, #ba822f 100%) !important;
+    color:#3b2508 !important; border-color:#ffe6a6 !important;
+    animation:linkReadyPulse 1.1s ease-in-out infinite;
+  }
+  .ctrl-pill .audio-row{ flex:0 0 auto; margin:0; padding:0; justify-content:center; }
+  .ctrl-pill .audio-name{ display:none; }
+  .ctrl-pill .audio-name.has-audio{ display:inline; }
+  .ctrl-pill .audio-pick{
+    display:inline-flex; align-items:center; gap:5px; padding:7px 11px; min-height:32px; border-radius:999px; cursor:pointer;
+    font-family:var(--sans); font-size:11.5px; font-weight:700; color:#f6e7c8;
+    background:rgba(255,240,215,.09); border:1px solid rgba(230,191,114,.34);
+  }
+  .ctrl-pill .audio-name{ color:#dcc79f; font-size:10.5px; }
+  #btnToStage{
+    position:fixed; right:14px; bottom:calc(16px + env(safe-area-inset-bottom, 0px)); z-index:30;
+    box-shadow:0 8px 20px -8px rgba(0,0,0,.6);
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    .stage-frame{ inset:8px; }
+    .stage-top{ left:14px; top:10px; right:14px; }
+    .nature-chip{ bottom:10px; padding:5px 12px; font-size:10.5px; }
+    .ctrl-pill{ width:min(88vw, 600px); bottom:8px; padding:8px; gap:5px; border-radius:16px; }
+    .pill-btn{ padding:6px 10px; min-height:30px; font-size:11px; }
+    .ctrl-pill .audio-row{ padding:0; margin:0; }
+  }
+
   /* ───────── modals ───────── */
   .modal{
     position:fixed; inset:0; z-index:90; display:flex; align-items:flex-end; justify-content:center;
@@ -678,6 +791,8 @@
   body.recipient-mode .audio-row,
   body.recipient-mode #btnBloom,
   body.recipient-mode #btnAudioPlay,
+  body.recipient-mode #pillEdit,
+  body.recipient-mode #pillShare,
   body.recipient-mode .app-back-btn,
   body.recipient-mode .app-back-mini { display:none !important; }
   body.recipient-mode .env-actions{ padding-top:6px; }
@@ -713,12 +828,11 @@
     .title-text{ display:none; }
     .letter-scroll{ padding:2px 12px 8px; gap:8px; }
     .paper{
-      max-width:min(820px, calc((100dvh - 84px) * 2.05)); padding:12px 16px 10px;
-      display:flex; flex-wrap:wrap; align-items:flex-start; column-gap:14px;
+      max-width:min(760px, calc((100dvh - 76px) * 2.25)); padding:11px 16px 9px;
     }
     .paper-frame{ inset:5px; }
     .paper-frame::before{ inset:2px; }
-    .letter-text{ flex:1 1 42%; min-width:0; }
+    .letter-text{ width:100%; min-width:0; }
     .paper-head{ font-size:21px; padding-right:40px; }
     .paper-stamp{ top:8px; right:10px; width:30px; height:30px; font-size:10px; border-radius:5px; }
     .paper-body{ margin-top:4px; min-height:6em; }
@@ -855,30 +969,6 @@
           </div>
         </div>
 
-        <div class="art-col" id="artCol">
-          <button class="zoom-close" id="zoomClose" type="button" aria-label="닫기">✕</button>
-          <div class="art-frame" id="artFrame" title="눌러서 크게 보기">
-            <canvas id="artCanvas" width="960" height="540"></canvas>
-            <div class="art-veil" id="artVeil">편지를 쓰고 있어요…<br>다 써지면 이 액자에 수채화가 피어나요</div>
-          </div>
-          <div class="art-caption">
-            <span class="art-caption-main" id="artCaption">시편 1편 · 수채화</span>
-            <span class="art-caption-sub" id="artCaptionSub">14개의 작은 점에서 번져요</span>
-          </div>
-          <div class="art-progress"><i id="artProgressBar"></i></div>
-          <div class="art-actions">
-            <button class="btn btn-gold btn-sm" id="btnBloom" type="button" hidden>🎨 그림과 함께 보기</button>
-            <button class="btn btn-ghost btn-sm" id="btnStop" type="button" hidden>⏹ 정지</button>
-            <button class="btn btn-ghost btn-sm" id="btnReplay" type="button" hidden>↺ 처음부터 다시 보기</button>
-            <button class="btn btn-ghost btn-sm" id="btnAudioPlay" type="button" hidden>▶ 음악 재생</button>
-          </div>
-          <div class="audio-row">
-            <label class="btn btn-ghost btn-sm audio-pick" for="fileAudio">📁 내 음악(MP3) 올리기</label>
-            <input type="file" id="fileAudio" accept="audio/*" hidden />
-            <span class="audio-name" id="audioName">음악 없이 · 14초 부드러운 번짐</span>
-          </div>
-        </div>
-
         <div class="paper-note">
           <b id="verseText">복 있는 사람은 악인의 꾀를 좇지 아니하며…</b>
           <span id="verseRef">시편 1편 1절 · 개역한글</span>
@@ -890,7 +980,44 @@
         <button class="btn btn-ghost btn-sm" id="btnEmailPreview" type="button">✉️ 이메일 봉투 미리보기</button>
       </div>
     </div>
+    <button class="btn btn-ghost btn-sm" id="btnToStage" type="button" hidden>🎨 수채화 액자 보기</button>
   </section>
+</div>
+
+<!-- ═══════════ 3. 전체화면 라이브 수채화 액자 ═══════════ -->
+<div class="stage" id="stage" aria-label="전체화면 수채화 액자" hidden>
+  <canvas id="artCanvas" width="960" height="540" aria-label="수채화 작품"></canvas>
+  <div class="stage-vignette" aria-hidden="true"></div>
+  <div class="stage-grain" aria-hidden="true"></div>
+  <div class="stage-frame" aria-hidden="true"></div>
+  <div class="art-veil hide" id="artVeil">편지를 쓰고 있어요…<br>다 써지면 이 액자에 수채화가 피어나요</div>
+  <div class="stage-top">
+    <span class="stage-caption-main" id="artCaption">시편 1편 · 수채화</span>
+    <span class="stage-caption-sub" id="artCaptionSub">14개의 작은 점에서 번져요</span>
+  </div>
+  <button class="nature-chip" id="natureChip" type="button" aria-label="자연소리 켜기/끄기">
+    <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span id="natureLabel">시냇물 · 바람 소리</span>
+    <span id="natureMuteIcon" aria-hidden="true">🔊</span>
+  </button>
+  <div class="stage-progress" aria-hidden="true"><i id="artProgressBar"></i></div>
+
+  <div class="ctrl-pill" id="ctrlPill" role="group" aria-label="액자 메뉴" hidden>
+    <button class="pill-btn" id="btnLetterBack" type="button">📜 편지 다시 보기</button>
+    <button class="pill-btn" id="btnReplay" type="button">↺ 처음부터</button>
+    <button class="pill-btn" id="btnSoundToggle" type="button">🔊 자연소리</button>
+    <button class="pill-btn" id="btnStop" type="button" hidden>⏹ 정지</button>
+    <button class="pill-btn" id="btnBloom" type="button" hidden>🎨 그림과 함께 보기</button>
+    <button class="pill-btn" id="btnAudioPlay" type="button" hidden>▶ 음악 재생</button>
+    <button class="pill-btn" id="pillEdit" type="button">✍️ 편지 쓰기</button>
+    <button class="pill-btn" id="pillShare" type="button" hidden>🔗 링크 발송</button>
+    <button class="pill-btn" id="pillEnv" type="button">← 봉투</button>
+    <div class="audio-row">
+      <label class="pill-btn audio-pick" for="fileAudio">📁 내 음악(MP3) 올리기</label>
+      <input type="file" id="fileAudio" accept="audio/*" hidden />
+      <span class="audio-name" id="audioName">음악 없이 · 14초 부드러운 번짐</span>
+    </div>
+  </div>
 </div>
 
 <audio id="audioEl" preload="metadata"></audio>
@@ -930,10 +1057,10 @@
       <input id="inFrom" type="text" maxlength="26" autocomplete="off" />
     </label>
     <label class="field">
-      <span>편지 내용 <em>한 줄에 16자 내외 · 최대 4줄</em></span>
-      <textarea id="inBody" rows="4" maxlength="160" autocomplete="off"></textarea>
+      <span>편지 내용 <em>한 줄에 16자 내외 · 최대 20줄(800자)</em></span>
+      <textarea id="inBody" rows="8" maxlength="800" autocomplete="off"></textarea>
     </label>
-    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 그림을 바꾸면 액자와 하단 성구도 함께 바뀌어요. <b>✅ 저장 완료</b>를 누르면 저장되고 손글씨가 써지며, 그다음 <b>🔗 링크 발송</b> 버튼이 나타나요.</p>
+    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 그림을 바꾸면 액자와 하단 성구도 함께 바뀌어요. 긴 편지는 손글씨를 따라 편지지가 부드럽게 위로 스크롤돼요. <b>✅ 저장 완료</b>를 누르면 저장되고 손글씨가 써지며, 그다음 <b>🔗 링크 발송</b> 버튼이 나타나요.</p>
     <div class="sheet-actions edit-actions">
       <button class="btn btn-gold" id="btnApplyWrite" type="button">✅ 저장 완료</button>
       <button class="btn btn-ghost" id="btnApplyEnv" type="button">봉투부터 보기</button>
@@ -1208,6 +1335,13 @@
         }
       }
     }
+    if (document.body.classList.contains('stage-live')) {
+      var pillEl = $('ctrlPill');
+      if (pillEl && pillEl.classList.contains('on')) {
+        var pillRect = pillEl.getBoundingClientRect();
+        bottom = Math.max(bottom, Math.round(window.innerHeight - pillRect.top + 12));
+      }
+    }
     document.documentElement.style.setProperty('--toast-bottom', bottom + 'px');
   }
   function toast(msg){
@@ -1225,7 +1359,7 @@
   }
   function linesOf(body){
     return String(body || '').split('\n').map(function(s){ return s.replace(/\s+$/,''); })
-      .filter(function(s){ return s.trim().length > 0; }).slice(0, 4);
+      .filter(function(s){ return s.trim().length > 0; }).slice(0, 20);
   }
   function normalizeBody(body){
     return linesOf(body).join('\n');
@@ -1236,10 +1370,11 @@
     var env = $('screenEnv'), letter = $('screenLetter');
     if (name === 'letter') {
       env.classList.remove('active'); env.classList.remove('leaving');
+      letter.classList.remove('exiting');
       letter.classList.add('active');
       $('letterScroll').scrollTop = 0;
     } else {
-      letter.classList.remove('active'); letter.classList.remove('leaving');
+      letter.classList.remove('active'); letter.classList.remove('leaving', 'exiting', 'writing');
       env.classList.add('active');
       if (penEl) penEl.classList.remove('on', 'lift');
     }
@@ -1283,6 +1418,7 @@
   var opening = false;
   function openEnvelope(){
     if (opening) return;
+    nature.unlock();
     opening = true;
     $('env').classList.add('opening');
     setTimeout(function(){
@@ -1368,9 +1504,9 @@
         for (j = 0; j < parts.length; j++) lines.push(parts[j]);
         if (!ok) break;
       }
-      if (ok && lines.length <= 6) return { fs: fs, lines: lines };
+      if (ok && lines.length <= 40) return { fs: fs, lines: lines };
     }
-    return { fs: 14, lines: lines.slice(0, 6) };
+    return { fs: 14, lines: lines.slice(0, 40) };
   }
 
   /* ── 금촉 골드 만년필 SVG (viewBox 56×200, 펜촉 끝 = 28,199) ── */
@@ -1546,10 +1682,18 @@
     var token = ++writeToken;
     cancelAnimationFrame(writeRAF);
     clearTimeout(bloomTimer);
+    // 이전 라이브 액자·자연소리 흔적을 정리하고 글쓰기 화면으로 되돌린다
+    nature.stop();
+    stopLiving();
+    hideCtrlPill();
+    if (stageVisible) leaveStageInstant();
+    $('screenLetter').classList.add('writing');
+    $('screenLetter').classList.remove('exiting');
+    $('natureChip').classList.remove('on');
     if (penEl) penEl.classList.remove('on', 'lift');
     writeLifted = false;
     resetArtToSketch();
-    hideVeil(false);
+    hideVeil(true);
     // 손글씨 폰트(Yeon Sung)가 실제 편지 글자까지 로드된 뒤에 글자를 재도록 잠시 기다린다
     var text = linesOf(state.body).join(' ') + ' ' + state.to + ' ' + state.from;
     var wait;
@@ -1948,6 +2092,11 @@
     var raw = linesOf(state.body);
     if (!raw.length) raw = ['(편지 내용을 적어 주세요)'];
 
+    // 긴 편지 자동 스크롤 상태 초기화
+    var scEl = $('letterScroll');
+    if (scEl) scEl.scrollTop = 0;
+    var autoScrollCur = 0, autoScrollTarget = 0;
+
     // 레이아웃 전 폰트 크기 초기화 후 측정
     bodyEl.style.fontSize = '';
     bodyEl.innerHTML = '';
@@ -2073,7 +2222,9 @@
     (function(){ var t = 0; glyphs.forEach(function(g){ t += g.lenAll || 0; }); avgLenAll = glyphs.length ? Math.max(0.5, t / glyphs.length) : 1; })();
 
     // 타임라인: 초성→중성→종성 획을 차례로 → 공백은 잠깐 → 문장부호는 짧은 호흡 → 줄바꿈은 이동
-    var BASE_GLYPH = 382;    // 평균 폭 글자 하나 쓰는 시간(ms) — 응원 기본 문구 전체 약 32초
+    // 긴 편지는 글자 수가 많아 펜 속도를 자연스럽게 살짝 올린다 (짧은 기본 문구는 기존 속도 그대로)
+    var glyphPace = glyphs.length > 110 ? clamp(110 / glyphs.length, 0.5, 1) : 1;
+    var BASE_GLYPH = 382 * glyphPace;    // 평균 폭 글자 하나 쓰는 시간(ms) — 응원 기본 문구 전체 약 32초
     var SPACE_MS = 138;
     var PAUSE = { ',': 370, '.': 460, '!': 440, '?': 440, ':': 390, ';': 390, '…': 360, '—': 400, '·': 350 };
     var LIFT_MS = 580;
@@ -2356,6 +2507,21 @@
         writeLifted = lifted;
         penEl.classList.toggle('lift', lifted);
       }
+      // 긴 편지: 지금 쓰고 있는 줄이 화면 아래 56% 안에 머물도록 편지지를 부드럽게 위로 스크롤
+      if (scEl){
+        var curLi = seg.li || 0;
+        var band = scEl.clientHeight * 0.56;
+        var crNow = wstate.canvas.getBoundingClientRect(), srNow = scEl.getBoundingClientRect();
+        var canvasTopContent = crNow.top - srNow.top + scEl.scrollTop;
+        var lineBottom = canvasTopContent + (curLi + 1) * wstate.lh + 22;
+        var maxScroll = Math.max(0, scEl.scrollHeight - scEl.clientHeight);
+        var want = clamp(lineBottom - band, 0, maxScroll);
+        if (want > autoScrollTarget) autoScrollTarget = want;
+        autoScrollCur += (autoScrollTarget - autoScrollCur) * 0.085;
+        if (Math.abs(autoScrollTarget - autoScrollCur) < 0.35) autoScrollCur = autoScrollTarget;
+        if (Math.abs(scEl.scrollTop - autoScrollCur) > 0.05) scEl.scrollTop = autoScrollCur;
+      }
+
       // 편지지 기준 좌표로 펜 배치
       var br = wstate.canvas.getBoundingClientRect(), pr = paperEl.getBoundingClientRect();
       var tipX = br.left - pr.left + px, tipY = br.top - pr.top + py;
@@ -2401,10 +2567,184 @@
     hideVeil(true);
     syncArtUI();
     drawArt(0, performance.now());
+    // 긴 편지는 서명 줄까지 보이도록 부드럽게 마저 내려 준다
+    var scEnd = $('letterScroll');
+    if (scEnd && scEnd.scrollHeight > scEnd.clientHeight + 4) {
+      try { scEnd.scrollTo({ top: scEnd.scrollHeight, behavior: 'smooth' }); } catch (e) { scEnd.scrollTop = scEnd.scrollHeight; }
+    }
     clearTimeout(bloomTimer);
+    // 마지막 글자가 맺힌 뒤 1.15초 여운 → 편지지가 위로 스르르 빠져나가며 전체화면 액자가 떠오른다
     bloomTimer = setTimeout(function(){
-      if (phase === 'ready') startBloom();
-    }, 1100);
+      if (phase === 'ready') enterStage();
+    }, 1150);
+  }
+
+  /* ══════════════════════ 편지 → 전체화면 라이브 액자 전환 ══════════════════════ */
+  var stageVisible = false;
+  var pillHideTimer = 0;
+
+  function hideCtrlPill(){
+    clearTimeout(pillHideTimer);
+    var p = $('ctrlPill');
+    if (p) p.classList.remove('on');
+    document.body.classList.remove('pill-open');
+    setTimeout(function(){
+      var p2 = $('ctrlPill');
+      if (p2 && !p2.classList.contains('on')) p2.hidden = true;
+    }, 320);
+  }
+  function showCtrlPill(){
+    clearTimeout(pillHideTimer);
+    var p = $('ctrlPill');
+    p.hidden = false;
+    void p.offsetWidth;
+    p.classList.add('on');
+    document.body.classList.add('pill-open');
+    syncSoundUI();
+    pillHideTimer = setTimeout(hideCtrlPill, 5200);
+  }
+  function toggleCtrlPill(){
+    var p = $('ctrlPill');
+    if (p.classList.contains('on')) hideCtrlPill(); else showCtrlPill();
+  }
+  function keepCtrlPillOpen(){
+    clearTimeout(pillHideTimer);
+    pillHideTimer = setTimeout(hideCtrlPill, 5200);
+  }
+  function syncSoundUI(){
+    var m = nature.isMuted();
+    var t = $('btnSoundToggle');
+    if (t) t.textContent = m ? '🔇 자연소리' : '🔊 자연소리';
+    var ic = $('natureMuteIcon');
+    if (ic) ic.textContent = m ? '🔇' : '🔊';
+    var chip = $('natureChip');
+    if (chip) chip.classList.toggle('muted', m);
+  }
+  function showNatureChip(on){
+    var chip = $('natureChip');
+    if (!chip) return;
+    $('natureLabel').textContent = nature.labelFor(state.work);
+    chip.classList.toggle('on', !!on);
+    syncSoundUI();
+  }
+  function toggleNatureMute(){
+    var m = nature.toggleMute();
+    syncSoundUI();
+    toast(m ? '자연소리 꺼짐' : '자연소리 켜짐');
+  }
+
+  /* 글쓰기 완료 → 편지지가 위로 빠져나가고 전체화면 수채화 액자가 떠오른다 */
+  var stageExitToken = 0;
+  function enterStage(){
+    if (phase === 'writing' || phase === 'idle') return;
+    if (stageVisible) return;
+    stageVisible = true;
+    var st = $('stage');
+    st.hidden = false;
+    void st.offsetWidth;
+    requestAnimationFrame(function(){ if (stageVisible) st.classList.add('on'); });
+    document.body.classList.add('stage-live');
+    // 채워진 screenIn 애니메이션을 먼저 걷어내고 한 번 레이아웃을 확정해야 위로 빠지는 transition이 실제로 돈다
+    var letterScr = $('screenLetter');
+    letterScr.style.animation = 'none';
+    void letterScr.offsetWidth;
+    letterScr.classList.add('exiting');
+    hideCtrlPill();
+    $('btnToStage').hidden = true;
+    if (phase === 'ready') {
+      startBloom();
+    } else if (phase === 'complete') {
+      drawArt(1, performance.now());
+      startLiving();
+    }
+    // 편지지가 화면 위로 완전히 빠져나간 뒤(transition 끝) 편지 화면을 숨긴다 (안전용 1.4초 폴백)
+    var myExit = ++stageExitToken;
+    var finishExit = function(){
+      if (myExit !== stageExitToken || !stageVisible) return;
+      letterScr.removeEventListener('transitionend', onEnd);
+      letterScr.classList.remove('active', 'exiting', 'writing');
+    };
+    var onEnd = function(e){ if (e.target === letterScr && e.propertyName === 'transform') finishExit(); };
+    letterScr.addEventListener('transitionend', onEnd);
+    setTimeout(finishExit, 1400);
+    syncArtUI();
+  }
+  // 액자를 즉시 치우고(모달 저장·봉투 복귀 등) 편지 화면으로 돌아갈 준비
+  function leaveStageInstant(){
+    stageExitToken++;
+    stageVisible = false;
+    var st = $('stage');
+    if (st) { st.classList.remove('on'); st.hidden = true; }
+    document.body.classList.remove('stage-live', 'pill-open');
+    clearTimeout(pillHideTimer);
+    var p = $('ctrlPill');
+    if (p) { p.classList.remove('on'); p.hidden = true; }
+    stopLiving();
+  }
+  // 📜 편지 다시 보기 — 완성된 손글씨 편지를 다시 펼쳐 보여 준다
+  function showLetterReview(){
+    stageExitToken++;
+    hideCtrlPill();
+    if (phase === 'blooming' || phase === 'resting') completeBloom();
+    nature.stop();
+    $('natureChip').classList.remove('on');
+    stageVisible = false;
+    var st = $('stage');
+    st.classList.remove('on');
+    stopLiving();
+    document.body.classList.remove('stage-live');
+    setTimeout(function(){ if (!stageVisible) st.hidden = true; }, 420);
+    $('screenLetter').style.animation = '';
+    $('screenLetter').classList.add('active');
+    $('screenLetter').classList.remove('exiting', 'writing');
+    $('letterScroll').scrollTop = 0;
+    renderFullBody();
+    $('signFrom').classList.add('on');
+    syncArtUI();
+  }
+  // 🎨 액자 보기 — 다시 전체화면 라이브 액자로
+  function returnToStage(){
+    if (stageVisible) return;
+    stageVisible = true;
+    hideCtrlPill();
+    var st = $('stage');
+    st.hidden = false;
+    void st.offsetWidth;
+    requestAnimationFrame(function(){ if (stageVisible) st.classList.add('on'); });
+    document.body.classList.add('stage-live');
+    $('screenLetter').classList.remove('active', 'writing', 'exiting');
+    $('natureChip').classList.remove('on');
+    if (phase === 'complete') { drawArt(1, performance.now()); startLiving(); }
+    syncArtUI();
+  }
+  // ↺ 처음부터 — 맨 처음 손글씨 쓰기부터 다시
+  function restartCinematic(){
+    clearTimeout(bloomTimer);
+    nature.stop();
+    stopLiving();
+    hideCtrlPill();
+    leaveStageInstant();
+    $('natureChip').classList.remove('on');
+    $('screenLetter').classList.add('active');
+    $('screenLetter').classList.remove('exiting', 'writing');
+    startWriting();
+    toast('처음부터 다시 써 내려가요');
+  }
+  // ← 봉투 — 봉투 화면으로 돌아가기
+  function backToEnvelopeFromStage(){
+    bloomToken++;
+    cancelAnimationFrame(writeRAF);
+    cancelAnimationFrame(artRAF);
+    clearTimeout(bloomTimer);
+    clearTimeout(restTimer);
+    nature.stop();
+    stopLiving();
+    if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
+    leaveStageInstant();
+    $('natureChip').classList.remove('on');
+    phase = 'idle';
+    $('screenLetter').classList.remove('exiting', 'writing');
+    showScreen('env');
   }
 
   function skipWriting(){
@@ -2668,14 +3008,251 @@
     return n;
   }
 
+  /* ══════════════════════ 상황별 자연소리 (Web Audio API · 외부 오디오 파일 0) ══════════════════════
+     · p1  (시냇가 나무)        졸졸 흐르는 냇물 + 물방울 + 산들바람
+     · p23 (푸른 초원·양 떼)    천천히 쏠리는 초원 바람 + 먼 개울 속삭임
+     · p52 (감람나무 안뜰)      감람잎 사락사락 + 따뜻한 낮은 바람 숨결
+     꽃잎이 흩날리는 동안만 재생되고, 꽃잎이 사라질 때 자연스럽게 잦아들며 멈춘다. */
+  var NATURE_PROFILES = {
+    p1:  { label: '시냇물 · 바람 소리', kind: 'brook' },
+    p23: { label: '초원 바람 · 개울 소리', kind: 'meadow' },
+    p52: { label: '감람나무 미풍 소리', kind: 'olive' }
+  };
+  var nature = (function(){
+    var actx = null, master = null, analyser = null, probeBuf = null;
+    var graph = [], dropTimer = 0, endTimer = 0;
+    var active = false, muted = false, profile = 'p1';
+    /* 작품별로 측정한 실제 음량(RMS)에 맞춰 마스터 이득을 보정 — 세 작품 모두 은은하게 비슷한 크기 */
+    var KIND_GAIN = { brook: 0.22, meadow: 0.115, olive: 0.14 };
+    function targetGain(){
+      if (muted) return 0.0001;
+      var k = (NATURE_PROFILES[profile] || NATURE_PROFILES.p1).kind;
+      return KIND_GAIN[k] || 0.14;
+    }
+    var stopAtMs = 8000, fadeStartMs = 5760, fadeEndMs = 7760, startedMs = 0, ducked = false;
+    var noiseBuf = null;
+
+    function AC(){ return window.AudioContext || window.webkitAudioContext; }
+    function ctx(){
+      if (actx) return actx;
+      var C = AC(); if (!C) return null;
+      try { actx = new C(); } catch (e) { actx = null; }
+      return actx;
+    }
+    function unlock(){
+      var c = ctx(); if (!c) return;
+      if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+    }
+    function noise(){
+      var c = ctx(); if (!c) return null;
+      if (noiseBuf) return noiseBuf;
+      var len = Math.floor(c.sampleRate * 3.0);
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0), b0 = 0, b1 = 0, b2 = 0;
+      for (var i = 0; i < len; i++){
+        var w = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + w * 0.0990460;
+        b1 = 0.96300 * b1 + w * 0.2965164;
+        b2 = 0.57000 * b2 + w * 1.0526913;
+        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.11;
+      }
+      noiseBuf = buf; return buf;
+    }
+    function src(){
+      var c = ctx(), s = c.createBufferSource();
+      s.buffer = noise(); s.loop = true; s.start();
+      graph.push(s); return s;
+    }
+    function lfo(freq, depth, param){
+      var c = ctx(), o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = freq; g.gain.value = depth;
+      o.connect(g); g.connect(param); o.start();
+      graph.push(o, g); return o;
+    }
+    function flt(type, freq, q){
+      var c = ctx(), f = c.createBiquadFilter();
+      f.type = type; f.frequency.value = freq; if (q !== undefined) f.Q.value = q;
+      return f;
+    }
+    function amp(v){ var c = ctx(), g = c.createGain(); g.gain.value = v; return g; }
+    function chain(){
+      for (var i = 0; i < arguments.length - 1; i++) arguments[i].connect(arguments[i + 1]);
+      return arguments[arguments.length - 1];
+    }
+    function buildBrook(){
+      var f1 = flt('bandpass', 760, 0.9), g1 = amp(2.6); chain(src(), f1, g1, master);
+      lfo(0.17, 260, f1.frequency); lfo(0.43, 90, f1.frequency);
+      var f1b = flt('bandpass', 1450, 0.75), g1b = amp(1.5); chain(src(), f1b, g1b, master);
+      lfo(0.29, 420, f1b.frequency);
+      var f2 = flt('bandpass', 2700, 1.15), g2 = amp(0.7), g2a = amp(1); chain(src(), f2, g2, g2a, master);
+      lfo(0.61, 520, f2.frequency); lfo(0.23, 0.32, g2a.gain);
+      var f3 = flt('lowpass', 420, 0.6), g3 = amp(1.3), g3a = amp(1); chain(src(), f3, g3, g3a, master);
+      lfo(0.09, 0.22, g3a.gain); lfo(0.06, 130, f3.frequency);
+      scheduleDrops(150, 480, 720, 1700, 0.12);
+    }
+    function buildMeadow(){
+      var f1 = flt('lowpass', 360, 0.7), g1 = amp(2.8), g1a = amp(1); chain(src(), f1, g1, g1a, master);
+      lfo(0.07, 200, f1.frequency); lfo(0.13, 80, f1.frequency); lfo(0.05, 0.3, g1a.gain);
+      var f2 = flt('bandpass', 860, 0.6), g2 = amp(1.6), g2a = amp(1); chain(src(), f2, g2, g2a, master);
+      lfo(0.11, 260, f2.frequency); lfo(0.08, 0.24, g2a.gain);
+      var f3 = flt('bandpass', 1500, 1.3), g3 = amp(0.55), g3a = amp(1); chain(src(), f3, g3, g3a, master);
+      lfo(0.27, 130, f3.frequency); lfo(0.19, 0.1, g3a.gain);
+      scheduleDrops(900, 2200, 900, 1500, 0.03);
+    }
+    function buildOlive(){
+      var f1 = flt('bandpass', 3400, 0.55), g1 = amp(1.7), g1a = amp(1); chain(src(), f1, g1, g1a, master);
+      lfo(0.21, 900, f1.frequency); lfo(0.37, 0.3, g1a.gain); lfo(0.09, 0.16, g1a.gain);
+      var f2 = flt('bandpass', 5200, 1.4), g2 = amp(0.55), g2a = amp(1); chain(src(), f2, g2, g2a, master);
+      lfo(0.53, 700, f2.frequency); lfo(0.31, 0.14, g2a.gain);
+      var f3 = flt('lowpass', 300, 0.6), g3 = amp(2.4), g3a = amp(1); chain(src(), f3, g3, g3a, master);
+      lfo(0.06, 90, f3.frequency); lfo(0.05, 0.26, g3a.gain);
+    }
+    function scheduleDrops(minMs, maxMs, fLo, fHi, dropAmp){
+      if (dropTimer) clearTimeout(dropTimer);
+      dropTimer = 0;
+      if (!active) return;
+      dropTimer = setTimeout(function(){
+        if (!active || !actx || !master) return;
+        try {
+          var now = actx.currentTime;
+          var o = actx.createOscillator(), gg = actx.createGain();
+          o.type = 'sine';
+          var f = fLo + Math.random() * (fHi - fLo);
+          o.frequency.setValueAtTime(f, now);
+          o.frequency.exponentialRampToValueAtTime(Math.max(120, f * (0.46 + Math.random() * 0.2)), now + 0.085);
+          gg.gain.setValueAtTime(0.0001, now);
+          gg.gain.exponentialRampToValueAtTime(dropAmp, now + 0.008);
+          gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.11 + Math.random() * 0.05);
+          o.connect(gg); gg.connect(master);
+          o.start(now); o.stop(now + 0.22);
+          setTimeout(function(){ try { o.disconnect(); gg.disconnect(); } catch (e) {} }, 420);
+        } catch (e) {}
+        scheduleDrops(minMs, maxMs, fLo, fHi, dropAmp);
+      }, minMs + Math.random() * (maxMs - minMs));
+    }
+    function cleanup(){
+      clearTimeout(endTimer); clearTimeout(dropTimer);
+      endTimer = 0; dropTimer = 0;
+      for (var i = 0; i < graph.length; i++){
+        try { if (graph[i].stop) graph[i].stop(); } catch (e) {}
+        try { graph[i].disconnect(); } catch (e) {}
+      }
+      graph = [];
+      if (master) { try { master.disconnect(); } catch (e) {} master = null; }
+      active = false; ducked = false; stopAtMs = 0;
+    }
+    function applySchedule(){
+      if (!active || !master || !actx) return;
+      var now = actx.currentTime;
+      var elapsed = performance.now() - startedMs;
+      var target = targetGain();
+      try {
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+        if (ducked) {
+          master.gain.linearRampToValueAtTime(target, now + 0.2);
+          var ds = Math.max(0, stopAtMs * 0.7 - elapsed) / 1000;
+          master.gain.setValueAtTime(target, now + 0.2 + ds);
+          master.gain.linearRampToValueAtTime(0.0001, now + 0.2 + ds + Math.max(0.12, (stopAtMs - Math.max(elapsed, stopAtMs * 0.7)) / 1000));
+        } else {
+          var untilFade = fadeStartMs - elapsed;
+          if (untilFade > 0) {
+            master.gain.linearRampToValueAtTime(target, now + 0.2);
+            master.gain.setValueAtTime(target, now + untilFade / 1000 + 0.2);
+            master.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.15, (fadeEndMs - elapsed) / 1000 + 0.2));
+          } else if (elapsed < fadeEndMs) {
+            var frac = (fadeEndMs - elapsed) / Math.max(1, fadeEndMs - fadeStartMs);
+            master.gain.linearRampToValueAtTime(target * Math.max(0.04, frac), now + 0.18);
+            master.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.14, (fadeEndMs - elapsed) / 1000));
+          } else {
+            master.gain.linearRampToValueAtTime(target, now + 0.2);
+          }
+        }
+      } catch (e) {}
+    }
+    function start(workId, opts){
+      opts = opts || {};
+      cleanup();
+      var c = ctx(); if (!c) return;
+      if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+      profile = NATURE_PROFILES[workId] ? workId : 'p1';
+      var kind = NATURE_PROFILES[profile].kind;
+      master = c.createGain();
+      master.gain.value = 0.0001;
+      if (!analyser){
+        try {
+          analyser = c.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.2;
+          probeBuf = new Float32Array(analyser.fftSize);
+        } catch (e) { analyser = null; }
+      }
+      if (analyser) { master.connect(analyser); analyser.connect(c.destination); }
+      else master.connect(c.destination);
+      var petalMs = opts.petalMs || PETAL_MS || 8000;
+      fadeStartMs = opts.fadeStartMs != null ? opts.fadeStartMs : Math.round(petalMs * 0.72);
+      fadeEndMs = opts.fadeEndMs != null ? opts.fadeEndMs : Math.round(petalMs * 0.97);
+      ducked = !!opts.duckMs;
+      stopAtMs = ducked ? opts.duckMs : petalMs;
+      active = true;
+      startedMs = performance.now();
+      if (kind === 'meadow') buildMeadow();
+      else if (kind === 'olive') buildOlive();
+      else buildBrook();
+      applySchedule();
+      endTimer = setTimeout(function(){ if (active) cleanup(); }, stopAtMs + 40);
+    }
+    function stop(){
+      if (!active) { if (graph.length || master) cleanup(); return; }
+      active = false;
+      clearTimeout(dropTimer); clearTimeout(endTimer);
+      dropTimer = 0; endTimer = 0;
+      if (master && actx) {
+        try {
+          var now = actx.currentTime;
+          master.gain.cancelScheduledValues(now);
+          master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
+          master.gain.linearRampToValueAtTime(0.0001, now + 0.1);
+        } catch (e) {}
+      }
+      endTimer = setTimeout(cleanup, 160);
+    }
+    function tickElapsed(ms){
+      if (active && stopAtMs && ms >= stopAtMs) cleanup();
+    }
+    function setMuted(m){ muted = !!m; applySchedule(); }
+    function toggleMute(){ muted = !muted; applySchedule(); return muted; }
+    function isMuted(){ return muted; }
+    function isActive(){ return active; }
+    function labelFor(id){ return (NATURE_PROFILES[id] || NATURE_PROFILES.p1).label; }
+    function level(){
+      if (!analyser || !probeBuf) return 0;
+      try {
+        analyser.getFloatTimeDomainData(probeBuf);
+        var s = 0;
+        for (var i = 0; i < probeBuf.length; i++) s += probeBuf[i] * probeBuf[i];
+        return Math.sqrt(s / probeBuf.length);
+      } catch (e) { return 0; }
+    }
+    function getState(){
+      return {
+        active: active, work: profile, kind: (NATURE_PROFILES[profile] || NATURE_PROFILES.p1).kind,
+        label: labelFor(profile), muted: muted,
+        gain: master ? +master.gain.value.toFixed(4) : 0,
+        level: +level().toFixed(5),
+        stopAtMs: stopAtMs, ducked: ducked, ctx: actx ? actx.state : 'none'
+      };
+    }
+    return { unlock: unlock, start: start, stop: stop, tickElapsed: tickElapsed, setMuted: setMuted, toggleMute: toggleMute,
+             isMuted: isMuted, isActive: isActive, labelFor: labelFor, getState: getState };
+  })();
+
   /* ══════════════════════ 하늘에서 바람 타고 내리는 작은 7색 무지개 꽃비 (수채화 번짐 직전) ══════════════════════ */
-  var PETAL_MS = 3600;          // 꽃비 지속 시간 (3.2~3.8초)
-  var PETAL_LEAD = 0.80;        // 꽃비가 80%쯤 잦아들 때 수채화 번짐이 겹치며 시작
-  var PETAL_COUNT = 220;        // 7색 무지개 꽃잎 수 (180~240장, 7색이 고르게)
+  var PETAL_MS = 8000;          // 꽃비 지속 시간 (8초 — 길게 내려앉는 꽃잎 바람)
+  var PETAL_LEAD = 0.80;        // 꽃비가 80%(6.4초)쯤 잦아들 때 수채화 번짐이 겹치며 시작
+  var PETAL_COUNT = 270;        // 7색 무지개 꽃잎 수 (7색이 고르게)
   var petalSprites = null;      // 미리 렌더한 수채화 꽃잎 스프라이트(7색 계열 × 4변형 × 선명/먼느낌)
   var petalSet = null;          // 이번 재생의 꽃잎 낱장 상태
   var petalSeed = 91;
-  var bloomTotal = 14000, bloomLead = 2880, petalU = 0;
+  var bloomTotal = 14000, bloomLead = 6400, petalU = 0;
 
   /* 수채화 톤 7색 무지개: 로즈레드 · 애프리콧오렌지 · 버터골드옐로우 · 세이지에메랄드그린 · 스카이블루 · 인디고블루 · 라벤더바이올렛 */
   var PETAL_PALETTES = [
@@ -2775,14 +3352,14 @@
         y0 = -0.20 * CH + rng() * 0.17 * CH;
       }
       var depthSpeed = 0.68 + depth * 0.52;                   // 먼 꽃잎은 천천히 (원근)
-      var wind = (82 + rng() * 82) * depthSpeed;              // 왼쪽 위 → 오른쪽 아래 산들바람
-      var fall = (84 + rng() * 92) * depthSpeed;              // 하늘에서 천천히 내려앉는다
-      var sz = (7.0 + depth * 8.2) * (0.86 + rng() * 0.30);   // 화면 5~11px 정도의 작은 꽃잎 (캔버스 반지름)
+      var wind = (52 + rng() * 78) * depthSpeed;              // 왼쪽 위 → 오른쪽 아래 산들바람 (8초 동안 길게 흐른다)
+      var fall = (74 + rng() * 62) * depthSpeed;              // 하늘에서 천천히 내려앉는다
+      var sz = (5.4 + depth * 6.6) * (0.86 + rng() * 0.30);   // 화면 5~10px 정도의 작은 꽃잎 (캔버스 반지름)
       list.push({
         spr: spr,
         x0: x0, y0: y0,
         vx: wind, vy: fall,
-        delay: Math.pow(rng(), 1.5) * 0.62,                   // 0~2.2초 시차를 두고(초반에 촘촘히) 흘러 들어온다
+        delay: Math.pow(rng(), 1.30) * 0.775,                 // 0~6.2초 시차를 두고(초반에 촘촘히) 흘러 들어온다
         sz: sz,
         rot0: rng() * Math.PI * 2,
         vr: (rng() - 0.5) * 2.1,                              // 아주 느린 회전
@@ -2798,8 +3375,8 @@
   }
   function drawPetals(u, now){
     if (!petalSet || u <= 0 || u >= 1) return;
-    // 후반 0.72→1.0: 서서히 투명해지며 잦아든다 (80% 시점에 수채화 번짐이 시작)
-    var gOut = u < 0.72 ? 1 : Math.max(0, 1 - (u - 0.72) / 0.28);
+    // 0.72→0.96(5.8초→7.7초): 꽃잎이 서서히 투명해지며 잦아든다 (80% 시점에 수채화 번짐이 시작)
+    var gOut = u < 0.72 ? 1 : Math.max(0, 1 - (u - 0.72) / 0.24);
     gOut = gOut * gOut * (3 - 2 * gOut);
     if (gOut <= 0.002) return;
     var tms = u * PETAL_MS;
@@ -2810,14 +3387,13 @@
       var p = petalSet[i];
       var t = (tms - p.delay * PETAL_MS) / 1000;
       if (t < 0) continue;
-      var aIn = Math.min(1, t / 0.22);
+      var aIn = Math.min(1, t / 0.32);
       var a = p.baseA * aIn * gOut;
       if (a <= 0.012) continue;
-      var e = 1 - Math.exp(-1.15 * t);
-      var sway = Math.sin(t * p.fx * Math.PI * 2 + p.fph) * p.famp * Math.min(1, 0.25 + t * 1.6);
-      var gust = Math.sin(t * 0.7 + p.fph * 0.5) * 10 * (0.4 + t * 0.6);
-      var x = p.x0 + p.vx * e * 1.18 + sway + gust;
-      var y = p.y0 + p.vy * t + 9 * t * t + Math.sin(t * p.fx * 1.3 * Math.PI * 2 + p.fph) * p.famp * 0.35;
+      var sway = Math.sin(t * p.fx * Math.PI * 2 + p.fph) * p.famp * Math.min(1, 0.25 + t * 0.9);
+      var gust = Math.sin(t * 0.55 + p.fph * 0.5) * 14 * (0.4 + t * 0.35);
+      var x = p.x0 + p.vx * t * 0.85 + sway + gust;
+      var y = p.y0 + p.vy * t + 5.2 * t * t + Math.sin(t * p.fx * 1.3 * Math.PI * 2 + p.fph) * p.famp * 0.35;
       if (x < -70 || x > CW + 70 || y < -80 || y > CH + 70) continue;
       var rot = p.rot0 + p.vr * t;
       var fl = Math.cos(t * p.flutW * 2 * Math.PI + p.flutPh);
@@ -2840,6 +3416,8 @@
     bloomToken++;
     cancelAnimationFrame(artRAF);
     clearTimeout(restTimer);
+    nature.stop();
+    stopLiving();
     if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
     bloomP = 0;
     petalSet = null;
@@ -2855,6 +3433,9 @@
     petalU = clamp(T / PETAL_MS, 0, 1);
     drawArt(P, now);
     if (T < PETAL_MS) drawPetals(petalU, now);
+    // 자연소리: 꽃잎이 사라지는 순간(또는 내 MP3에 자리를 내줄 때) 깔끔하게 멈춘다
+    nature.tickElapsed(T);
+    if ($('natureChip').classList.contains('on') && !nature.isActive()) showNatureChip(false);
     var totalP = clamp(T / bloomTotal, 0, 1);
     $('artProgressBar').style.width = Math.round(totalP * 100) + '%';
     if (T < bloomLead) $('artCaptionSub').textContent = '꽃잎이 흩날리며 번져요';
@@ -2883,11 +3464,12 @@
     clearTimeout(bloomTimer);
     clearTimeout(restTimer);
     cancelAnimationFrame(artRAF);
+    stopLiving();
     hideVeil(true);
     var hasAudio = !!(audioUrl && audioEl);
     var begin = function(durMs){
       if (token !== bloomToken) return;
-      // 꽃잎 샤워(2.9초) → 꽃잎이 흐려질 무렵부터 수채화 번짐 0→100% → 전체는 음악/무음 길이에 맞춤
+      // 꽃잎 샤워(8초) → 꽃잎이 흐려질 무렵(80%=6.4초)부터 수채화 번짐 0→100% → 전체는 음악/무음 길이에 맞춤
       bloomTotal = Math.max(durMs, PETAL_MS + 3200);
       bloomLead = Math.round(PETAL_MS * PETAL_LEAD);
       bloomDur = bloomTotal - bloomLead;
@@ -2898,6 +3480,14 @@
       bloomP = 0;
       petalU = 0;
       phase = 'blooming';
+      // 자연소리: 꽃잎이 흩날리는 동안 재생, 꽃잎이 사라질 때 자연스럽게 잦아들며 멈춘다
+      nature.start(state.work, {
+        petalMs: PETAL_MS,
+        fadeStartMs: Math.round(PETAL_MS * 0.72),
+        fadeEndMs: Math.round(PETAL_MS * 0.97),
+        duckMs: hasAudio ? 2600 : 0     // 내 MP3가 있으면 자연소리가 부드럽게 비켜 준다
+      });
+      showNatureChip(true);
       syncArtUI();
       drawArt(0, performance.now());
       drawPetals(0.0001, performance.now());
@@ -2948,9 +3538,13 @@
     phase = 'complete';
     bloomP = 1;
     petalSet = null; petalU = 1;
+    nature.stop();
+    $('natureChip').classList.remove('on');
     drawArt(1, performance.now());
     $('artProgressBar').style.width = '100%';
     syncArtUI();
+    // 완성된 그림은 영원히 떠 있는 '살아 있는 액자'가 된다
+    if (stageVisible) startLiving();
   }
 
   function stopBloom(){
@@ -2965,13 +3559,174 @@
       cancelAnimationFrame(artRAF);
       clearTimeout(restTimer);
       if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
+      nature.stop();
+      // 꽃잎 샤워 캔버스 상태도 함께 정리하고 완성된 그림으로 넘긴다
+      petalSet = null; petalU = 1;
+      bloomP = 1;
       phase = 'complete';
-      // 꽃잎 샤워 캔버스 상태도 함께 정리한다
-      petalSet = null; petalU = 0;
-      drawArt(bloomP, performance.now());
+      $('natureChip').classList.remove('on');
+      drawArt(1, performance.now());
+      $('artProgressBar').style.width = '100%';
       syncArtUI();
+      if (stageVisible) startLiving();
       toast('여운 속에서 멈췄어요');
     }
+  }
+
+  /* ══════════════════════ 완성된 수채화 — 전체화면 라이브 액자 (살아 숨 쉬는 수채화) ══════════════════════
+     · 아주 느린 호흡(미세한 줌·드리프트) + 햇살 빛망울 + 반짝이는 먼지(모트) + 가끔 멀리 지나가는 꽃잎 한 장 */
+  var livingRAF = 0, livingT0 = 0, livingMotes = null, livingPetals = [], livingNextPetal = 0;
+
+  function buildLivingMotes(){
+    if (livingMotes) return;
+    var rng = mulberry32(77123);
+    livingMotes = [];
+    for (var i = 0; i < 24; i++){
+      livingMotes.push({
+        x: rng() * CW, y: rng() * CH,
+        r: 4.5 + rng() * 13,
+        vx: (rng() - 0.5) * 9,
+        vy: -(3 + rng() * 10),
+        ph: rng() * Math.PI * 2,
+        tw: 0.25 + rng() * 0.55,
+        warm: rng() < 0.62
+      });
+    }
+  }
+  function startLiving(){
+    if (phase !== 'complete' || !stageVisible) return;
+    cancelAnimationFrame(livingRAF);
+    buildLivingMotes();
+    livingT0 = performance.now();
+    livingPetals = [];
+    livingNextPetal = livingT0 + 1400;
+    livingRAF = requestAnimationFrame(livingLoop);
+  }
+  function stopLiving(){
+    cancelAnimationFrame(livingRAF);
+    livingRAF = 0;
+  }
+  function livingLoop(now){
+    if (phase !== 'complete' || !stageVisible) { livingRAF = 0; return; }
+    drawLiving(now);
+    livingRAF = requestAnimationFrame(livingLoop);
+  }
+  function spawnLivingPetal(now){
+    if (!petalSprites) petalSprites = buildPetalSprites();
+    var count = 1 + (Math.random() < 0.3 ? 1 : 0);
+    for (var i = 0; i < count; i++){
+      var fam = Math.floor(Math.random() * PETAL_PALETTES.length);
+      var v = Math.floor(Math.random() * 4);
+      var far = Math.random() < 0.75;
+      livingPetals.push({
+        spr: petalSprites[fam * 8 + v * 2 + (far ? 1 : 0)],
+        x: -30 - Math.random() * 40,
+        y: CH * (0.08 + Math.random() * 0.34),
+        vx: 46 + Math.random() * 42,
+        vy: 14 + Math.random() * 20,
+        sz: (4.6 + Math.random() * 4.2),
+        rot0: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.9,
+        fx: 0.5 + Math.random() * 0.8,
+        fph: Math.random() * Math.PI * 2,
+        famp: 10 + Math.random() * 16,
+        flutW: 0.7 + Math.random() * 1.1,
+        flutPh: Math.random() * Math.PI * 2,
+        t0: now,
+        life: 9000 + Math.random() * 3000,
+        alpha: (far ? 0.34 : 0.5) + Math.random() * 0.12
+      });
+    }
+  }
+  function drawLivingPetals(now){
+    if (!livingPetals.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    for (var i = livingPetals.length - 1; i >= 0; i--){
+      var p = livingPetals[i];
+      var age = (now - p.t0) / 1000;
+      if (age > p.life / 1000 || p.x > CW + 60 || p.y > CH + 60) { livingPetals.splice(i, 1); continue; }
+      var fadeIn = Math.min(1, age / 1.4);
+      var fadeOut = Math.min(1, (p.life / 1000 - age) / 2.2);
+      var a = p.alpha * Math.min(fadeIn, fadeOut);
+      if (a <= 0.01) continue;
+      var x = p.x + p.vx * age + Math.sin(age * p.fx * Math.PI * 2 + p.fph) * p.famp;
+      var y = p.y + p.vy * age + Math.sin(age * 0.7 + p.fph) * 7;
+      var rot = p.rot0 + p.vr * age;
+      var fl = Math.cos(age * p.flutW * 2 * Math.PI + p.flutPh);
+      var sx = (fl < 0 ? -1 : 1) * (0.4 + 0.6 * Math.abs(fl));
+      var sc = p.sz / 54;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(sc * sx, sc);
+      ctx.globalAlpha = a;
+      ctx.drawImage(p.spr, -64, -64);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  function drawLiving(now){
+    if (!artReady || !colorLayer) return;
+    var t = (now - livingT0) / 1000;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    // 아주 느린 호흡(살아 숨 쉬는 미세한 줌·드리프트)
+    var zoom = 1.032 + Math.sin(t * 0.13) * 0.011;
+    var dx = Math.sin(t * 0.06 + 0.6) * 7;
+    var dy = Math.cos(t * 0.047) * 4.5;
+    ctx.save();
+    ctx.translate(CW / 2 + dx, CH / 2 + dy);
+    ctx.scale(zoom, zoom);
+    ctx.drawImage(colorLayer, -CW / 2, -CH / 2);
+    ctx.restore();
+
+    // 햇살이 물결처럼 천천히 흔들리는 빛망울
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    var blobs = [
+      { x: CW * 0.70 + Math.sin(t * 0.11) * 46, y: CH * 0.20 + Math.cos(t * 0.09) * 26, r: 300, a: 0.16 + 0.05 * Math.sin(t * 0.4) },
+      { x: CW * 0.26 + Math.cos(t * 0.08 + 1.2) * 40, y: CH * 0.72 + Math.sin(t * 0.10 + 0.5) * 22, r: 280, a: 0.10 + 0.04 * Math.sin(t * 0.33 + 1) }
+    ];
+    for (var b = 0; b < blobs.length; b++){
+      var bl = blobs[b];
+      var g = ctx.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, bl.r);
+      g.addColorStop(0, 'rgba(255,241,208,' + bl.a.toFixed(3) + ')');
+      g.addColorStop(0.55, 'rgba(255,232,186,' + (bl.a * 0.42).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,232,186,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 반짝이는 햇살 먼지(모트) — 천천히 떠오르며 반짝임
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < livingMotes.length; i++){
+      var m = livingMotes[i];
+      var mx = ((m.x + m.vx * t) % CW + CW) % CW;
+      var my = ((m.y + m.vy * t) % CH + CH) % CH;
+      var tw = 0.5 + 0.5 * Math.sin(t * m.tw * 2 * Math.PI + m.ph);
+      var a = 0.10 + 0.42 * tw;
+      var rr = m.r * (0.8 + 0.3 * tw);
+      var col = m.warm ? '255,236,178' : '255,252,240';
+      var gr = ctx.createRadialGradient(mx, my, 0, mx, my, rr);
+      gr.addColorStop(0, 'rgba(' + col + ',' + a.toFixed(3) + ')');
+      gr.addColorStop(0.35, 'rgba(' + col + ',' + (a * 0.45).toFixed(3) + ')');
+      gr.addColorStop(1, 'rgba(' + col + ',0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(mx, my, rr, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 가끔 멀리서 바람에 실려 지나가는 한 장의 꽃잎
+    if (now >= livingNextPetal){
+      livingNextPetal = now + 3600 + Math.random() * 3200;
+      spawnLivingPetal(now);
+    }
+    drawLivingPetals(now);
   }
 
   /* ══════════════════════ UI 상태 동기화 ══════════════════════ */
@@ -2979,9 +3734,13 @@
     var veil = $('artVeil');
     var cap = $('artCaption'), capSub = $('artCaptionSub');
     $('btnBloom').hidden = !(phase === 'ready');
-    $('btnStop').hidden = !(phase === 'blooming' || phase === 'resting' || phase === 'complete');
-    $('btnReplay').hidden = !(phase === 'complete');
-    $('btnAudioPlay').hidden = !(audioBlocked && phase !== 'writing');
+    $('btnStop').hidden = !(phase === 'blooming' || phase === 'resting');
+    $('btnReplay').hidden = false;
+    $('btnAudioPlay').hidden = !(audioBlocked && phase !== 'writing' && phase !== 'idle');
+    $('pillShare').hidden = !(hasSavedLetter && !arrivedFromLink);
+    $('pillEdit').hidden = !!arrivedFromLink;
+    $('btnToStage').hidden = !(!stageVisible && phase === 'complete');
+    syncSoundUI();
 
     var w = currentWork(), n = SEEDS.length;
     if (phase === 'writing' || phase === 'idle') {
@@ -2998,7 +3757,7 @@
       capSub.textContent = '음악이 끝나기를 기다리는 여운…';
     } else if (phase === 'complete') {
       cap.textContent = bloomP >= 0.999 ? w.label + ' · 수채화 완성' : w.label + ' · 수채화';
-      capSub.textContent = bloomP >= 0.999 ? '잠시 여운을 즐겨 주세요' : '여운 속에서 멈췄어요';
+      capSub.textContent = bloomP >= 0.999 ? '살아 숨 쉬는 수채화 액자' : '여운 속에서 멈췄어요';
     }
   }
   function hideVeil(hide){
@@ -3030,6 +3789,7 @@
     audioBlocked = false;
     audioEl.src = audioUrl;
     $('audioName').textContent = '♪ ' + audioNameStr;
+    $('audioName').classList.add('has-audio');
     if (phase === 'ready' || phase === 'complete' || phase === 'blooming' || phase === 'resting') {
       // 바로 음악에 맞춰 번짐 시작 (전체 길이 그대로)
       startBloom();
@@ -3132,7 +3892,7 @@
     b.addEventListener('click', closeModals);
   });
   document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape') { closeModals(); $('artCol').classList.remove('zoomed'); }
+    if (e.key === 'Escape') { closeModals(); hideCtrlPill(); }
   });
 
   /* ── 편지 쓰기 모달 ── */
@@ -3222,20 +3982,24 @@
     });
   });
   $('btnApplyWrite').addEventListener('click', function(){
+    nature.unlock();
     collectEditForm();
     closeModals();
     applyStateToUI();
     revealSendButtons();
+    leaveStageInstant();
     showScreen('letter');
     startWriting();
     toast('저장 완료! [🔗 링크 발송] 버튼을 눌러 보내세요.');
   });
   $('btnApplyEnv').addEventListener('click', function(){
+    nature.unlock();
     collectEditForm();
     closeModals();
     applyStateToUI();
     revealSendButtons();
     resetArtToSketch();
+    leaveStageInstant();
     phase = 'idle';
     syncArtUI();
     if (artReady) drawArt(0, performance.now());
@@ -3243,9 +4007,9 @@
     toast('저장 완료! [🔗 링크 발송] 버튼을 눌러 보내세요.');
   });
   $('inBody').addEventListener('input', function(){
-    var ls = linesOf($('inBody').value);
-    if ($('inBody').value.split('\n').length > 4) {
-      $('inBody').value = ls.join('\n');
+    var parts = $('inBody').value.split('\n');
+    if (parts.length > 20) {
+      $('inBody').value = parts.slice(0, 20).join('\n');
     }
   });
 
@@ -3256,20 +4020,20 @@
   var sendReadyTimer = 0;
   function clearSendReady(){
     clearTimeout(sendReadyTimer);
-    ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+    ['btnShare', 'btnMakeLink', 'btnShareEnv', 'pillShare'].forEach(function(id){
       var b = $(id); if (b) b.classList.remove('is-ready');
     });
   }
   function revealSendButtons(){
     hasSavedLetter = true;
     clearSendReady();
-    ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+    ['btnShare', 'btnMakeLink', 'btnShareEnv', 'pillShare'].forEach(function(id){
       var b = $(id); if (!b) return;
       b.hidden = false;
       b.classList.add('is-ready');
     });
     sendReadyTimer = setTimeout(function(){
-      ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+      ['btnShare', 'btnMakeLink', 'btnShareEnv', 'pillShare'].forEach(function(id){
         var b = $(id); if (b) b.classList.remove('is-ready');
       });
     }, 5000);
@@ -3347,37 +4111,36 @@
   $('btnEditEnv').addEventListener('click', openEditModal);
   $('btnEdit').addEventListener('click', openEditModal);
   $('btnBackEnv').addEventListener('click', function(){
-    bloomToken++;
-    cancelAnimationFrame(writeRAF);
-    cancelAnimationFrame(artRAF);
-    clearTimeout(bloomTimer);
-    clearTimeout(restTimer);
-    if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
-    phase = 'idle';
-    showScreen('env');
+    backToEnvelopeFromStage();
   });
 
-  // 편지지 탭 → 쓰기 건너뛰기 / 액자 탭 → 크게 보기
+  // 편지지 탭 → 쓰기 건너뛰기 / 마지막 여운 중 탭 → 바로 액자로
   paperEl.addEventListener('click', function(e){
-    if (e.target.closest('#artCol')) return;
     if (e.target.closest('button, label, input, a')) return;
     if (phase === 'writing') { skipWriting(); return; }
-    if (phase === 'ready') { clearTimeout(bloomTimer); startBloom(); }
-  });
-  $('artFrame').addEventListener('click', function(){
-    $('artCol').classList.add('zoomed');
-  });
-  $('zoomClose').addEventListener('click', function(e){
-    e.stopPropagation();
-    $('artCol').classList.remove('zoomed');
+    if (phase === 'ready') { clearTimeout(bloomTimer); enterStage(); }
   });
 
-  $('btnBloom').addEventListener('click', function(){ startBloom(); });
+  $('btnBloom').addEventListener('click', function(){ enterStage(); });
   $('btnStop').addEventListener('click', function(){ stopBloom(); });
-  $('btnReplay').addEventListener('click', function(){
-    startBloom();
-    toast('처음부터 다시 번져요');
+  $('btnReplay').addEventListener('click', function(){ restartCinematic(); });
+
+  /* ── 전체화면 액자: 탭하면 조용한 조작 알약이 나타났다 사라진다 ── */
+  $('stage').addEventListener('click', function(e){
+    if (e.target.closest('#ctrlPill')) { keepCtrlPillOpen(); return; }
+    if (e.target.closest('#natureChip')) { toggleNatureMute(); return; }
+    toggleCtrlPill();
   });
+  $('btnLetterBack').addEventListener('click', function(){ showLetterReview(); });
+  $('btnSoundToggle').addEventListener('click', function(){ keepCtrlPillOpen(); toggleNatureMute(); });
+  $('pillEdit').addEventListener('click', function(){ hideCtrlPill(); openEditModal(); });
+  $('pillShare').addEventListener('click', function(){ keepCtrlPillOpen(); openShareModal(); });
+  $('pillEnv').addEventListener('click', function(){ keepCtrlPillOpen(); backToEnvelopeFromStage(); });
+  $('btnToStage').addEventListener('click', function(){ returnToStage(); });
+
+  // 첫 터치에서 AudioContext를 깨워 둔다 (모바일 자동재생 잠금 대비)
+  document.addEventListener('pointerdown', function(){ nature.unlock(); }, { passive: true });
+  document.addEventListener('click', function(){ nature.unlock(); }, { passive: true });
 
   /* ══════════════════════ 시작 ══════════════════════ */
   function setBackLinks(){
@@ -3406,8 +4169,9 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: livingMotes ? livingMotes.length : 0, petals: livingPetals.length }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
+      getNature: nature.getState,
       setWork: function(id){ return selectWork(id, {}); },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },

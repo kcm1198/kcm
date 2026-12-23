@@ -1711,20 +1711,36 @@
     return 0.45;
   }
   function penTilt(){
-    // 135° 필기 각도(수학 각도 +x축 기준 반시계 = CSS rotate(-45deg)): 배럴은 왼쪽 위로, 펜촉 끝은 오른쪽 아래로 향한다
-    return -45;
+    // 오른손잡이 정석 필기 각도 — 배럴은 시계 4시~4시 30분(오른쪽 아래)을 향하고, 순금 펜촉은 왼쪽 위(10시) 획 위에 머문다.
+    // CSS rotate(+130deg, 시계 방향): 0°=배럴 12시, 90°=3시, 120°=4시, 135°=4시 30분 → 130°는 4시 20분 방향.
+    return 130;
   }
-  function penTiltFor(vx, sc){
-    // 세로 화면의 왼쪽 여백에서 135°를 그대로 유지하면 펜 윗부분이 화면 밖으로 잘리므로,
-    // 펜촉은 획 위에 그대로 두고 왼쪽 공간이 닿는 만큼만 부드럽게 세워(수직에 가깝게) 온전히 보이게 한다.
-    var full = penTilt();
-    var need = vx - 4;                 // 펜촉 왼쪽으로 쓸 수 있는 화면 여유(px)
-    var maxAbs = Math.abs(full);
-    for (var th = maxAbs; th > 4; th -= 0.5){
-      var r = th * Math.PI / 180;
-      if (sc * (290 * Math.sin(r) + 20 * Math.cos(r)) <= need) return -th;
+  function penTiltFor(vx, vy, sc, vw, vh){
+    // 펜촉은 획 위에 고정한 채 배럴이 오른쪽 아래(4시 방향)로 뻗는다.
+    // 줄의 왼쪽·가운데(1행 "오늘", "하루도" 등)에서는 항상 +130°를 그대로 유지하고,
+    // 화면의 오른쪽 끝이나 아래 끝에 닿을 때만 배럴이 잘리지 않도록 부드럽게 각도를 조절한다:
+    //   · 오른쪽 여유가 부족 → 더 아래로 세운다 (130° → 180°)
+    //   · 아래쪽 여유가 부족 → 오른쪽으로 눕힌다 (130° → 90°)
+    var base = penTilt(), margin = 4;
+    function reach(th){
+      var r = th * Math.PI / 180, s = Math.sin(r), c = Math.abs(Math.cos(r));
+      return { right: sc * (298 * s + 24 * c), down: sc * (298 * c + 24 * s) };
     }
-    return -12;
+    function overflow(th){
+      var e = reach(th);
+      return Math.max(vx + e.right - (vw - margin), vy + e.down - (vh - margin));
+    }
+    if (overflow(base) <= 0) return base;
+    var bestFit = null, fitDist = Infinity, bestAny = base, anyOver = Infinity, anyDist = Infinity;
+    for (var th = 90; th <= 180.001; th += 0.5){
+      var o = overflow(th), d = Math.abs(th - base);
+      if (o <= 0){
+        if (d < fitDist){ fitDist = d; bestFit = th; }
+      } else if (o < anyOver - 0.001 || (Math.abs(o - anyOver) <= 0.001 && d < anyDist)){
+        anyOver = o; anyDist = d; bestAny = th;
+      }
+    }
+    return bestFit !== null ? bestFit : bestAny;
   }
   function placePen(px, py, rot, sc){
     // px·py는 편지지 기준 좌표 → 뷰포트 기준으로 환산해 position:fixed 레이어에 배치
@@ -2580,7 +2596,7 @@
       // 편지지 기준 좌표로 펜 배치
       var br = wstate.canvas.getBoundingClientRect(), pr = paperEl.getBoundingClientRect();
       var tipX = br.left - pr.left + px, tipY = br.top - pr.top + py;
-      var tiltNow = penTiltFor(pr.left + tipX, sc);
+      var tiltNow = penTiltFor(pr.left + tipX, pr.top + tipY, sc, window.innerWidth, window.innerHeight);
       placePen(tipX, tipY, tiltNow, sc);
       writeProbe = { tipX: tipX, tipY: tipY, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: tiltNow, scale: sc, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : '') };
 

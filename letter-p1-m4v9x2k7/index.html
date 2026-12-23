@@ -465,16 +465,8 @@
   .paper-head .tall-line{ display:inline-block; transform:scale(var(--hand-x), var(--hand-y)); transform-origin:left top; white-space:nowrap; }
   .paper-head .to-mark{ font-family:var(--serif); font-size:11.5px; letter-spacing:.1em; color:#8a6a4d; margin-right:5px; vertical-align:2px; }
 
-  .paper-body{ margin-top:10px; min-height:6em; font-family:var(--hand); font-size:21px; line-height:1.64; color:#2e2118; overflow-x:clip; }
-  .body-line{ height:1.64em; line-height:1.64em; white-space:nowrap; }
-  .clip{
-    display:inline-block; vertical-align:top; overflow:hidden; width:0;
-    white-space:nowrap;
-    transform:scale(var(--hand-x), var(--hand-y)); transform-origin:left top;
-    -webkit-mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 8px), rgba(0,0,0,.15) 100%);
-    mask-image:linear-gradient(to right, #000 0, #000 calc(100% - 8px), rgba(0,0,0,.15) 100%);
-  }
-  .txt{ display:inline-block; white-space:nowrap; text-shadow:0 0 .8px rgba(46,33,24,.5); }
+  .paper-body{ margin-top:10px; min-height:6em; font-family:var(--hand); font-size:21px; line-height:1.64; color:#2e2118; }
+  .body-canvas{ display:block; width:100%; }
 
   .paper-sign{
     display:flex; justify-content:space-between; align-items:baseline; gap:10px;
@@ -1283,9 +1275,10 @@
   var bodyEl = $('paperBody');
   var paperEl = $('paper');
   var penEl = $('pen');
-  var writeRAF = 0, writeItems = [], writeSegs = [], writeT0 = 0, writeTotal = 0;
+  var writeRAF = 0, writeSegs = [], writeT0 = 0, writeTotal = 0;
+  var writeHoldMs = null;   // 검증용: 지정 시 필기 시간을 해당 ms에 고정 (평소 null)
   var writeLifted = false;
-  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1 };
+  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1, stroke: 0, strokes: 0, cover: 1, glyph: '' };
   var PEN_VIEW_W = 48, PEN_VIEW_H = 300, PEN_TIP_X = 24, PEN_TIP_Y = 298;
   var measureCanvas = document.createElement('canvas');
   var measureCtx = measureCanvas.getContext('2d');
@@ -1299,7 +1292,6 @@
   }
   var TALL_X = cssNum('--hand-x', 0.86);
   var TALL_Y = cssNum('--hand-y', 1.22);
-  var BASE_Y = 0.60;       // 줄 상자 높이(it.h) 안에서 펜촉이 놓이는 기준선 비율 (줄마다 동일 → 직선)
   function measureTextWidth(text, fs){
     measureCtx.font = fs + 'px ' + FONT_STACK;
     return measureCtx.measureText(text).width;
@@ -1523,56 +1515,6 @@
     penEl.style.transform = 'translate(' + vx.toFixed(2) + 'px,' + vy.toFixed(2) + 'px) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc + ') translate(' + (-PEN_TIP_X) + 'px,' + (-PEN_TIP_Y) + 'px)';
   }
 
-  /* ── 줄 안 각 글자의 실제 화면 좌표(경계)를 잰다 ── */
-  function measureCharEdges(it, txtRect){
-    var text = it.text, n = text.length;
-    var e = new Array(n + 1);
-    for (var i = 0; i <= n; i++) e[i] = undefined;
-    e[0] = 0; e[n] = it.width;
-    var node = it.txt.firstChild;
-    var raw = new Array(n);
-    if (node && node.nodeType === 3 && document.createRange){
-      var range = document.createRange();
-      for (var i = 0; i < n; i++){
-        try {
-          range.setStart(node, i); range.setEnd(node, i + 1);
-          var rr = range.getBoundingClientRect();
-          raw[i] = { l: rr.left - txtRect.left, r: rr.right - txtRect.left, w: rr.width };
-        } catch (err) { raw[i] = null; }
-      }
-      if (range.detach) range.detach();
-    }
-    var prevEnd = 0;
-    for (var i = 0; i < n; i++){
-      var ch = text.charAt(i);
-      var r = raw[i];
-      if (!/\s/.test(ch) && r && r.w > 0.4){
-        var l = Math.max(prevEnd, r.l);
-        var er = Math.max(l + 0.3, r.r);
-        e[i] = l; e[i + 1] = er; prevEnd = er;
-      }
-    }
-    // 측정되지 않은 경계(공백 등)는 앞뒤 경계 사이로 비례 배분
-    var prevIdx = 0;
-    for (var i = 1; i <= n; i++){
-      if (e[i] === undefined) continue;
-      if (i - prevIdx > 1){
-        var a = e[prevIdx], b = e[i];
-        for (var j = prevIdx + 1; j < i; j++) e[j] = a + (b - a) * (j - prevIdx) / (i - prevIdx);
-      }
-      prevIdx = i;
-    }
-    // 단조 증가 + 폭 범위 보정
-    var last = 0;
-    for (var i = 0; i <= n; i++){
-      if (e[i] === undefined) e[i] = last;
-      e[i] = Math.min(it.width, Math.max(last, e[i]));
-      last = e[i];
-    }
-    e[0] = 0; e[n] = it.width;
-    return e;
-  }
-
   var writeToken = 0;
   function startWriting(){
     var token = ++writeToken;
@@ -1582,7 +1524,7 @@
     writeLifted = false;
     resetArtToSketch();
     hideVeil(false);
-    // 손글씨 폰트(Yeon Sung)가 실제 편지 글자까지 로드된 뒤에 폭을 재도록 잠시 기다린다
+    // 손글씨 폰트(Yeon Sung)가 실제 편지 글자까지 로드된 뒤에 글자를 재도록 잠시 기다린다
     var text = linesOf(state.body).join(' ') + ' ' + state.to + ' ' + state.from;
     var wait;
     if (document.fonts && document.fonts.load) {
@@ -1620,6 +1562,357 @@
     Promise.all(anims.map(function(a){ return a.finished.catch(function(){}); })).then(done, done);
   }
 
+  /* ══════════════════════ 실제 필기 엔진: 자모 획순 경로 + Canvas 잉크 리빌 ══════════════════════
+     · 모든 완성형 한글(11,172자)을 초성·중성·종성으로 분해해 자모별 실제 필순 스트로크를 만든다.
+     · 각 글자의 실제 렌더(Yeon Sung) 픽셀에서 자모별 잉크 덩어리를 찾아 경로를 잉크에 맞춘다.
+     · 펜촉 tip 은 지금 그리는 스트로크 위를 지나가고, 그 궤적과 정확히 같은 둥근 마스크가 잉크를 드러낸다.
+     · (가로로 밀려나는 clip 마스크 리빌 방식은 완전히 폐기) */
+
+  var INK_COLOR = '#2e2118';
+  var wstate = null;
+
+  function ellipseStroke(cx, cy, rx, ry){
+    var pts = [], n = 12;
+    for (var i = 0; i <= n; i++){
+      var a = -Math.PI / 2 - (i / n) * Math.PI * 2;
+      pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+    }
+    return pts;
+  }
+
+  /* 자모 스트로크 — 좌표는 자모 잉크 바운딩 박스 기준 0..1 (x 왼→오른, y 위→아래) */
+  var JAMO_STROKES = {
+    /* 초성 14 + 쌍자음 */
+    giyeok: [[[0.0,0.06],[1.0,0.07],[0.93,0.52],[0.86,1.0]]],
+    nieun: [[[0.09,0.0],[0.08,0.55],[0.10,0.93],[0.55,1.0],[1.0,1.0]]],
+    digeut: [[[0.0,0.07],[1.0,0.07]], [[0.06,0.08],[0.05,0.92],[0.5,1.0],[1.0,1.0]]],
+    rieul: [[[0.0,0.06],[1.0,0.06],[1.0,0.50]], [[0.98,0.50],[0.05,0.50],[0.04,0.94]], [[0.0,1.0],[1.0,1.0]]],
+    mieum: [[[0.07,0.02],[0.06,0.98]], [[0.07,0.05],[0.95,0.05],[0.95,1.0]], [[0.0,0.98],[1.0,0.98]]],
+    bieup: [[[0.07,0.0],[0.06,1.0]], [[0.07,0.04],[0.95,0.04],[0.95,0.98]], [[0.08,0.52],[0.93,0.52]], [[0.0,0.98],[1.0,0.98]]],
+    siot: [[[0.50,0.0],[0.32,0.45],[0.04,1.0]], [[0.42,0.20],[0.66,0.60],[1.0,1.0]]],
+    ieung: [ellipseStroke(0.5, 0.52, 0.46, 0.47)],
+    jieut: [[[0.0,0.05],[1.0,0.05]], [[0.55,0.05],[0.35,0.50],[0.04,1.0]], [[0.50,0.30],[0.74,0.62],[1.0,1.0]]],
+    chieut: [[[0.42,0.0],[0.58,0.12]], [[0.0,0.20],[1.0,0.20]], [[0.57,0.20],[0.35,0.58],[0.06,1.0]], [[0.50,0.40],[0.74,0.68],[1.0,1.0]]],
+    kieuk: [[[0.0,0.05],[1.0,0.05],[0.94,0.50],[0.86,1.0]], [[0.24,0.50],[0.84,0.50]]],
+    tieut: [[[0.0,0.05],[1.0,0.05]], [[0.06,0.06],[0.05,0.92],[0.5,1.0],[1.0,1.0]], [[0.22,0.50],[0.86,0.50]]],
+    pieup: [[[0.0,0.05],[1.0,0.05]], [[0.0,0.95],[1.0,0.95]], [[0.28,0.05],[0.28,0.95]], [[0.72,0.05],[0.72,0.95]]],
+    hieuh: [[[0.46,0.0],[0.54,0.10]], [[0.04,0.20],[0.96,0.20]], ellipseStroke(0.5, 0.66, 0.44, 0.32)],
+    /* 중성 */
+    a: [[[0.10,0.0],[0.10,1.0]], [[0.10,0.50],[1.0,0.50]]],
+    ae: [[[0.07,0.0],[0.07,1.0]], [[0.07,0.50],[0.80,0.50]], [[0.93,0.0],[0.93,1.0]]],
+    ya: [[[0.10,0.0],[0.10,1.0]], [[0.10,0.34],[1.0,0.34]], [[0.10,0.66],[1.0,0.66]]],
+    yae: [[[0.07,0.0],[0.07,1.0]], [[0.07,0.33],[0.80,0.33]], [[0.07,0.67],[0.80,0.67]], [[0.93,0.0],[0.93,1.0]]],
+    eo: [[[0.0,0.50],[0.90,0.50]], [[0.90,0.0],[0.90,1.0]]],
+    e: [[[0.0,0.50],[0.58,0.50]], [[0.62,0.0],[0.62,1.0]], [[0.95,0.0],[0.95,1.0]]],
+    yeo: [[[0.0,0.34],[0.90,0.34]], [[0.0,0.66],[0.90,0.66]], [[0.90,0.0],[0.90,1.0]]],
+    ye: [[[0.0,0.33],[0.54,0.33]], [[0.0,0.67],[0.54,0.67]], [[0.58,0.0],[0.58,1.0]], [[0.95,0.0],[0.95,1.0]]],
+    o: [[[0.50,0.0],[0.50,0.60]], [[0.0,0.66],[1.0,0.66]]],
+    yo: [[[0.32,0.0],[0.32,0.60]], [[0.68,0.0],[0.68,0.60]], [[0.0,0.66],[1.0,0.66]]],
+    u: [[[0.0,0.20],[1.0,0.20]], [[0.50,0.20],[0.50,1.0]]],
+    yu: [[[0.0,0.20],[1.0,0.20]], [[0.32,0.20],[0.32,1.0]], [[0.68,0.20],[0.68,1.0]]],
+    eu: [[[0.0,0.50],[1.0,0.50]]],
+    i: [[[0.50,0.0],[0.50,1.0]]],
+    /* 숫자 */
+    d0: [ellipseStroke(0.5, 0.5, 0.40, 0.48)],
+    d1: [[[0.28,0.18],[0.52,0.02],[0.52,1.0]]],
+    d2: [[[0.12,0.24],[0.30,0.04],[0.62,0.02],[0.86,0.20],[0.78,0.46],[0.14,0.96],[0.90,0.96]]],
+    d3: [[[0.14,0.12],[0.50,0.02],[0.82,0.18],[0.60,0.46],[0.34,0.48]], [[0.34,0.48],[0.72,0.52],[0.86,0.74],[0.56,0.96],[0.12,0.90]]],
+    d4: [[[0.70,1.0],[0.68,0.02],[0.08,0.66],[0.94,0.66]]],
+    d5: [[[0.82,0.04],[0.22,0.04],[0.18,0.44],[0.56,0.38],[0.86,0.62],[0.62,0.95],[0.14,0.90]]],
+    d6: [[[0.80,0.06],[0.42,0.10],[0.16,0.46],[0.18,0.80],[0.52,0.96],[0.84,0.78],[0.62,0.50],[0.20,0.56]]],
+    d7: [[[0.08,0.05],[0.92,0.05],[0.42,0.98]]],
+    d8: [ellipseStroke(0.5, 0.28, 0.36, 0.25), ellipseStroke(0.5, 0.70, 0.42, 0.27)],
+    d9: [[[0.82,0.42],[0.50,0.48],[0.16,0.30],[0.34,0.04],[0.72,0.06],[0.84,0.36],[0.66,0.80],[0.30,0.98]]]
+  };
+
+  var CHO_NAMES = ['giyeok','ssanggiyeok','nieun','digeut','ssangdigeut','rieul','mieum','bieup','ssangbieup','siot','ssangsiot','ieung','jieut','ssangjieut','chieut','kieuk','tieut','pieup','hieuh'];
+  var JUNG_NAMES = ['a','ae','ya','yae','eo','e','yeo','ye','o','wa','wae','oe','yo','u','wo','we','wi','yu','eu','ui','i'];
+  var JONG_NAMES = ['','giyeok','ssanggiyeok','giyeok+siot','nieun','nieun+jieut','nieun+hieuh','digeut','rieul','rieul+giyeok','rieul+mieum','rieul+bieup','rieul+siot','rieul+tieut','rieul+pieup','rieul+hieuh','mieum','bieup','bieup+siot','siot','ssangsiot','ieung','jieut','chieut','kieuk','tieut','pieup','hieuh'];
+  var MIXED_VOWEL = { 9: ['o','a'], 10: ['o','ae'], 11: ['o','i'], 14: ['u','eo'], 15: ['u','e'], 16: ['u','i'], 19: ['eu','i'] };
+  var DOUBLE_JAMO = { ssanggiyeok: 'giyeok', ssangdigeut: 'digeut', ssangbieup: 'bieup', ssangsiot: 'siot', ssangjieut: 'jieut' };
+
+  function hangulParts(ch){
+    var c = ch.charCodeAt(0);
+    if (c >= 0xAC00 && c <= 0xD7A3){
+      var s = c - 0xAC00;
+      return { cho: Math.floor(s / 588), jung: Math.floor((s % 588) / 28), jong: s % 28 };
+    }
+    return null;
+  }
+
+  /* syllable → [{ name: 자모(복합은 'ㄱ+ㅅ'), zone: 글자 박스 대비 [x0,y0,x1,y1] }] — 필기 순서대로 */
+  function glyphJamoZones(ch){
+    var hp = hangulParts(ch);
+    if (!hp) return null;
+    var cho = CHO_NAMES[hp.cho], jung = hp.jung, jong = hp.jong;
+    var out = [];
+    var isV = (jung <= 7 || jung === 20);                                        // ㅏㅐㅑㅒㅓㅔㅕㅖㅣ — 초성 왼쪽, 모음 오른쪽
+    var isH = (jung === 8 || jung === 12 || jung === 13 || jung === 17 || jung === 18); // ㅗㅛㅜㅠㅡ — 초성 위, 모음 아래
+    var jn = JUNG_NAMES[jung];
+    if (isV){
+      if (!jong){
+        out.push({ name: cho, zone: [0.0, 0.0, 0.62, 1.0] });
+        out.push({ name: jn, zone: [0.57, 0.0, 1.0, 1.0] });
+      } else {
+        out.push({ name: cho, zone: [0.0, 0.0, 0.62, 0.58] });
+        out.push({ name: jn, zone: [0.57, 0.0, 1.0, 0.62] });
+        out.push({ name: JONG_NAMES[jong], zone: [0.0, 0.58, 1.0, 1.0] });
+      }
+    } else if (isH){
+      if (!jong){
+        out.push({ name: cho, zone: [0.0, 0.0, 1.0, 0.54] });
+        out.push({ name: jn, zone: [0.0, 0.50, 1.0, 1.0] });
+      } else {
+        out.push({ name: cho, zone: [0.0, 0.0, 1.0, 0.40] });
+        out.push({ name: jn, zone: [0.0, 0.36, 1.0, 0.67] });
+        out.push({ name: JONG_NAMES[jong], zone: [0.0, 0.64, 1.0, 1.0] });
+      }
+    } else {
+      var mv = MIXED_VOWEL[jung];
+      if (!jong){
+        out.push({ name: cho, zone: [0.0, 0.0, 0.60, 0.55] });
+        out.push({ name: mv[0], zone: [0.0, 0.46, 0.60, 1.0] });
+        out.push({ name: mv[1], zone: [0.56, 0.0, 1.0, 1.0] });
+      } else {
+        out.push({ name: cho, zone: [0.0, 0.0, 0.60, 0.38] });
+        out.push({ name: mv[0], zone: [0.0, 0.30, 0.60, 0.66] });
+        out.push({ name: mv[1], zone: [0.56, 0.0, 1.0, 0.66] });
+        out.push({ name: JONG_NAMES[jong], zone: [0.0, 0.64, 1.0, 1.0] });
+      }
+    }
+    return out;
+  }
+
+  /* 글자 픽셀 스캔: 잉크 덩어리(연결 요소)별 중심·바운딩 박스 추출 */
+  function createInkScanner(fs, topF, botF){
+    var S = 2, pad = 4;
+    var cv = document.createElement('canvas');
+    cv.width = 16; cv.height = 16;
+    var cx = cv.getContext('2d', { willReadFrequently: true });
+    return {
+      scan: function(ch, wF){
+        var sw = Math.ceil(wF * S) + pad * 2;
+        var sh = Math.ceil((botF - topF) * S) + pad * 2;
+        if (cv.width < sw) cv.width = sw;
+        if (cv.height < sh) cv.height = sh;
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        cx.clearRect(0, 0, cv.width, cv.height);
+        cx.setTransform(S, 0, 0, S, pad, pad - topF * S);
+        cx.font = fs + 'px ' + FONT_STACK;
+        cx.textBaseline = 'alphabetic';
+        cx.fillStyle = '#000';
+        cx.fillText(ch, 0, 0);
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        var img = cx.getImageData(0, 0, sw, sh);
+        return buildInkData(img.data, sw, sh, pad, S, topF);
+      }
+    };
+  }
+
+  function buildInkData(data, sw, sh, pad, S, topF){
+    var thr = 64;
+    var labels = new Int32Array(sw * sh);
+    var comps = [];
+    var stackX = [], stackY = [];
+    for (var y0 = 0; y0 < sh; y0++){
+      for (var x0 = 0; x0 < sw; x0++){
+        var idx0 = y0 * sw + x0;
+        if (labels[idx0] || data[idx0 * 4 + 3] < thr) continue;
+        var cid = comps.length + 1;
+        var sx = 0, sy = 0, mass = 0, minX = x0, maxX = x0, minY = y0, maxY = y0;
+        stackX.length = 0; stackY.length = 0;
+        stackX.push(x0); stackY.push(y0); labels[idx0] = cid;
+        while (stackX.length){
+          var cxp = stackX.pop(), cyp = stackY.pop();
+          var ii = cyp * sw + cxp;
+          var a = data[ii * 4 + 3];
+          sx += cxp * a; sy += cyp * a; mass += a;
+          if (cxp < minX) minX = cxp; if (cxp > maxX) maxX = cxp;
+          if (cyp < minY) minY = cyp; if (cyp > maxY) maxY = cyp;
+          for (var dy = -1; dy <= 1; dy++){
+            for (var dx = -1; dx <= 1; dx++){
+              if (!dx && !dy) continue;
+              var nx = cxp + dx, ny = cyp + dy;
+              if (nx < 0 || ny < 0 || nx >= sw || ny >= sh) continue;
+              var ni = ny * sw + nx;
+              if (labels[ni] || data[ni * 4 + 3] < thr) continue;
+              labels[ni] = cid; stackX.push(nx); stackY.push(ny);
+            }
+          }
+        }
+        if (mass < 120) continue;
+        comps.push({
+          cx: ((sx / mass) - pad) / S,
+          cy: ((sy / mass) - pad) / S + topF,
+          x0: (minX - pad) / S, x1: (maxX + 1 - pad) / S,
+          y0: (minY - pad) / S + topF, y1: (maxY + 1 - pad) / S + topF,
+          mass: mass
+        });
+      }
+    }
+    return { data: data, sw: sw, sh: sh, pad: pad, S: S, topF: topF, comps: comps };
+  }
+
+  function snapToInk(ink, xf, yf, bb, fs){
+    var S = ink.S, pad = ink.pad, data = ink.data, sw = ink.sw, sh = ink.sh;
+    var rad = clamp(Math.min(bb[2] - bb[0], bb[3] - bb[1]) * 0.34, 1.25, fs * 0.22);
+    var px = xf * S + pad, py = (yf - ink.topF) * S + pad;
+    var rpx = Math.ceil(rad * S);
+    var x0 = Math.max(0, Math.floor(px - rpx)), x1 = Math.min(sw - 1, Math.ceil(px + rpx));
+    var y0 = Math.max(0, Math.floor(py - rpx)), y1 = Math.min(sh - 1, Math.ceil(py + rpx));
+    var r2 = rad * rad * S * S;
+    var sx = 0, sy = 0, m = 0;
+    for (var yy = y0; yy <= y1; yy++){
+      for (var xx = x0; xx <= x1; xx++){
+        var dx = xx - px, dy = yy - py;
+        if (dx * dx + dy * dy > r2) continue;
+        var a = data[(yy * sw + xx) * 4 + 3];
+        if (a < thr64) continue;
+        sx += xx * a; sy += yy * a; m += a;
+      }
+    }
+    if (m <= 0) return [xf, yf];
+    var cx = ((sx / m) - pad) / S, cy = ((sy / m) - pad) / S + ink.topF;
+    return [xf + (cx - xf) * 0.55, yf + (cy - yf) * 0.55];
+  }
+  var thr64 = 64;
+
+  function genericStrokeTemplate(ch){
+    if ('0123456789'.indexOf(ch) >= 0) return JAMO_STROKES['d' + ch];
+    if (ch === '—' || ch === '-' || ch === '~' || ch === '_') return [[[0.0,0.5],[1.0,0.5]]];
+    if (ch === '…' || ch === '...') return [[[0.04,0.82],[0.28,0.82]],[[0.36,0.82],[0.60,0.82]],[[0.68,0.82],[0.94,0.82]]];
+    if (ch === '.' || ch === '·') return [[[0.42,0.88],[0.56,0.92]]];
+    if (ch === ',' || ch === "'" || ch === '’') return [[[0.58,0.68],[0.38,1.0]]];
+    if (ch === '!' || ch === 'i' || ch === 'l') return [[[0.5,0.04],[0.5,0.66]],[[0.5,0.94],[0.52,0.98]]];
+    if (ch === '?') return [[[0.14,0.22],[0.48,0.03],[0.86,0.22],[0.52,0.56],[0.5,0.72]],[[0.5,0.94],[0.52,0.98]]];
+    if (ch === '(' || ch === '[' || ch === '{') return [[[0.86,0.04],[0.34,0.30],[0.30,0.62],[0.86,0.98]]];
+    if (ch === ')' || ch === ']' || ch === '}') return [[[0.14,0.04],[0.66,0.30],[0.70,0.62],[0.14,0.98]]];
+    if (ch === ':') return [[[0.5,0.32],[0.52,0.36]],[[0.5,0.72],[0.52,0.76]]];
+    if (ch === '"' || ch === '”' || ch === '“') return [[[0.36,0.06],[0.24,0.30]],[[0.66,0.06],[0.54,0.30]]];
+    // 라틴 문자·기타: 위→아래 지그재그 스캔
+    return [[[0.12,0.10],[0.88,0.14],[0.12,0.38],[0.88,0.62],[0.12,0.86],[0.88,0.90]]];
+  }
+
+  /* 글자 하나의 필기 계획: 자모별 잉크 박스에 맞춘 스트로크 폴리라인(폰트 좌표: 원점=글자 왼쪽·베이스라인) */
+  function planGlyphStrokes(ch, wF, info){
+    var fs = info.fs, topF = info.topF, botF = info.botF;
+    var cellH = botF - topF;
+    var ink = info.scanner.scan(ch, wF);
+    var comps = ink.comps;
+    var strokes = [];
+
+    function bboxOf(list){
+      if (!list.length) return null;
+      var b = [list[0].x0, list[0].y0, list[0].x1, list[0].y1];
+      for (var i = 1; i < list.length; i++){
+        b[0] = Math.min(b[0], list[i].x0); b[1] = Math.min(b[1], list[i].y0);
+        b[2] = Math.max(b[2], list[i].x1); b[3] = Math.max(b[3], list[i].y1);
+      }
+      return b;
+    }
+    function emit(def, bb){
+      var bw = Math.max(0.6, bb[2] - bb[0]), bh = Math.max(0.6, bb[3] - bb[1]);
+      for (var si = 0; si < def.length; si++){
+        var norm = def[si], pts = [];
+        for (var pi = 0; pi < norm.length; pi++){
+          var xf = bb[0] + norm[pi][0] * bw, yf = bb[1] + norm[pi][1] * bh;
+          var sn = snapToInk(ink, xf, yf, bb, fs);
+          pts.push([sn[0], sn[1]]);
+        }
+        strokes.push(pts);
+      }
+    }
+
+    var zones = glyphJamoZones(ch);
+    if (zones){
+      var reqs = [];
+      for (var zi = 0; zi < zones.length; zi++){
+        var zn = zones[zi];
+        var zr = [zn.zone[0] * wF, topF + zn.zone[1] * cellH, zn.zone[2] * wF, topF + zn.zone[3] * cellH];
+        var nm = zn.name, parts = null;
+        if (nm.indexOf('+') >= 0) parts = nm.split('+');
+        else if (DOUBLE_JAMO[nm]) parts = [DOUBLE_JAMO[nm], DOUBLE_JAMO[nm]];
+        if (parts){
+          var mid = zr[0] + (zr[2] - zr[0]) * 0.50;
+          reqs.push({ name: parts[0], rect: [zr[0], zr[1], mid, zr[3]] });
+          reqs.push({ name: parts[1], rect: [mid, zr[1], zr[2], zr[3]] });
+        } else {
+          reqs.push({ name: nm, rect: zr });
+        }
+      }
+      var assigned = [];
+      for (var ri = 0; ri < reqs.length; ri++) assigned.push([]);
+      for (var ci = 0; ci < comps.length; ci++){
+        var c = comps[ci], hit = -1;
+        for (var r1 = 0; r1 < reqs.length; r1++){
+          var rr = reqs[r1].rect;
+          if (c.cx >= rr[0] && c.cx <= rr[2] && c.cy >= rr[1] && c.cy <= rr[3]) { hit = r1; break; }
+        }
+        if (hit < 0){
+          var bd = Infinity;
+          for (var r2 = 0; r2 < reqs.length; r2++){
+            var rr2 = reqs[r2].rect;
+            var ddx = Math.max(rr2[0] - c.cx, 0, c.cx - rr2[2]);
+            var ddy = Math.max(rr2[1] - c.cy, 0, c.cy - rr2[3]);
+            var dd = ddx * ddx + ddy * ddy;
+            if (dd < bd) { bd = dd; hit = r2; }
+          }
+          if (hit < 0) hit = 0;
+        }
+        assigned[hit].push(c);
+      }
+      for (var r3 = 0; r3 < reqs.length; r3++){
+        var def = JAMO_STROKES[reqs[r3].name];
+        if (!def) continue;
+        var bb2 = bboxOf(assigned[r3]) || reqs[r3].rect;
+        emit(def, bb2);
+      }
+    }
+    if (!strokes.length){
+      var bbAll = bboxOf(comps) || [0.05 * wF, topF + 0.12 * cellH, 0.95 * wF, topF + 0.88 * cellH];
+      emit(genericStrokeTemplate(ch), bbAll);
+    }
+    return { ink: ink, strokes: strokes };
+  }
+
+  /* 마스크 브러시가 실제 잉크의 몇 %를 덮는지(획 경로 정합도) — 진단용 */
+  function coverageOf(ink, strokes, fs, brush){
+    var S = ink.S, pad = ink.pad, sw = ink.sw, sh = ink.sh, data = ink.data;
+    var rx = (brush * 0.5) / TALL_X * S, ry = (brush * 0.5) / TALL_Y * S;
+    var cover = new Uint8Array(sw * sh);
+    function mark(x, y){
+      var xa = Math.max(0, Math.floor(x - rx)), xb = Math.min(sw - 1, Math.ceil(x + rx));
+      var ya = Math.max(0, Math.floor(y - ry)), yb = Math.min(sh - 1, Math.ceil(y + ry));
+      for (var yy = ya; yy <= yb; yy++){
+        var dy = (yy - y) / ry;
+        var w2 = 1 - dy * dy;
+        if (w2 <= 0) continue;
+        var half = rx * Math.sqrt(w2);
+        var le = Math.max(0, Math.ceil(x - half)), ri = Math.min(sw - 1, Math.floor(x + half));
+        for (var xx = le; xx <= ri; xx++) cover[yy * sw + xx] = 1;
+      }
+    }
+    for (var si = 0; si < strokes.length; si++){
+      var pts = strokes[si];
+      for (var k = 0; k < pts.length; k++){
+        var px = pts[k][0] * S + pad, py = (pts[k][1] - ink.topF) * S + pad;
+        if (k === 0){ mark(px, py); continue; }
+        var qx = pts[k - 1][0] * S + pad, qy = (pts[k - 1][1] - ink.topF) * S + pad;
+        var segL = Math.sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+        var n = Math.max(1, Math.ceil(segL / 0.5));
+        for (var j = 1; j <= n; j++) mark(qx + (px - qx) * j / n, qy + (py - qy) * j / n);
+      }
+    }
+    var tot = 0, cov = 0;
+    for (var i = 0; i < sw * sh; i++){
+      var a = data[i * 4 + 3];
+      if (a < thr64) continue;
+      tot += a;
+      if (cover[i]) cov += a;
+    }
+    return tot > 0 ? cov / tot : 1;
+  }
+
   function beginWriting(token){
     cancelAnimationFrame(writeRAF);
     clearTimeout(bloomTimer);
@@ -1631,13 +1924,15 @@
 
     // 레이아웃 전 폰트 크기 초기화 후 측정
     bodyEl.style.fontSize = '';
+    bodyEl.innerHTML = '';
     var fullAvail = bodyEl.clientWidth - 2;
     if (fullAvail < 120) fullAvail = 300;
     // 세로 장체 글씨 오른쪽에 펜이 머물 여유를 살짝 둔다 (가로 모드는 종이 오른쪽에 공간이 충분)
     var penRoom = isLandscapePhone() ? 0 : 18;
     var avail = fullAvail - penRoom;
     var fit = fitLines(raw, avail);
-    bodyEl.style.fontSize = fit.fs + 'px';
+    var fs = fit.fs;
+    bodyEl.style.fontSize = fs + 'px';
 
     // 받는 사람 줄이 너무 길면 글자 크기를 줄여 종이 안에 맞춘다
     var headEl = $('paperHead');
@@ -1647,82 +1942,200 @@
     while (headFs > 15 && measureTallWidth('TO. ' + state.to, headFs) > headAvail) headFs--;
     headEl.style.fontSize = headFs + 'px';
 
-    bodyEl.innerHTML = '';
+    var lines = fit.lines;
+    var W = Math.max(120, bodyEl.clientWidth);
+    var lh = fs * 1.64;
+    var H = Math.ceil(lines.length * lh) + 4;
+    var DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
-    var items = [];
-    fit.lines.forEach(function(text){
-      var line = document.createElement('div'); line.className = 'body-line';
-      var clip = document.createElement('span'); clip.className = 'clip';
-      var txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = text;
-      clip.appendChild(txt); line.appendChild(clip); bodyEl.appendChild(line);
-      items.push({ clip: clip, txt: txt, text: text });
-    });
+    // 기준선: CSS .body-line(1.64em) 안에서 폰트 박스가 수직 가운데 오는 위치 (세로 장체 ×TALL_Y)
+    measureCtx.font = fs + 'px ' + FONT_STACK;
+    var mm = measureCtx.measureText('한글');
+    var fAsc = mm.fontBoundingBoxAscent || fs * 0.79;
+    var fDesc = mm.fontBoundingBoxDescent || fs * 0.21;
+    var baselineF = (lh - (fAsc + fDesc)) / 2 + fAsc;
+    var topF = -0.90 * fs, botF = 0.28 * fs;
 
-    // 측정: 먼저 자연 폭과 글자별 경계 좌표를 읽고 0으로 되돌린다
-    void bodyEl.offsetWidth;
-    var pr = paperEl.getBoundingClientRect();
-    items.forEach(function(it){
-      var tr = it.txt.getBoundingClientRect();
-      it.width = tr.width;
-      it.left = tr.left - pr.left;
-      it.top = tr.top - pr.top;
-      it.h = tr.height;
-      it.edges = measureCharEdges(it, tr);
-      it.clip.style.width = '0px';
-      it._w = 0;
-      it._mask = 'on';
-    });
+    // 본문 캔버스 (화면 표시용)
+    var canvas = document.createElement('canvas');
+    canvas.className = 'body-canvas';
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.height = H + 'px';
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', lines.join(' '));
+    bodyEl.appendChild(canvas);
+    void bodyEl.offsetHeight;
+    if ($('toast').classList.contains('on')) placeToast();   // 본문 높이가 바뀌면 떠 있는 토스트 위치도 다시 맞춘다
+    var bctx = canvas.getContext('2d');
 
-    // 평균 글자 폭 — 글자 하나 쓰는 시간을 실제 글자 폭에 비례시킨다
-    var wSum = 0, wCnt = 0;
-    items.forEach(function(it){
-      for (var i = 0; i < it.text.length; i++){
-        if (/\s/.test(it.text.charAt(i))) continue;
-        var w = it.edges[i + 1] - it.edges[i];
-        if (w > 0.5) { wSum += w; wCnt++; }
+    function mkCv(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+    var commitCv = mkCv(canvas.width, canvas.height);
+    var commitCtx = commitCv.getContext('2d');
+
+    // 줄마다 글자 배치 (앞 글자들 누적 폭 = 실제 셰이핑 위치)
+    var glyphs = [], rows = [], maxAdv = 8, sumW = 0, cntW = 0;
+    for (var li = 0; li < lines.length; li++){
+      var text = lines[li], row = [], prefix = '';
+      for (var ci = 0; ci < text.length; ci++){
+        var ch = text.charAt(ci);
+        var xF = measureTextWidth(prefix, fs);
+        prefix += ch;
+        var xN = measureTextWidth(prefix, fs);
+        var wF = xN - xF;
+        var code = ch.charCodeAt(0);
+        if (/\s/.test(ch) || (code >= 0xD800 && code <= 0xDFFF)){
+          row.push({ space: true, xF: xF, wF: wF, li: li, ci: ci });
+          continue;
+        }
+        if (wF < 0.8) wF = 0.8;
+        var g = { ch: ch, xF: xF, wF: wF, li: li, ci: ci, committed: false };
+        row.push(g); glyphs.push(g);
+        maxAdv = Math.max(maxAdv, wF);
+        sumW += wF * TALL_X; cntW++;
       }
-    });
-    var avgW = wCnt ? wSum / wCnt : 18;
+      rows.push(row);
+    }
+    var avgW = cntW ? sumW / cntW : 18;
 
-    // 타임라인: 글자를 하나씩 타고 흐르며 → 공백은 잠깐 → 문장부호는 짧은 호흡 → 줄바꿈은 직선 이동
-    var BASE_GLYPH = 382;    // 평균 폭 글자 하나 쓰는 시간(ms) — 응원 기본 문구 전체 약 32초 (기존 226ms/19.45초의 약 1.65배)
+    var scanner = createInkScanner(fs, topF, botF);
+    var info = { fs: fs, topF: topF, botF: botF, scanner: scanner };
+    var BRUSH = clamp(fs * 0.23, 4.0, 5.6);
+
+    var padPx = 2;
+    var bufW = Math.ceil(maxAdv * TALL_X * DPR) + padPx * 2 + 2;
+    var bufH = Math.ceil((botF - topF) * TALL_Y * DPR) + 2;
+    var glyphCv = mkCv(bufW, bufH), gfx = glyphCv.getContext('2d');
+    var maskCv = mkCv(bufW, bufH), mfx = maskCv.getContext('2d');
+    var workCv = mkCv(bufW, bufH), wfx = workCv.getContext('2d');
+
+    glyphs.forEach(function(g){
+      var plan = planGlyphStrokes(g.ch, g.wF, info);
+      g.oxCss = g.xF * TALL_X;                 // 글자 원점 (캔버스 CSS px, 줄은 x=0에서 시작)
+      g.lineTop = g.li * lh;
+      g.strokes = [];
+      for (var i = 0; i < plan.strokes.length; i++){
+        var rp = plan.strokes[i], pts = [], cum = [0], L = 0;
+        for (var k = 0; k < rp.length; k++){
+          var cxp = g.oxCss + rp[k][0] * TALL_X;
+          var cyp = g.lineTop + (baselineF + rp[k][1]) * TALL_Y;
+          pts.push([cxp, cyp]);
+          if (k > 0){
+            var ddx = pts[k][0] - pts[k - 1][0], ddy = pts[k][1] - pts[k - 1][1];
+            L += Math.sqrt(ddx * ddx + ddy * ddy);
+            cum.push(L);
+          }
+        }
+        g.strokes.push({ pts: pts, cum: cum, len: Math.max(L, 0.01) });
+      }
+      if (!g.strokes.length){
+        var bx = g.oxCss, by = g.lineTop + baselineF * TALL_Y;
+        var w0 = Math.max(2, g.wF * TALL_X);
+        g.strokes.push({ pts: [[bx, by], [bx + w0, by]], cum: [0, w0], len: w0 });
+      }
+      g.cover = coverageOf(plan.ink, plan.strokes, fs, BRUSH);
+      g.lenAll = 0;
+      for (var ls = 0; ls < g.strokes.length; ls++) g.lenAll += g.strokes[ls].len;
+      g.gwPx = Math.ceil(g.wF * TALL_X * DPR) + padPx * 2;
+      g.ghPx = bufH - 2;
+      g.boxX = Math.round(g.oxCss * DPR) - padPx;
+      g.boxY = Math.round((g.lineTop + (baselineF + topF) * TALL_Y) * DPR);
+    });
+
+    // 글자마다 획 길이(복잡도)를 반영해 시간을 배분한다 (전체 합은 그대로)
+    var avgLenAll = 1;
+    (function(){ var t = 0; glyphs.forEach(function(g){ t += g.lenAll || 0; }); avgLenAll = glyphs.length ? Math.max(0.5, t / glyphs.length) : 1; })();
+
+    // 타임라인: 초성→중성→종성 획을 차례로 → 공백은 잠깐 → 문장부호는 짧은 호흡 → 줄바꿈은 이동
+    var BASE_GLYPH = 382;    // 평균 폭 글자 하나 쓰는 시간(ms) — 응원 기본 문구 전체 약 32초
     var SPACE_MS = 138;
     var PAUSE = { ',': 370, '.': 460, '!': 440, '?': 440, ':': 390, ';': 390, '…': 360, '—': 400, '·': 350 };
     var LIFT_MS = 580;
     var ENTER_MS = 480;
 
+    function buildGlyphTiming(g, dur){
+      var st = g.strokes, n = st.length;
+      var totalLen = 0, avgL = 0;
+      for (var i = 0; i < n; i++) totalLen += st[i].len;
+      avgL = n ? totalLen / n : 1;
+      if (avgL < 0.6) avgL = 0.6;
+      var gapW = 0.30 * avgL;
+      var Wt = 0;
+      for (var i2 = 0; i2 < n; i2++) Wt += Math.max(st[i2].len, 0.22 * avgL);
+      Wt += gapW * Math.max(0, n - 1);
+      if (Wt < 0.001) Wt = 1;
+      var unit = dur / Wt, t = 0;
+      g.phases = [];
+      for (var i3 = 0; i3 < n; i3++){
+        if (i3 > 0) t += gapW * unit;
+        var sd = Math.max(st[i3].len, 0.22 * avgL) * unit;
+        g.phases.push({ i: i3, t0: t, t1: t + sd });
+        t += sd;
+      }
+      g.dur = dur;
+    }
+
     var segs = [];
     var tAcc = 0;
-    segs.push({ type: 'enter', li: 0, i: 0, start: 0, dur: ENTER_MS });
+    var firstG = glyphs[0];
+    var fpt = firstG ? firstG.strokes[0].pts[0] : [0, 0];
+    segs.push({ type: 'enter', li: 0, i: 0, start: 0, dur: ENTER_MS, toPt: fpt });
     tAcc = ENTER_MS;
 
-    items.forEach(function(it, li){
-      var text = it.text, n = text.length;
-      for (var i = 0; i < n; i++){
-        var ch = text.charAt(i);
-        var x0 = it.edges[i], x1 = it.edges[i + 1];
-        var w = x1 - x0;
-        if (/\s/.test(ch)){
-          segs.push({ type: 'space', li: li, i: i, x0: x0, x1: x1, start: tAcc, dur: SPACE_MS });
+    for (var rli = 0; rli < rows.length; rli++){
+      var row2 = rows[rli];
+      for (var rci = 0; rci < row2.length; rci++){
+        var item = row2[rci];
+        if (item.space){
+          segs.push({ type: 'space', li: rli, i: rci, start: tAcc, dur: SPACE_MS });
           tAcc += SPACE_MS;
-        } else {
-          var dur = BASE_GLYPH * clamp(w / avgW, 0.70, 1.35);
-          if (PAUSE[ch] !== undefined) dur *= 0.85;
-          segs.push({ type: 'glyph', li: li, i: i, ch: ch, x0: x0, x1: x1, start: tAcc, dur: dur });
-          tAcc += dur;
-          if (PAUSE[ch] !== undefined){
-            segs.push({ type: 'pause', li: li, i: i, ch: ch, x0: x1, x1: x1, start: tAcc, dur: PAUSE[ch] });
-            tAcc += PAUSE[ch];
-          }
+          continue;
+        }
+        var dur = BASE_GLYPH * clamp(0.58 * ((item.wF * TALL_X) / avgW) + 0.42 * ((item.lenAll || avgLenAll) / avgLenAll), 0.74, 1.45);
+        if (PAUSE[item.ch] !== undefined) dur *= 0.85;
+        buildGlyphTiming(item, dur);
+        segs.push({ type: 'glyph', li: rli, i: rci, ch: item.ch, start: tAcc, dur: dur, g: item });
+        tAcc += dur;
+        if (PAUSE[item.ch] !== undefined){
+          segs.push({ type: 'pause', li: rli, i: rci, ch: item.ch, start: tAcc, dur: PAUSE[item.ch] });
+          tAcc += PAUSE[item.ch];
         }
       }
-      if (li < items.length - 1){
-        segs.push({ type: 'lift', li: li, fromLi: li, toLi: li + 1, start: tAcc, dur: LIFT_MS });
+      if (rli < rows.length - 1){
+        segs.push({ type: 'lift', li: rli, fromLi: rli, toLi: rli + 1, start: tAcc, dur: LIFT_MS });
         tAcc += LIFT_MS;
       }
-    });
+    }
 
-    writeItems = items;
+    // 이동 구간(space/lift/enter)의 시작·끝 점 연결
+    function endPointOf(g){ var s0 = g.strokes[g.strokes.length - 1]; return s0.pts[s0.pts.length - 1]; }
+    function startPointOf(g){ return g.strokes[0].pts[0]; }
+    for (var si = 0; si < segs.length; si++){
+      var sg = segs[si];
+      if (sg.type === 'glyph' || sg.type === 'pause') continue;
+      var pg = -1, ng = -1;
+      for (var a = si - 1; a >= 0; a--){ if (segs[a].type === 'glyph'){ pg = a; break; } }
+      for (var b = si + 1; b < segs.length; b++){ if (segs[b].type === 'glyph'){ ng = b; break; } }
+      if (sg.type === 'enter'){
+        sg.toPt = ng >= 0 ? startPointOf(segs[ng].g) : [0, 0];
+      } else {
+        sg.fromPt = pg >= 0 ? endPointOf(segs[pg].g) : (ng >= 0 ? startPointOf(segs[ng].g) : [0, 0]);
+        sg.toPt = ng >= 0 ? startPointOf(segs[ng].g) : sg.fromPt;
+      }
+    }
+    for (var pz = 0; pz < segs.length; pz++){
+      if (segs[pz].type !== 'pause') continue;
+      for (var a2 = pz - 1; a2 >= 0; a2--){ if (segs[a2].type === 'glyph'){ segs[pz].fromPt = endPointOf(segs[a2].g); break; } }
+      if (!segs[pz].fromPt) segs[pz].fromPt = [0, 0];
+    }
+
+    wstate = {
+      canvas: canvas, bctx: bctx, commitCv: commitCv, commitCtx: commitCtx,
+      glyphCv: glyphCv, gfx: gfx, maskCv: maskCv, mfx: mfx, workCv: workCv, wfx: wfx,
+      DPR: DPR, fs: fs, lh: lh, W: W, H: H, baselineF: baselineF, topF: topF, botF: botF,
+      bufW: bufW, bufH: bufH, padPx: padPx, BRUSH: BRUSH, glyphs: glyphs, rows: rows, lines: lines
+    };
+
     writeSegs = segs;
     writeTotal = tAcc;
     writeT0 = performance.now();
@@ -1735,93 +2148,193 @@
     syncArtUI();
     drawArt(0, performance.now());
 
-    var baseTilt = penTilt();
     var sc = penScale();
+    var baseTilt = penTilt();
     var segIdx = 0;
+    var curGlyph = null;
+    var preparedGlyph = null;
+    var inkState = { lastStroke: -1, lastD: 0 };
 
-    // 시작 위치(첫 글자 왼쪽, 기준선 위)로 미리 옮겨 둔다 — 기울기는 처음부터 끝까지 고정
-    var firstIt = items[0];
-    var firstY = firstIt.top + firstIt.h * BASE_Y;
-    placePen(firstIt.left, firstY, baseTilt, sc);
+    function pointOnStroke(s, d){
+      if (d <= 0) return s.pts[0];
+      if (d >= s.len) return s.pts[s.pts.length - 1];
+      var cum = s.cum;
+      for (var i = 1; i < cum.length; i++){
+        if (d <= cum[i]){
+          var segL = cum[i] - cum[i - 1];
+          var f = segL > 0.0001 ? (d - cum[i - 1]) / segL : 0;
+          return [s.pts[i - 1][0] + (s.pts[i][0] - s.pts[i - 1][0]) * f, s.pts[i - 1][1] + (s.pts[i][1] - s.pts[i - 1][1]) * f];
+        }
+      }
+      return s.pts[s.pts.length - 1];
+    }
+
+    function drawStrokeRange(g, s, from, to){
+      var m2 = wstate.mfx, D = wstate.DPR;
+      m2.save();
+      m2.setTransform(D, 0, 0, D, -g.boxX, -g.boxY);
+      m2.lineCap = 'round';
+      m2.lineJoin = 'round';
+      m2.strokeStyle = '#000';
+      m2.fillStyle = '#000';
+      m2.lineWidth = wstate.BRUSH;
+      if (from <= 0.0001){
+        var p0 = s.pts[0];
+        m2.beginPath(); m2.moveTo(p0[0] + 0.02, p0[1]); m2.lineTo(p0[0], p0[1]); m2.stroke();
+      }
+      if (to > from + 0.001){
+        var st0 = pointOnStroke(s, from), en0 = pointOnStroke(s, to);
+        m2.beginPath(); m2.moveTo(st0[0], st0[1]);
+        for (var k = 1; k < s.cum.length - 1; k++){
+          if (s.cum[k] > from && s.cum[k] < to) m2.lineTo(s.pts[k][0], s.pts[k][1]);
+        }
+        m2.lineTo(en0[0], en0[1]);
+        m2.stroke();
+      }
+      m2.restore();
+    }
+
+    function compositeWork(g){
+      var w2 = wstate.wfx;
+      w2.setTransform(1, 0, 0, 1, 0, 0);
+      w2.globalCompositeOperation = 'source-over';
+      w2.clearRect(0, 0, g.gwPx, g.ghPx);
+      w2.drawImage(wstate.glyphCv, 0, 0, g.gwPx, g.ghPx, 0, 0, g.gwPx, g.ghPx);
+      w2.globalCompositeOperation = 'destination-in';
+      w2.drawImage(wstate.maskCv, 0, 0, g.gwPx, g.ghPx, 0, 0, g.gwPx, g.ghPx);
+      w2.globalCompositeOperation = 'source-over';
+    }
+
+    function drawDisplay(g){
+      var bc = wstate.bctx, cv = wstate.canvas;
+      bc.setTransform(1, 0, 0, 1, 0, 0);
+      bc.clearRect(0, 0, cv.width, cv.height);
+      bc.drawImage(wstate.commitCv, 0, 0);
+      if (g) bc.drawImage(wstate.workCv, 0, 0, g.gwPx, g.ghPx, g.boxX, g.boxY, g.gwPx, g.ghPx);
+    }
+
+    function prepareGlyph(g){
+      var D = wstate.DPR;
+      gfx.setTransform(1, 0, 0, 1, 0, 0);
+      gfx.clearRect(0, 0, wstate.bufW, wstate.bufH);
+      gfx.setTransform(TALL_X * D, 0, 0, TALL_Y * D, wstate.padPx, (-wstate.topF) * TALL_Y * D);
+      gfx.font = wstate.fs + 'px ' + FONT_STACK;
+      gfx.textBaseline = 'alphabetic';
+      gfx.fillStyle = INK_COLOR;
+      gfx.fillText(g.ch, 0, 0);
+      gfx.setTransform(1, 0, 0, 1, 0, 0);
+      mfx.setTransform(1, 0, 0, 1, 0, 0);
+      mfx.clearRect(0, 0, wstate.bufW, wstate.bufH);
+      inkState = { lastStroke: -1, lastD: 0 };
+      preparedGlyph = g;
+      compositeWork(g);
+      drawDisplay(g);
+    }
+
+    function commitGlyph(g){
+      if (!g || g.committed) return;
+      var cc = wstate.commitCtx, D = wstate.DPR;
+      if (preparedGlyph === g){
+        cc.setTransform(1, 0, 0, 1, 0, 0);
+        cc.drawImage(wstate.glyphCv, 0, 0, g.gwPx, g.ghPx, g.boxX, g.boxY, g.gwPx, g.ghPx);
+        preparedGlyph = null;
+      } else {
+        // 준비되지 않은 글자(건너뛰기·시크 등)는 완성 글자 그대로 커밋
+        cc.save();
+        cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, g.oxCss * D, (g.lineTop + wstate.baselineF * TALL_Y) * D);
+        cc.font = wstate.fs + 'px ' + FONT_STACK;
+        cc.textBaseline = 'alphabetic';
+        cc.fillStyle = INK_COLOR;
+        cc.fillText(g.ch, 0, 0);
+        cc.restore();
+      }
+      g.committed = true;
+    }
 
     var tick = function(now){
       if (token !== writeToken || phase !== 'writing') return;
-      var t = now - writeT0;
+      var t = (writeHoldMs !== null) ? writeHoldMs : (now - writeT0);
       if (t >= writeTotal) { finishWriting(); return; }
 
-      while (segIdx < writeSegs.length - 1 && t >= writeSegs[segIdx + 1].start) segIdx++;
+      while (segIdx < writeSegs.length - 1 && t >= writeSegs[segIdx + 1].start){
+        var prevSeg = writeSegs[segIdx];
+        if (prevSeg.type === 'glyph' && !prevSeg.g.committed) commitGlyph(prevSeg.g);
+        segIdx++;
+      }
       var seg = writeSegs[segIdx];
       var p = clamp((t - seg.start) / seg.dur, 0, 1);
-      var li = seg.li;
-      var it = items[li];
-      var baseY = it.top + it.h * BASE_Y;   // 줄마다 일정한 기준선 — 그 줄을 쓰는 내내 흔들림 없이 고정
-      var rot = baseTilt;                  // 펜 기울기도 쓰는 내내 고정 (직선 필기)
+      var px = 0, py = 0, lifted = false, kind = seg.type, bound = 0;
 
-      var px, py, bound, lifted = false;
-
-      if (seg.type === 'enter'){
-        // 첫 글자 자리에서 기준선 위에 펜이 나타난다 (수평 이동·상하 흔들림·기울기 변화 없음 → clip 경계와 정확히 일치)
-        bound = 0;
-        px = it.left;
-        py = baseY;
-      } else if (seg.type === 'glyph'){
-        // 글자 경계 사이를 기준선 위 직선으로 이동 (상하 워블·회전 흔들림·표류 모두 제거)
-        var eG = 0.5 * p + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * p));
-        bound = seg.x0 + (seg.x1 - seg.x0) * eG;
-        px = it.left + bound;
-        py = baseY;
-      } else if (seg.type === 'space'){
-        // 공백 구간도 기준선 위를 그대로 직선으로 지나간다
-        var eS = 0.5 * p + 0.5 * (0.5 - 0.5 * Math.cos(Math.PI * p));
-        bound = seg.x0 + (seg.x1 - seg.x0) * eS;
-        px = it.left + bound;
-        py = baseY;
-      } else if (seg.type === 'pause'){
-        // 문장부호 뒤 호흡: 펜촉이 기준선 위 같은 자리에 머문다
-        bound = seg.x0;
-        px = it.left + bound;
-        py = baseY;
-      } else { // lift — 줄바꿈: 다음 줄 시작점까지 포물선 없이 곧은 직선으로 절도 있게 이동
-        var fromIt = items[seg.fromLi], toIt = items[seg.toLi];
-        var eL = p * p * (3 - 2 * p);
-        var x1 = fromIt.left + fromIt.width;
-        var y1 = fromIt.top + fromIt.h * BASE_Y;
-        var x2 = toIt.left;
-        var y2 = toIt.top + toIt.h * BASE_Y;
-        bound = fromIt.width;
-        px = x1 + (x2 - x1) * eL;
-        py = y1 + (y2 - y1) * eL;
-        lifted = true;
-      }
-
-      // ── 텍스트 리빌: 펜촉 끝 경계와 항상 같은 x (clip은 장체 scaleX로 렌더되므로 폭을 실좌표→레이아웃 좌표로 환산) ──
-      for (var k = 0; k < items.length; k++){
-        var itk = items[k];
-        var w, full = false;
-        if (k < li){ w = itk.width; full = true; }
-        else if (k > li){ w = 0; }
-        else if (seg.type === 'lift'){ w = itk.width; full = true; }
-        else if (bound >= itk.width - 0.05){ w = itk.width; full = true; }
-        else { w = bound; }
-        if (Math.abs(itk._w - w) > 0.03){
-          itk._w = w;
-          itk.clip.style.width = (w > 0 ? (w / TALL_X).toFixed(2) + 'px' : '0px');
+      if (seg.type === 'glyph'){
+        var g = seg.g;
+        if (curGlyph !== g){
+          if (curGlyph) commitGlyph(curGlyph);
+          prepareGlyph(g);
+          curGlyph = g;
         }
-        if (full && itk._mask !== 'off'){
-          itk._mask = 'off';
-          itk.clip.style.webkitMaskImage = 'none'; itk.clip.style.maskImage = 'none';
-        } else if (!full && itk._mask !== 'on'){
-          itk._mask = 'on';
-          itk.clip.style.webkitMaskImage = ''; itk.clip.style.maskImage = '';
+        var lt = t - seg.start;
+        var ph = g.phases, nph = ph.length;
+        var si = -1, d = 0;
+        for (var k = 0; k < nph; k++){
+          if (lt >= ph[k].t0){
+            si = k;
+            if (lt >= ph[k].t1) d = g.strokes[k].len;
+            else {
+              var q = (lt - ph[k].t0) / Math.max(1, ph[k].t1 - ph[k].t0);
+              d = g.strokes[k].len * (0.35 * (q * q * (3 - 2 * q)) + 0.65 * q);
+            }
+          } else break;
         }
+        bound = p;
+        if (si < 0){
+          var p0 = g.strokes[0].pts[0]; px = p0[0]; py = p0[1];
+        } else if (si < nph - 1 && lt >= ph[si].t1 && lt < ph[si + 1].t0){
+          // 획과 획 사이: 펜을 살짝 들고 다음 획 시작점으로 짧게 이동
+          var ga = g.strokes[si].pts[g.strokes[si].pts.length - 1];
+          var gb = g.strokes[si + 1].pts[0];
+          var gp = (lt - ph[si].t1) / Math.max(1, ph[si + 1].t0 - ph[si].t1);
+          gp = gp * gp * (3 - 2 * gp);
+          px = ga[0] + (gb[0] - ga[0]) * gp; py = ga[1] + (gb[1] - ga[1]) * gp;
+          lifted = true;
+        } else if (lt >= ph[si].t1){
+          var lastP = g.strokes[si].pts[g.strokes[si].pts.length - 1];
+          px = lastP[0]; py = lastP[1];
+        } else {
+          var sp = pointOnStroke(g.strokes[si], d);
+          px = sp[0]; py = sp[1];
+        }
+        if (si >= 0 && (si > inkState.lastStroke || d > inkState.lastD + 0.05)){
+          for (var s2 = Math.max(0, inkState.lastStroke); s2 <= si; s2++){
+            var s3 = g.strokes[s2];
+            var from = (s2 === inkState.lastStroke) ? inkState.lastD : 0;
+            var to = (s2 === si) ? d : s3.len;
+            if (to > from + 0.001 || s2 > inkState.lastStroke) drawStrokeRange(g, s3, from, to);
+          }
+          inkState.lastStroke = si; inkState.lastD = d;
+          compositeWork(g);
+          drawDisplay(g);
+        }
+      } else if (seg.type === 'enter'){
+        px = seg.toPt[0]; py = seg.toPt[1];
+      } else if (seg.type === 'space' || seg.type === 'lift'){
+        var e = p * p * (3 - 2 * p);
+        if (seg.type === 'space') e = 0.5 * p + 0.5 * e;
+        px = seg.fromPt[0] + (seg.toPt[0] - seg.fromPt[0]) * e;
+        py = seg.fromPt[1] + (seg.toPt[1] - seg.fromPt[1]) * e;
+        lifted = true; bound = p;
+      } else { // pause
+        px = seg.fromPt[0]; py = seg.fromPt[1]; bound = 0;
       }
 
       if (lifted !== writeLifted){
         writeLifted = lifted;
         penEl.classList.toggle('lift', lifted);
       }
-      placePen(px, py, rot, sc);
-      writeProbe = { tipX: px, tipY: py, line: li, ci: (seg.i || 0), kind: seg.type, bound: bound, rot: rot, scale: sc };
+      // 편지지 기준 좌표로 펜 배치
+      var br = wstate.canvas.getBoundingClientRect(), pr = paperEl.getBoundingClientRect();
+      var tipX = br.left - pr.left + px, tipY = br.top - pr.top + py;
+      placePen(tipX, tipY, baseTilt, sc);
+      writeProbe = { tipX: tipX, tipY: tipY, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: baseTilt, scale: sc, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : '') };
 
       $('artProgressBar').style.width = Math.round(clamp(t / writeTotal, 0, 1) * 100) + '%';
       writeRAF = requestAnimationFrame(tick);
@@ -1829,20 +2342,33 @@
     writeRAF = requestAnimationFrame(tick);
   }
 
+  // 최종 상태: 계획된 모든 글자를 실제 서체 그대로 한 번에 렌더 (빠른 건너뛰기·완료 공통)
+  function renderFullBody(){
+    var ws = wstate;
+    if (!ws) return;
+    var cv = ws.canvas, bc = ws.bctx, cc = ws.commitCtx, D = ws.DPR;
+    bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, cv.width, cv.height);
+    cc.setTransform(1, 0, 0, 1, 0, 0); cc.clearRect(0, 0, cv.width, cv.height);
+    for (var li = 0; li < ws.lines.length; li++){
+      cc.save();
+      cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, 0, (li * ws.lh + ws.baselineF * TALL_Y) * D);
+      cc.font = ws.fs + 'px ' + FONT_STACK;
+      cc.textBaseline = 'alphabetic';
+      cc.fillStyle = INK_COLOR;
+      cc.fillText(ws.lines[li], 0, 0);
+      cc.restore();
+    }
+    bc.drawImage(ws.commitCv, 0, 0);
+    ws.glyphs.forEach(function(g){ g.committed = true; });
+  }
+
   function finishWriting(){
     cancelAnimationFrame(writeRAF);
-    writeItems.forEach(function(it){
-      // 폰트 적용 후 실제 글자 폭(장체 scale 반영된 실좌표)으로 다시 맞춘다 (끝 글자가 잘리지 않도록)
-      var realW = it.txt.getBoundingClientRect().width;
-      if (realW > 0) it.width = realW;
-      it.clip.style.width = (realW / TALL_X) + 'px';
-      it.clip.style.webkitMaskImage = 'none';
-      it.clip.style.maskImage = 'none';
-      it._w = realW; it._mask = 'off';
-    });
+    renderFullBody();
+    if ($('toast').classList.contains('on')) placeToast();
     if (penEl) penEl.classList.remove('on', 'lift');
     writeLifted = false;
-    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale };
+    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale, stroke: 0, strokes: 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: '' };
     $('signFrom').classList.add('on');
     $('artProgressBar').style.width = '100%';
     phase = 'ready';
@@ -1908,6 +2434,7 @@
   var baseLayer = null, colorLayer = null;
   var artReady = false, artRAF = 0, bloomT0 = 0, bloomDur = 14000, bloomP = 0;
   var bloomTimer = 0, restTimer = 0;
+  var bloomHoldMs = null;   // 검증용: 지정 시 번짐/꽃비 시간을 해당 ms에 고정 (평소 null)
   var audioEl = $('audioEl');
   var audioUrl = null, audioNameStr = '', audioBlocked = false;
 
@@ -2115,14 +2642,14 @@
     return n;
   }
 
-  /* ══════════════════════ 꽃잎 샤워 오프닝 엔진 (수채화 번짐 직전 2.6~3.2초) ══════════════════════ */
-  var PETAL_MS = 2900;          // 꽃잎 샤워 지속 시간 (2.6~3.2초 범위)
-  var PETAL_LEAD = 0.82;        // 꽃잎이 90%쯤 사라질 때 수채화 번짐이 겹치며 시작
-  var PETAL_COUNT = 112;        // 7색 무지개 꽃잎 수 (90~130장, 7색이 고르게)
-  var petalSprites = null;      // 미리 렌더한 수채화 꽃잎 스프라이트(7색 계열 × 4변형)
+  /* ══════════════════════ 하늘에서 바람 타고 내리는 작은 7색 무지개 꽃비 (수채화 번짐 직전) ══════════════════════ */
+  var PETAL_MS = 3600;          // 꽃비 지속 시간 (3.2~3.8초)
+  var PETAL_LEAD = 0.80;        // 꽃비가 80%쯤 잦아들 때 수채화 번짐이 겹치며 시작
+  var PETAL_COUNT = 220;        // 7색 무지개 꽃잎 수 (180~240장, 7색이 고르게)
+  var petalSprites = null;      // 미리 렌더한 수채화 꽃잎 스프라이트(7색 계열 × 4변형 × 선명/먼느낌)
   var petalSet = null;          // 이번 재생의 꽃잎 낱장 상태
   var petalSeed = 91;
-  var bloomTotal = 14000, bloomLead = 2380, petalU = 0;
+  var bloomTotal = 14000, bloomLead = 2880, petalU = 0;
 
   /* 수채화 톤 7색 무지개: 로즈레드 · 애프리콧오렌지 · 버터골드옐로우 · 세이지에메랄드그린 · 스카이블루 · 인디고블루 · 라벤더바이올렛 */
   var PETAL_PALETTES = [
@@ -2140,11 +2667,13 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
   }
   function petalPath(c, R){
+    // 벚꽃잎처럼 아래는 좁고 위는 살짝 노치진 여린 꽃잎 (세로로 길쭉)
     c.beginPath();
-    c.moveTo(0, -R);
-    c.bezierCurveTo(R * 0.56, -R * 0.72, R * 0.84, -R * 0.02, R * 0.44, R * 0.60);
-    c.bezierCurveTo(R * 0.24, R * 0.92, -R * 0.24, R * 0.92, -R * 0.44, R * 0.60);
-    c.bezierCurveTo(-R * 0.84, -R * 0.02, -R * 0.56, -R * 0.72, 0, -R);
+    c.moveTo(0, R * 0.96);
+    c.bezierCurveTo(R * 0.34, R * 0.72, R * 0.62, R * 0.30, R * 0.56, -R * 0.18);
+    c.bezierCurveTo(R * 0.52, -R * 0.58, R * 0.28, -R * 0.92, 0, -R * 0.80);
+    c.bezierCurveTo(-R * 0.28, -R * 0.92, -R * 0.52, -R * 0.58, -R * 0.56, -R * 0.18);
+    c.bezierCurveTo(-R * 0.62, R * 0.30, -R * 0.34, R * 0.72, 0, R * 0.96);
     c.closePath();
   }
   function buildPetalSprites(){
@@ -2158,65 +2687,93 @@
         var main = pal[v % 2], deep = pal[3 - (v % 2)], light = pal[2 + (v % 2)];
         // 1) 바탕 물빛 번짐: 가운데 밝고 가장자리로 갈수록 진하면서 반투명
         var g = c.createRadialGradient(0, R * 0.16, R * 0.05, 0, 0, R * 1.08);
-        g.addColorStop(0, hexToRgba(light, 0.90));
-        g.addColorStop(0.42, hexToRgba(main, 0.78));
-        g.addColorStop(0.80, hexToRgba(deep, 0.60));
-        g.addColorStop(1, hexToRgba(deep, 0.30));
+        g.addColorStop(0, hexToRgba(light, 0.95));
+        g.addColorStop(0.42, hexToRgba(main, 0.88));
+        g.addColorStop(0.80, hexToRgba(deep, 0.72));
+        g.addColorStop(1, hexToRgba(deep, 0.36));
         c.fillStyle = g;
         petalPath(c, R); c.fill();
         // 2) 안쪽에 한 번 더 맑은 물층을 겹쳐 수채화의 층진 느낌
         c.save();
         c.scale(0.66, 0.70); c.translate(0, R * 0.16);
         var g2 = c.createRadialGradient(0, 0, R * 0.05, 0, 0, R * 0.9);
-        g2.addColorStop(0, hexToRgba(light, 0.55));
+        g2.addColorStop(0, hexToRgba(light, 0.60));
         g2.addColorStop(0.65, hexToRgba(main, 0.30));
         g2.addColorStop(1, hexToRgba(main, 0.0));
         c.fillStyle = g2;
         petalPath(c, R); c.fill();
         c.restore();
         // 3) 가는 꽃잎맥 한 줄
-        c.strokeStyle = hexToRgba(deep, 0.34);
-        c.lineWidth = 1.5; c.lineCap = 'round';
+        c.strokeStyle = hexToRgba(deep, 0.40);
+        c.lineWidth = 2.2; c.lineCap = 'round';
         c.beginPath();
-        c.moveTo(0, R * 0.72);
-        c.quadraticCurveTo(R * 0.10, 0, 0, -R * 0.80);
+        c.moveTo(0, R * 0.78);
+        c.quadraticCurveTo(R * 0.10, 0, 0, -R * 0.70);
         c.stroke();
         // 4) 가장자리 옅은 맺힘
-        c.strokeStyle = hexToRgba(deep, 0.28);
-        c.lineWidth = 1.6;
+        c.strokeStyle = hexToRgba(deep, 0.32);
+        c.lineWidth = 2.0;
         petalPath(c, R * 0.98); c.stroke();
-        arr.push(cv);
+        arr.push(cv);                                  // 선명한(가까운) 꽃잎
+        // 5) 먼 꽃잎은 살짝 흐리고 옅게 (원근감)
+        var fv = document.createElement('canvas'); fv.width = size; fv.height = size;
+        var fc = fv.getContext('2d');
+        try { fc.filter = 'blur(1.8px)'; } catch (e) {}
+        fc.globalAlpha = 0.82;
+        fc.drawImage(cv, 0, 0);
+        arr.push(fv);
       }
     }
     return arr;
   }
   function makePetalShower(seed){
     var rng = mulberry32(seed | 0);
-    var list = [], cx = CW * 0.5, cy = CH * 0.44;
+    var list = [], order = [];
+    for (var o = 0; o < PETAL_COUNT; o++) order.push(o % PETAL_PALETTES.length);
+    for (var sh = order.length - 1; sh > 0; sh--){           // 색을 고르게 섞는다
+      var j = Math.floor(rng() * (sh + 1)), tmp = order[sh]; order[sh] = order[j]; order[j] = tmp;
+    }
     for (var i = 0; i < PETAL_COUNT; i++){
-      var fam = i % PETAL_PALETTES.length;
-      var spr = petalSprites[fam * 4 + Math.floor(rng() * 4)];
-      var ang = rng() * Math.PI * 2;
-      var speed = 250 + rng() * 640;
+      var fam = order[i];
+      var depth = rng();                                      // 0 = 먼 꽃잎, 1 = 가까운 꽃잎
+      var far = depth < 0.45;
+      var v = Math.floor(rng() * 4);
+      var spr = petalSprites[fam * 8 + v * 2 + (far ? 1 : 0)];
+      var fromLeft = rng() < 0.30;
+      var x0, y0;
+      if (fromLeft){
+        x0 = -0.16 * CW + rng() * 0.14 * CW;                 // 왼쪽 위 바깥 (바람이 불어오는 쪽)
+        y0 = -0.10 * CH + rng() * 0.34 * CH;
+      } else {
+        x0 = -0.08 * CW + rng() * 0.88 * CW;                 // 액자 하늘 위쪽 바깥
+        y0 = -0.20 * CH + rng() * 0.17 * CH;
+      }
+      var depthSpeed = 0.68 + depth * 0.52;                   // 먼 꽃잎은 천천히 (원근)
+      var wind = (82 + rng() * 82) * depthSpeed;              // 왼쪽 위 → 오른쪽 아래 산들바람
+      var fall = (84 + rng() * 92) * depthSpeed;              // 하늘에서 천천히 내려앉는다
+      var sz = (7.0 + depth * 8.2) * (0.86 + rng() * 0.30);   // 화면 5~11px 정도의 작은 꽃잎 (캔버스 반지름)
       list.push({
         spr: spr,
-        x0: cx + (rng() - 0.5) * 300, y0: cy + (rng() - 0.5) * 180,
-        vx: Math.cos(ang) * speed * (0.85 + rng() * 0.30),
-        vy: Math.sin(ang) * speed * 0.62 - 70 - rng() * 90,
-        delay: Math.pow(rng(), 1.35) * 0.30,
-        sz: 22 + rng() * 38,
-        rot0: rng() * Math.PI * 2, vr: (rng() - 0.5) * 5.2,
-        fx: 1.4 + rng() * 2.2, fph: rng() * Math.PI * 2, famp: 6 + rng() * 16,
-        flutPh: rng() * Math.PI * 2, flutW: 3.5 + rng() * 4.5,
-        baseA: 0.72 + rng() * 0.24
+        x0: x0, y0: y0,
+        vx: wind, vy: fall,
+        delay: Math.pow(rng(), 1.5) * 0.62,                   // 0~2.2초 시차를 두고(초반에 촘촘히) 흘러 들어온다
+        sz: sz,
+        rot0: rng() * Math.PI * 2,
+        vr: (rng() - 0.5) * 2.1,                              // 아주 느린 회전
+        fx: 0.55 + rng() * 1.05,                              // 좌우 팔랑 흔들림 주기(Hz)
+        fph: rng() * Math.PI * 2,
+        famp: 4.5 + rng() * 10.5,
+        flutPh: rng() * Math.PI * 2,
+        flutW: 0.8 + rng() * 1.7,                             // 팔랑거림(scaleX) 주기
+        baseA: (far ? 0.46 : 0.72) + depth * 0.26
       });
     }
     return list;
   }
   function drawPetals(u, now){
     if (!petalSet || u <= 0 || u >= 1) return;
-    // 후반 0.68→1.0에서 서서히 투명해지며 깨끗이 사라진다
-    var gOut = u < 0.68 ? 1 : Math.max(0, 1 - (u - 0.68) / 0.32);
+    // 후반 0.72→1.0: 서서히 투명해지며 잦아든다 (80% 시점에 수채화 번짐이 시작)
+    var gOut = u < 0.72 ? 1 : Math.max(0, 1 - (u - 0.72) / 0.28);
     gOut = gOut * gOut * (3 - 2 * gOut);
     if (gOut <= 0.002) return;
     var tms = u * PETAL_MS;
@@ -2227,18 +2784,19 @@
       var p = petalSet[i];
       var t = (tms - p.delay * PETAL_MS) / 1000;
       if (t < 0) continue;
-      var aIn = Math.min(1, t / 0.18);
+      var aIn = Math.min(1, t / 0.22);
       var a = p.baseA * aIn * gOut;
       if (a <= 0.012) continue;
-      var k = 1.9;
-      var f = (1 - Math.exp(-k * t)) / k;
-      var x = p.x0 + p.vx * f + Math.sin(t * p.fx * Math.PI + p.fph) * p.famp * Math.min(1, t * 2.5);
-      var y = p.y0 + p.vy * f + 75 * t * t;
-      if (x < -90 || x > CW + 90 || y < -90 || y > CH + 90) continue;
+      var e = 1 - Math.exp(-1.15 * t);
+      var sway = Math.sin(t * p.fx * Math.PI * 2 + p.fph) * p.famp * Math.min(1, 0.25 + t * 1.6);
+      var gust = Math.sin(t * 0.7 + p.fph * 0.5) * 10 * (0.4 + t * 0.6);
+      var x = p.x0 + p.vx * e * 1.18 + sway + gust;
+      var y = p.y0 + p.vy * t + 9 * t * t + Math.sin(t * p.fx * 1.3 * Math.PI * 2 + p.fph) * p.famp * 0.35;
+      if (x < -70 || x > CW + 70 || y < -80 || y > CH + 70) continue;
       var rot = p.rot0 + p.vr * t;
-      var fl = Math.cos(t * p.flutW * 2 + p.flutPh);
-      var sx = (fl < 0 ? -1 : 1) * (0.32 + 0.68 * Math.abs(fl));   // 팔랑거리는 3D 뒤집힘
-      var sc = p.sz / 54 * Math.min(1, 0.55 + t * 2.2);
+      var fl = Math.cos(t * p.flutW * 2 * Math.PI + p.flutPh);
+      var sx = (fl < 0 ? -1 : 1) * (0.34 + 0.66 * Math.abs(fl));   // 팔랑거리는 3D 뒤집힘
+      var sc = p.sz / 54;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(rot);
@@ -2265,7 +2823,7 @@
   function bloomLoop(now){
     if (phase !== 'blooming' && phase !== 'resting') return;
     if (!bloomT0) { artRAF = requestAnimationFrame(bloomLoop); return; }
-    var T = clamp(now - bloomT0, 0, bloomTotal);
+    var T = clamp(bloomHoldMs !== null ? bloomHoldMs : (now - bloomT0), 0, bloomTotal);
     var P = clamp((T - bloomLead) / bloomDur, 0, 1);
     bloomP = P;
     petalU = clamp(T / PETAL_MS, 0, 1);
@@ -2796,9 +3354,14 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
-      setWork: function(id){ return selectWork(id, {}); }
+      setWork: function(id){ return selectWork(id, {}); },
+      getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
+      seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
+      seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
+      holdWrite: function(ms){ writeHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); },
+      holdBloom: function(ms){ bloomHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); }
     };
 
     // 2) 공유 링크(#letter=) — 받는 사람은 ‘순수 감상 모드’(recipient-mode)

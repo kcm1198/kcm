@@ -2929,6 +2929,7 @@
       sketchImg = e.sketch; colorImg = e.color;
       SEEDS = w.seeds;
       buildLayers();
+      ambientEpoch = 0;   // 새 작품의 앰비언트 주기는 처음부터
       artReady = true;
       drawArt(bloomP >= 0.9995 ? 1 : 0, performance.now());
       syncArtUI();
@@ -3036,9 +3037,12 @@
 
         // 마무리: 남은 스케치 위로 전체 컬러가 천천히 스며듦
         if (P > 0.86) {
-          ctx.globalAlpha = clamp((P - 0.86) / 0.14, 0, 1);
+          var ambA = clamp((P - 0.86) / 0.14, 0, 1);
+          ctx.globalAlpha = ambA;
           ctx.drawImage(colorLayer, 0, 0);
           ctx.globalAlpha = 1;
+          // 번짐 꼬리에서 원판의 앰비언트(물안개·윤슬·물결·겨)가 부드럽게 스며들어 완성 액자로 이어진다
+          if (ambA > 0.01) { if (!ambientEpoch) ambientEpoch = bloomT0 || now; gwDrawAmbient(now, ambA); }
         }
       }
     }
@@ -3638,6 +3642,7 @@
     if (audioEl && !audioEl.paused) { try { audioEl.pause(); } catch (e) {} }
     bloomP = 0;
     petalSet = null;
+    ambientEpoch = 0;
     $('artProgressBar').style.width = '0%';
   }
 
@@ -3696,6 +3701,7 @@
       bloomT0 = performance.now();
       bloomP = 0;
       petalU = 0;
+      ambientEpoch = 0;   // 새 번짐과 함께 앰비언트 주기도 리셋
       phase = 'blooming';
       // 자연소리(시냇물·새소리): 꽃잎이 흩날리는 8초 동안 재생, 0.6초 페이드인 → 마지막 2초 페이드아웃 → 8.0초에 깔끔하게 멈춘다
       nature.start(state.work, {
@@ -3790,32 +3796,21 @@
   }
 
   /* ══════════════════════ 완성된 수채화 — 전체화면 라이브 액자 (살아 숨 쉬는 수채화) ══════════════════════
-     · 아주 느린 호흡(미세한 줌·드리프트) + 햇살 빛망울 + 반짝이는 먼지(모트) + 가끔 멀리 지나가는 꽃잎 한 장 */
-  var livingRAF = 0, livingT0 = 0, livingMotes = null, livingPetals = [], livingNextPetal = 0;
+     Grace Watercolor 원판(app-p1-k9x3m7v2)의 앰비언트 모션을 letter 캔버스(960×540)에 1280×720 원좌표 그대로(×0.75) 이식.
+     · 그림 원본은 호흡 줌·드리프트 없이 프레임에 단단히 고정 — 그림 자체는 움직이지 않는다! ("그림 움직임 말고")
+     · p1  : 아침 물안개(8초 한 바퀴 왼→오른쪽 흐름) · 강 표면 잔물결 띠 · 물 위 윤슬 46 · 황금빛 빛먼지 22 · 오른쪽 강가를 도는 정확히 3개의 겨(쭉정이)
+     · p23 : 먼 계곡(황금빛 초원·시냇물) 위로 흐르는 흰 아침 안개 + 시냇물 위 잔잔한 윤슬
+     · p52 : 뜰 안뜰 위로 내려앉는 부드러운 햇살 베일 + 천천히 떠도는 햇살 먼지
+     · 번짐이 끝나가는 꼬리(P 0.86→1)에서 부드럽게 페이드인되고, 완성된 액자에서는 영원히 이어진다. */
+  var livingRAF = 0, livingT0 = 0;
+  var ambientEpoch = 0;         // 번짐 꼬리 → 라이브 액자까지 끊기지 않고 이어지는 앰비언트 시계
+  var GW_W = 1280, GW_H = 720;  // 원판(app-p1)의 1280×720 좌표계 — SC(0.75) 배율로 960×540 캔버스에 그대로 사상
+  var GW_PERIOD = 8.0;          // 원판과 같은 8초 한 바퀴
 
-  function buildLivingMotes(){
-    if (livingMotes) return;
-    var rng = mulberry32(77123);
-    livingMotes = [];
-    for (var i = 0; i < 24; i++){
-      livingMotes.push({
-        x: rng() * CW, y: rng() * CH,
-        r: 4.5 + rng() * 13,
-        vx: (rng() - 0.5) * 9,
-        vy: -(3 + rng() * 10),
-        ph: rng() * Math.PI * 2,
-        tw: 0.25 + rng() * 0.55,
-        warm: rng() < 0.62
-      });
-    }
-  }
   function startLiving(){
     if (phase !== 'complete' || !stageVisible) return;
     cancelAnimationFrame(livingRAF);
-    buildLivingMotes();
     livingT0 = performance.now();
-    livingPetals = [];
-    livingNextPetal = livingT0 + 1400;
     livingRAF = requestAnimationFrame(livingLoop);
   }
   function stopLiving(){
@@ -3827,126 +3822,360 @@
     drawLiving(now);
     livingRAF = requestAnimationFrame(livingLoop);
   }
-  function spawnLivingPetal(now){
-    if (!petalSprites) petalSprites = buildPetalSprites();
-    var count = 1 + (Math.random() < 0.3 ? 1 : 0);
-    for (var i = 0; i < count; i++){
-      var fam = Math.floor(Math.random() * PETAL_PALETTES.length);
-      var v = Math.floor(Math.random() * 4);
-      var far = Math.random() < 0.75;
-      livingPetals.push({
-        spr: petalSprites[fam * 8 + v * 2 + (far ? 1 : 0)],
-        x: -30 - Math.random() * 40,
-        y: CH * (0.08 + Math.random() * 0.34),
-        vx: 46 + Math.random() * 42,
-        vy: 14 + Math.random() * 20,
-        sz: (4.6 + Math.random() * 4.2),
-        rot0: Math.random() * Math.PI * 2,
-        vr: (Math.random() - 0.5) * 0.9,
-        fx: 0.5 + Math.random() * 0.8,
-        fph: Math.random() * Math.PI * 2,
-        famp: 10 + Math.random() * 16,
-        flutW: 0.7 + Math.random() * 1.1,
-        flutPh: Math.random() * Math.PI * 2,
-        t0: now,
-        life: 9000 + Math.random() * 3000,
-        alpha: (far ? 0.34 : 0.5) + Math.random() * 0.12
+
+  /* ── p1: 원판의 정확한 입자들 (1280×720 좌표 — 원판과 동일한 값) ── */
+  // 7. 물 위 윤슬(햇빛 반짝임) 46개
+  var gwSparkles = (function(){
+    var arr = [];
+    for (var i = 0; i < 46; i++) arr.push({ x: 390 + ((i * 97) % 720), y: 460 + ((i * 53) % 235), p: i * 1.37, f: 2 + (i % 3), s: 3 + (i % 4) });
+    return arr;
+  })();
+  // 8. 왼→오른쪽으로 흐르는 황금빛 빛먼지 22개
+  var gwMotes = (function(){
+    var arr = [];
+    for (var i = 0; i < 22; i++) arr.push({ x0: (i * 0.047 + 0.03) % 1, y0: (i * 0.083 + 0.05) % 0.85, r: 1.8 + (i % 3) * 0.9, vx: 1 + (i % 2), p: i * 0.9 });
+    return arr;
+  })();
+  // 9. 오른쪽 강가·나무 아래를 도는 정확히 3개의 겨(쭉정이) — 원판과 동일한 궤도·위상·길이·크기
+  var gwChaff3 = [
+    { rx: 46, ry: 22, phase: 0.0, len: 22, size: 1.05 },
+    { rx: 64, ry: 28, phase: (Math.PI * 2) / 3, len: 19, size: 0.96 },
+    { rx: 32, ry: 16, phase: (Math.PI * 4) / 3, len: 16, size: 0.9 }
+  ];
+
+  // p23 시냇물을 따라 놓은 잔잔한 윤슬 (1280×720) — 상류(846,337)→중류(1244,482)→앞 못(1018~1253, 551~700) 물길 위
+  var gwSparkPts23 = [
+    [846, 337, 2.6], [872, 343, 3.0], [902, 350, 2.4], [930, 356, 3.0], [958, 366, 2.6], [982, 382, 2.4],
+    [1008, 398, 3.2], [1040, 412, 2.6], [1072, 420, 3.0], [1108, 426, 2.4], [1138, 440, 3.0], [1164, 452, 2.6],
+    [1192, 462, 3.2], [1218, 473, 2.4], [1244, 482, 2.8],
+    [1018, 431, 2.6], [1038, 452, 2.4], [1062, 466, 3.0], [1086, 452, 2.6], [1110, 467, 3.2], [1156, 476, 2.4],
+    [1190, 489, 2.8], [1138, 502, 2.4], [1092, 498, 3.0], [1040, 480, 2.6],
+    [1018, 551, 2.8], [1032, 569, 2.4], [1054, 588, 3.0], [1068, 570, 2.6], [1098, 586, 2.4], [1130, 596, 3.2],
+    [1164, 610, 2.6], [1200, 622, 3.0], [1236, 609, 2.4], [1253, 640, 2.8], [1218, 658, 2.4], [1182, 684, 3.0],
+    [1174, 668, 2.6], [1120, 658, 3.2], [1106, 690, 2.4], [1084, 640, 2.8], [1058, 604, 2.4], [1208, 700, 2.6]
+  ];
+  var gwSparklesP23 = (function(){
+    var arr = [];
+    for (var i = 0; i < gwSparkPts23.length; i++) {
+      var p = gwSparkPts23[i];
+      arr.push({ x: p[0], y: p[1], s: p[2], p: i * 1.37, f: 2 + (i % 3) });
+    }
+    return arr;
+  })();
+
+  // p52 뜰 위를 천천히 떠도는 햇살 먼지 22개 (1280×720) — 고정 시드로 매번 같은 결
+  var gwDustP52 = (function(){
+    var rng = mulberry32(52221);
+    var arr = [];
+    for (var i = 0; i < 22; i++){
+      arr.push({
+        x0: 150 + rng() * 980,
+        y0: 120 + rng() * 470,
+        r: 1.7 + rng() * 2.3,
+        vx: 3 + rng() * 8,       // 아주 천천히 왼→오른쪽으로 흐름
+        vy: -(1.5 + rng() * 3.5),
+        p: rng() * Math.PI * 2,
+        f: 1 + Math.floor(rng() * 3),
+        amp: 10 + rng() * 14
       });
     }
+    return arr;
+  })();
+
+  // 가장자리에서 부드럽게 0↔1 로 여닫는 페이드 (순환 경계에서 안개가 툭 튀지 않도록)
+  function gwEdgeFade(x, a0, b0, a1, b1){
+    var f = 1;
+    if (x < a0 + b0) f = Math.min(f, Math.max(0, (x - a0) / b0));
+    if (x > a1 - b1) f = Math.min(f, Math.max(0, (a1 - x) / b1));
+    return f;
   }
-  function drawLivingPetals(now){
-    if (!livingPetals.length) return;
+
+  // 현실적인 겨(쭉정이) 한 가닥 — 원판의 drawChaffWisp 그대로
+  function gwDrawChaffWisp(g, x, y, angle, len, alpha, scale){
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.scale(scale, scale);
+    g.globalAlpha = alpha;
+
+    // Soft pale-gold body curved like real wheat chaff
+    g.beginPath();
+    g.moveTo(-len * 0.55, 1.5);
+    g.quadraticCurveTo(0, -len * 0.32, len * 0.6, -1.2);
+    g.quadraticCurveTo(0, -len * 0.06, -len * 0.55, 1.5);
+    g.closePath();
+
+    var grad = g.createLinearGradient(-len * 0.6, 0, len * 0.6, 0);
+    grad.addColorStop(0, 'rgba(255, 250, 224, 0.35)');
+    grad.addColorStop(0.5, 'rgba(255, 248, 214, 0.96)');
+    grad.addColorStop(1, 'rgba(232, 206, 138, 0.72)');
+    g.fillStyle = grad;
+    g.fill();
+
+    // Crisp sunlit spine highlight
+    g.beginPath();
+    g.moveTo(-len * 0.45, 0.8);
+    g.quadraticCurveTo(0, -len * 0.22, len * 0.48, -1.0);
+    g.strokeStyle = 'rgba(255,255,240,0.85)';
+    g.lineWidth = 1.05;
+    g.stroke();
+
+    g.restore();
+  }
+
+  /* ── p1: 원판의 살아 있는 수채화 (1280×720 원좌표 × SC) ── */
+  function gwAmbientP1(now, alpha){
+    var tSec = Math.max(0, (now - ambientEpoch) / 1000);
+    var t = (tSec % GW_PERIOD) / GW_PERIOD;
+    var ang = t * Math.PI * 2;
+
+    // 5. 강 표면의 잔물결 — 가로 물결 띠를 아주 미세하게 좌우로 민다 (원판과 동일, y=480~720)
     ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
-    for (var i = livingPetals.length - 1; i >= 0; i--){
-      var p = livingPetals[i];
-      var age = (now - p.t0) / 1000;
-      if (age > p.life / 1000 || p.x > CW + 60 || p.y > CH + 60) { livingPetals.splice(i, 1); continue; }
-      var fadeIn = Math.min(1, age / 1.4);
-      var fadeOut = Math.min(1, (p.life / 1000 - age) / 2.2);
-      var a = p.alpha * Math.min(fadeIn, fadeOut);
-      if (a <= 0.01) continue;
-      var x = p.x + p.vx * age + Math.sin(age * p.fx * Math.PI * 2 + p.fph) * p.famp;
-      var y = p.y + p.vy * age + Math.sin(age * 0.7 + p.fph) * 7;
-      var rot = p.rot0 + p.vr * age;
-      var fl = Math.cos(age * p.flutW * 2 * Math.PI + p.flutPh);
-      var sx = (fl < 0 ? -1 : 1) * (0.4 + 0.6 * Math.abs(fl));
-      var sc = p.sz / 54;
+    ctx.globalAlpha = alpha;
+    for (var sy = 480; sy < GW_H; sy += 6) {
+      var strength = Math.min(1, (sy - 480) / 180);
+      var dx = Math.sin(sy * 0.09 - ang * 2) * (1.8 * strength);
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.scale(sc * sx, sc);
-      ctx.globalAlpha = a;
-      ctx.drawImage(p.spr, -64, -64);
+      ctx.beginPath();
+      ctx.rect(280, sy, GW_W - 280, 6);
+      ctx.clip();
+      ctx.drawImage(colorLayer, 280 * SC, sy * SC, (GW_W - 280) * SC, 6 * SC, 280 + dx, sy, GW_W - 280, 6);
       ctx.restore();
     }
     ctx.restore();
-    ctx.globalAlpha = 1;
+
+    // 6. 아침 물안개 — 8초에 한 바퀴, 왼쪽에서 오른쪽으로 우르르 흘러간다 (원판과 동일한 수식·색)
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    var mistDrift = (t * GW_W * 0.25) % 420;
+    for (var k = -1; k <= 3; k++) {
+      var mx = 460 + k * 340 + mistDrift;
+      var my = 365 + Math.sin(ang + k * 1.4) * 10;
+      var mg = ctx.createRadialGradient(mx, my, 12, mx, my, 190);
+      mg.addColorStop(0, 'rgba(252, 246, 228, ' + (0.14 * alpha).toFixed(3) + ')');
+      mg.addColorStop(0.55, 'rgba(248, 242, 222, ' + (0.07 * alpha).toFixed(3) + ')');
+      mg.addColorStop(1, 'rgba(248, 242, 222, 0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(mx - 200, my - 120, 400, 240);
+    }
+    ctx.restore();
+
+    // 7. 물 위 윤슬
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < gwSparkles.length; i++) {
+      var sp = gwSparkles[i];
+      var tw = Math.pow(Math.max(0, Math.sin(ang * sp.f + sp.p)), 3);
+      if (tw < 0.06) continue;
+      var grad = ctx.createRadialGradient(sp.x, sp.y, 0.5, sp.x, sp.y, sp.s * 2.6);
+      grad.addColorStop(0, 'rgba(255, 250, 215, ' + (tw * 0.72 * alpha).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(255, 240, 185, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, sp.s * 2.6, sp.s * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 8. 왼→오른쪽으로 흐르는 황금빛 빛먼지 22개
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    for (var j = 0; j < gwMotes.length; j++) {
+      var m = gwMotes[j];
+      var px = ((m.x0 + m.vx * t + 0.015 * Math.sin(ang + m.p)) % 1) * GW_W;
+      var py = ((m.y0 + 0.025 * Math.cos(ang * 2 + m.p)) % 0.92) * GW_H;
+      var vis = (0.4 + 0.6 * Math.sin(ang * 2 + m.p)) * 0.55;
+      if (vis < 0.05) continue;
+      var g = ctx.createRadialGradient(px, py, 0.2, px, py, m.r * 2.4);
+      g.addColorStop(0, 'rgba(255, 244, 196, ' + (vis * alpha).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255, 232, 160, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, m.r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 9. 오른쪽 강가·나무 아래를 도는 정확히 3개의 겨(쭉정이) — 안개와 같은 8초 속도(한 바퀴/8초)
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    var cx = 1112, cy = 412;
+    // 소용돌이 바람 기운 (원판과 동일)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = 'rgba(255, 248, 218, ' + (0.14 * alpha).toFixed(3) + ')';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (var q = 0; q <= 26; q++) {
+      var a = ang + q * 0.22;
+      var rr = 14 + q * 2.0;
+      var qx = Math.cos(a) * rr * 1.15;
+      var qy = Math.sin(a) * rr * 0.45;
+      if (q === 0) ctx.moveTo(qx, qy);
+      else ctx.lineTo(qx, qy);
+    }
+    ctx.stroke();
+    ctx.restore();
+    for (var w = 0; w < gwChaff3.length; w++) {
+      var cf = gwChaff3[w];
+      var theta = ang + cf.phase;
+      var wx = cx + Math.cos(theta) * cf.rx;
+      var wy = cy + Math.sin(theta) * cf.ry + Math.sin(ang * 2 + cf.phase) * 7;
+      var tangent = theta + Math.PI * 0.5 + Math.sin(ang * 3 + cf.phase) * 0.25;
+      var depth = (0.72 + 0.28 * Math.sin(theta)) * alpha;
+      gwDrawChaffWisp(ctx, wx, wy, tangent, cf.len, depth, cf.size);
+    }
+    ctx.restore();
   }
+
+  /* ── p23: 먼 계곡 위로 흐르는 흰 아침 안개 + 시냇물 위 잔잔한 윤슬 ── */
+  function gwAmbientP23(now, alpha){
+    var tSec = Math.max(0, (now - ambientEpoch) / 1000);
+    var t = (tSec % GW_PERIOD) / GW_PERIOD;
+    var ang = t * Math.PI * 2;
+
+    // 아침 안개 — 먼 초원 언덕과 시냇물 굽이(y 243~332)를 따라 왼→오른쪽으로 천천히 흐른다
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    var mistDrift = t * 300;
+    var layers = [
+      { y: 262, r: 185, a: 0.150, ph: 0.0, amp: 11, k0: 0,   sx: 1.35 },
+      { y: 304, r: 160, a: 0.120, ph: 1.3, amp: 8,  k0: 140, sx: 1.0 },
+      { y: 332, r: 145, a: 0.105, ph: 2.6, amp: 7,  k0: 60,  sx: 1.15 },
+      { y: 243, r: 170, a: 0.105, ph: 3.9, amp: 12, k0: 240, sx: 1.0 }
+    ];
+    for (var li = 0; li < layers.length; li++) {
+      var L = layers[li];
+      var ph0 = (L.k0 + mistDrift) % 300;
+      for (var k = 0; k < 7; k++) {
+        var mx = -240 + k * 300 + ph0;
+        var ef = gwEdgeFade(mx, -60, 300, GW_W + 40, 300);
+        if (ef <= 0.01) continue;
+        var my = L.y + Math.sin(ang + k * 1.4 + L.ph) * L.amp;
+        // 목자(중심 인물, x≈480)의 얼굴·옷 위로는 안개를 80% 덜어 내어 인물이 뿌옇게 덮이지 않게 한다
+        var figFade = 1 - 0.8 * Math.exp(-Math.pow((mx - 480) / 95, 2));
+        var a0 = L.a * alpha * ef * figFade;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.scale(L.sx, 0.62);
+        var mg = ctx.createRadialGradient(0, 0, 10, 0, 0, L.r);
+        mg.addColorStop(0, 'rgba(255, 252, 242, ' + a0.toFixed(3) + ')');
+        mg.addColorStop(0.55, 'rgba(250, 246, 234, ' + (a0 * 0.5).toFixed(3) + ')');
+        mg.addColorStop(1, 'rgba(250, 246, 234, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(0, 0, L.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // 시냇물 위 잔잔한 윤슬
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < gwSparklesP23.length; i++) {
+      var sp = gwSparklesP23[i];
+      var tw = Math.pow(Math.max(0, Math.sin(ang * sp.f + sp.p)), 3);
+      if (tw < 0.08) continue;
+      var grad = ctx.createRadialGradient(sp.x, sp.y, 0.4, sp.x, sp.y, sp.s * 2.6);
+      grad.addColorStop(0, 'rgba(255, 250, 215, ' + (tw * 0.62 * alpha).toFixed(3) + ')');
+      grad.addColorStop(1, 'rgba(255, 240, 185, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(sp.x, sp.y, sp.s * 2.6, sp.s * 0.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ── p52: 뜰 안뜰의 부드러운 햇살 베일 + 천천히 떠도는 햇살 먼지 ── */
+  function gwAmbientP52(now, alpha){
+    var tSec = Math.max(0, (now - ambientEpoch) / 1000);
+    var t = (tSec % GW_PERIOD) / GW_PERIOD;
+    var ang = t * Math.PI * 2;
+
+    // 햇살 베일 — 위 하늘에서 뜰 안으로 부드럽게 번지는 따뜻한 빛 (아주 천천히 숨 쉰다)
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'screen';
+    var veils = [
+      { x: 760, y: 120, rx: 340, ry: 150, a: 0.20, ph: 0.0 },
+      { x: 640, y: 300, rx: 300, ry: 150, a: 0.13, ph: 1.6 },
+      { x: 780, y: 520, rx: 340, ry: 140, a: 0.10, ph: 3.2 }
+    ];
+    for (var v = 0; v < veils.length; v++) {
+      var vl = veils[v];
+      var vx = vl.x + Math.sin(ang + vl.ph) * 34;
+      var vy = vl.y + Math.cos(ang + vl.ph * 1.3) * 12;
+      var va = vl.a * alpha * (0.78 + 0.22 * Math.sin(ang + vl.ph * 0.7));
+      ctx.save();
+      ctx.translate(vx, vy);
+      ctx.scale(1, vl.ry / vl.rx);
+      var vg = ctx.createRadialGradient(0, 0, 0, 0, 0, vl.rx);
+      vg.addColorStop(0, 'rgba(255, 242, 205, ' + va.toFixed(3) + ')');
+      vg.addColorStop(0.5, 'rgba(255, 236, 190, ' + (va * 0.45).toFixed(3) + ')');
+      vg.addColorStop(1, 'rgba(255, 236, 190, 0)');
+      ctx.fillStyle = vg;
+      ctx.beginPath();
+      ctx.arc(0, 0, vl.rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 햇살 먼지 — 천천히 왼→오른쪽으로 떠오르며 반짝인다
+    ctx.save();
+    ctx.setTransform(SC, 0, 0, SC, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    for (var i = 0; i < gwDustP52.length; i++) {
+      var m = gwDustP52[i];
+      var px = 130 + ((((m.x0 - 130) + m.vx * tSec) % 1020) + 1020) % 1020;
+      var py = 110 + ((((m.y0 - 110) + m.vy * tSec * 0.6 + Math.sin(ang + m.p) * m.amp) % 520) + 520) % 520;
+      var ef = gwEdgeFade(px, 130, 90, 1150, 90) * gwEdgeFade(py, 100, 60, 640, 80);
+      if (ef <= 0.01) continue;
+      var tw = 0.5 + 0.5 * Math.sin(ang * m.f + m.p);
+      var a = (0.10 + 0.46 * tw * tw) * alpha * ef;
+      var rr = m.r * (2.1 + 0.5 * tw);
+      var g = ctx.createRadialGradient(px, py, 0.2, px, py, rr);
+      g.addColorStop(0, 'rgba(255, 244, 198, ' + a.toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255, 232, 160, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function gwDrawAmbient(now, alpha){
+    if (alpha <= 0.002) return;
+    var w = state.work;
+    if (w === 'p23') gwAmbientP23(now, alpha);
+    else if (w === 'p52') gwAmbientP52(now, alpha);
+    else gwAmbientP1(now, alpha);
+  }
+
   function drawLiving(now){
     if (!artReady || !colorLayer) return;
-    var t = (now - livingT0) / 1000;
-    // 세로 화면: 작품별 초점에서 시작해 36초 주기로 아주 천천히 좌우로 미끄러지듯 팬 (가로 화면은 전체 16:9 구도 그대로)
     applyStageFraming(now, now - livingT0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    // 아주 느린 호흡(살아 숨 쉬는 미세한 줌·드리프트)
-    var zoom = 1.032 + Math.sin(t * 0.13) * 0.011;
-    var dx = Math.sin(t * 0.06 + 0.6) * 7;
-    var dy = Math.cos(t * 0.047) * 4.5;
-    ctx.save();
-    ctx.translate(CW / 2 + dx, CH / 2 + dy);
-    ctx.scale(zoom, zoom);
-    ctx.drawImage(colorLayer, -CW / 2, -CH / 2);
-    ctx.restore();
-
-    // 햇살이 물결처럼 천천히 흔들리는 빛망울
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    var blobs = [
-      { x: CW * 0.70 + Math.sin(t * 0.11) * 46, y: CH * 0.20 + Math.cos(t * 0.09) * 26, r: 300, a: 0.16 + 0.05 * Math.sin(t * 0.4) },
-      { x: CW * 0.26 + Math.cos(t * 0.08 + 1.2) * 40, y: CH * 0.72 + Math.sin(t * 0.10 + 0.5) * 22, r: 280, a: 0.10 + 0.04 * Math.sin(t * 0.33 + 1) }
-    ];
-    for (var b = 0; b < blobs.length; b++){
-      var bl = blobs[b];
-      var g = ctx.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, bl.r);
-      g.addColorStop(0, 'rgba(255,241,208,' + bl.a.toFixed(3) + ')');
-      g.addColorStop(0.55, 'rgba(255,232,186,' + (bl.a * 0.42).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,232,186,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-
-    // 반짝이는 햇살 먼지(모트) — 천천히 떠오르며 반짝임
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < livingMotes.length; i++){
-      var m = livingMotes[i];
-      var mx = ((m.x + m.vx * t) % CW + CW) % CW;
-      var my = ((m.y + m.vy * t) % CH + CH) % CH;
-      var tw = 0.5 + 0.5 * Math.sin(t * m.tw * 2 * Math.PI + m.ph);
-      var a = 0.10 + 0.42 * tw;
-      var rr = m.r * (0.8 + 0.3 * tw);
-      var col = m.warm ? '255,236,178' : '255,252,240';
-      var gr = ctx.createRadialGradient(mx, my, 0, mx, my, rr);
-      gr.addColorStop(0, 'rgba(' + col + ',' + a.toFixed(3) + ')');
-      gr.addColorStop(0.35, 'rgba(' + col + ',' + (a * 0.45).toFixed(3) + ')');
-      gr.addColorStop(1, 'rgba(' + col + ',0)');
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(mx, my, rr, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-
-    // 가끔 멀리서 바람에 실려 지나가는 한 장의 꽃잎
-    if (now >= livingNextPetal){
-      livingNextPetal = now + 3600 + Math.random() * 3200;
-      spawnLivingPetal(now);
-    }
-    drawLivingPetals(now);
+    // 그림 원본은 제자리에 고정 — 호흡 줌·드리프트 없이 그대로 그린다 (그림 자체는 움직이지 않는다)
+    ctx.drawImage(colorLayer, 0, 0);
+    if (!ambientEpoch) ambientEpoch = now;
+    // Grace Watercolor 원판의 앰비언트가 그림 위를 흐른다
+    gwDrawAmbient(now, 1);
   }
-
   /* ══════════════════════ 액자 구도: 자르지 않은 16:9 전체 구도 가운데 정렬 ══════════════════════
      세로·가로 모두 960×540 캔버스 전체를 자르지 않고 보여 준다.
      - 가로: object-fit: cover 로 화면 가장자리까지 꽉 채움 (16:9 비율 유지, 위아래만 살짝 잘림)
@@ -4446,7 +4675,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: livingMotes ? livingMotes.length : 0, petals: livingPetals.length }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, petalActive: !!(petalSet && petalU > 0 && petalU < 1), audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 } }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
@@ -4454,6 +4683,7 @@
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
+      seekAmbient: function(ms){ ambientEpoch = performance.now() - Math.max(0, ms); },
       holdWrite: function(ms){ writeHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); },
       holdBloom: function(ms){ bloomHoldMs = (ms === null || ms === undefined) ? null : Math.max(0, ms); }
     };

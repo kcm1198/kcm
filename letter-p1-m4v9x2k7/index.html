@@ -513,6 +513,18 @@
 
   .share-row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center; padding-bottom:2px; }
 
+  /* ── 작성 완료 저장 후 나타나는 [🔗 링크 발송] 강조 (골드 펄스) ── */
+  .btn.is-ready{
+    background:linear-gradient(180deg,#f8dc97 0%, #e0ae53 55%, #ba822f 100%) !important;
+    color:#3b2508 !important; border-color:#ffe6a6 !important;
+    animation:linkReadyPulse 1.1s ease-in-out infinite;
+    box-shadow:0 0 0 2px rgba(246,206,120,.25), 0 6px 16px -6px rgba(232,172,72,.55), inset 0 1px 0 rgba(255,252,228,.85);
+  }
+  @keyframes linkReadyPulse{
+    0%,100%{ box-shadow:0 0 0 2px rgba(246,206,120,.25), 0 6px 16px -6px rgba(232,172,72,.55), inset 0 1px 0 rgba(255,252,228,.85); }
+    50%{ box-shadow:0 0 0 6px rgba(246,206,120,.42), 0 10px 24px -4px rgba(255,206,110,.9), inset 0 1px 0 rgba(255,252,228,.85); }
+  }
+
   /* gold fountain pen (금촉 골드 만년필) — 편지지 스크롤 컨테이너에 잘리지 않도록 뷰포트 기준 고정 레이어 */
   #pen{
     position:fixed; left:0; top:0; width:48px; height:300px; z-index:20; pointer-events:none;
@@ -591,6 +603,9 @@
   .sheet-actions{ display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
   .sheet-actions .btn{ flex:1 1 auto; }
   .sheet-actions .btn-ghost{ background:rgba(120,85,45,.08); color:#5a3f2a; border-color:rgba(120,85,45,.32); }
+  /* 편지 쓰기 모달: [✅ 저장 완료] [봉투부터 보기] 나란히 */
+  .edit-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .edit-actions .btn{ width:100%; min-width:0; padding-left:10px; padding-right:10px; }
   .link-box{ display:flex; gap:6px; margin-top:10px; }
   .link-box input{
     flex:1; min-width:0; border:1px solid rgba(130,95,55,.32); border-radius:10px; padding:9px 10px;
@@ -676,6 +691,7 @@
     text-align:center; box-shadow:0 8px 22px rgba(0,0,0,.5); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast.wrap{ white-space:normal; width:max-content; max-width:min(360px, calc(100vw - 32px)); border-radius:16px; line-height:1.5; padding:10px 15px; }
 
   /* ───────── landscape (phone rotated) ───────── */
   @media (orientation:landscape) and (max-height:520px){
@@ -801,7 +817,7 @@
       <button class="btn btn-gold btn-open" id="btnOpen" type="button">💌 편지 열기</button>
       <div class="env-subactions">
         <button class="btn btn-ghost btn-sm" id="btnEditEnv" type="button">✍️ 편지 쓰기</button>
-        <button class="btn btn-ghost btn-sm" id="btnShareEnv" type="button">🔗 내 편지 링크 만들기</button>
+        <button class="btn btn-ghost btn-sm" id="btnShareEnv" type="button" hidden>🔗 링크 발송</button>
       </div>
     </div>
   </section>
@@ -817,7 +833,7 @@
       </div>
       <div class="top-actions">
         <button class="btn btn-ghost btn-sm" id="btnEdit" type="button">✍️ 편지 쓰기</button>
-        <button class="btn btn-ghost btn-sm" id="btnShare" type="button">🔗 공유</button>
+        <button class="btn btn-ghost btn-sm" id="btnShare" type="button" hidden>🔗 링크 발송</button>
       </div>
     </header>
 
@@ -870,7 +886,7 @@
       </article>
 
       <div class="share-row">
-        <button class="btn btn-ghost btn-sm" id="btnMakeLink" type="button">🔗 내 편지 링크 만들기</button>
+        <button class="btn btn-ghost btn-sm" id="btnMakeLink" type="button" hidden>🔗 링크 발송</button>
         <button class="btn btn-ghost btn-sm" id="btnEmailPreview" type="button">✉️ 이메일 봉투 미리보기</button>
       </div>
     </div>
@@ -917,9 +933,9 @@
       <span>편지 내용 <em>한 줄에 16자 내외 · 최대 4줄</em></span>
       <textarea id="inBody" rows="4" maxlength="160" autocomplete="off"></textarea>
     </label>
-    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 그림을 바꾸면 액자와 하단 성구도 함께 바뀌어요. 내용을 고쳐 써도 바로 다시 펜촉이 글을 씁니다.</p>
-    <div class="sheet-actions">
-      <button class="btn btn-gold" id="btnApplyWrite" type="button">✍️ 다시 쓰기</button>
+    <p class="field-hint">카드 종류를 바꾸면 어울리는 예시 문구가 들어가요. 그림을 바꾸면 액자와 하단 성구도 함께 바뀌어요. <b>✅ 저장 완료</b>를 누르면 저장되고 손글씨가 써지며, 그다음 <b>🔗 링크 발송</b> 버튼이 나타나요.</p>
+    <div class="sheet-actions edit-actions">
+      <button class="btn btn-gold" id="btnApplyWrite" type="button">✅ 저장 완료</button>
       <button class="btn btn-ghost" id="btnApplyEnv" type="button">봉투부터 보기</button>
     </div>
   </div>
@@ -929,10 +945,10 @@
 <div class="modal" id="shareModal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
     <div class="sheet-head">
-      <h2 id="shareTitle">🔗 내 편지 링크</h2>
+      <h2 id="shareTitle">🔗 링크 발송</h2>
       <button class="x" type="button" data-close aria-label="닫기">✕</button>
     </div>
-    <p class="sheet-desc">이 링크를 <b>카톡·문자·이메일</b>로 보내면, 받는 사람이 링크를 열어 <b>봉투부터 열고</b> 손글씨와 수채화 번짐을 그대로 봅니다. 받는 사람·보내는 사람·문구·카드 종류가 모두 링크에 담겨요.</p>
+    <p class="sheet-desc"><b>링크가 준비됐어요!</b> 아래 <b>[📋 복사]</b>를 눌러 <b>카톡·문자·이메일</b>에 붙여 넣어 보내세요. 받는 사람이 링크를 열면 <b>봉투부터 열고</b> 손글씨와 수채화 번짐을 그대로 봅니다. 받는 사람·보내는 사람·문구·카드 종류가 모두 링크에 담겨요.</p>
     <div class="link-box">
       <input id="shareUrl" type="text" readonly aria-label="편지 링크" />
       <button class="btn btn-gold btn-sm" id="btnCopyLink" type="button">📋 복사</button>
@@ -1161,7 +1177,7 @@
     return '../app-p1-k9x3m7v2/';
   }
   var toastTimer = 0;
-  /* 토스트를 현재 화면 하단 버튼 바(봉투의 [편지 쓰기]/[내 편지 링크 만들기], 편지지의 share-row, 열린 모달 시트) 위로 올려 겹침 0px */
+  /* 토스트를 현재 화면 하단 버튼 바(봉투의 [편지 쓰기]/[링크 발송], 편지지의 share-row, 열린 모달 시트) 위로 올려 겹침 0px */
   function placeToast(){
     var bar = null;
     var openModal = document.querySelector('.modal:not([hidden]) .sheet');
@@ -1179,16 +1195,26 @@
     var bottom = 22;
     if (bar) {
       var r = bar.getBoundingClientRect();
-      if (r.height > 0 && r.top < window.innerHeight) {
-        bottom = Math.max(bottom, Math.round(window.innerHeight - r.top + 10));
+      // 모달 시트는 sheetUp(translateY 26px→0) 등장 애니메이션 중이라 최종 위치(offsetTop)로 계산
+      var top = r.top;
+      if (openModal && typeof bar.offsetTop === 'number') top = bar.offsetTop;
+      if (r.height > 0 && top < window.innerHeight) {
+        if (openModal && top < 70) {
+          // 세로가 짧은 가로 화면에서 모달 시트가 꼭대기까지 차면 토스트가 잘리지 않게 화면 맨 위에 띄운다
+          var th = $('toast').offsetHeight || 40;
+          bottom = Math.max(22, window.innerHeight - 8 - th);
+        } else {
+          bottom = Math.max(bottom, Math.round(window.innerHeight - top + 10));
+        }
       }
     }
     document.documentElement.style.setProperty('--toast-bottom', bottom + 'px');
   }
   function toast(msg){
-    placeToast();
     var el = $('toast');
     el.textContent = msg;
+    el.classList.toggle('wrap', String(msg).length > 24);
+    placeToast();
     el.classList.add('on');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 2400);
@@ -3199,20 +3225,22 @@
     collectEditForm();
     closeModals();
     applyStateToUI();
+    revealSendButtons();
     showScreen('letter');
     startWriting();
-    toast('새 편지를 펜촉으로 다시 씁니다');
+    toast('저장 완료! [🔗 링크 발송] 버튼을 눌러 보내세요.');
   });
   $('btnApplyEnv').addEventListener('click', function(){
     collectEditForm();
     closeModals();
     applyStateToUI();
+    revealSendButtons();
     resetArtToSketch();
     phase = 'idle';
     syncArtUI();
     if (artReady) drawArt(0, performance.now());
     showScreen('env');
-    toast('봉투에 새 편지를 넣었어요');
+    toast('저장 완료! [🔗 링크 발송] 버튼을 눌러 보내세요.');
   });
   $('inBody').addEventListener('input', function(){
     var ls = linesOf($('inBody').value);
@@ -3221,8 +3249,31 @@
     }
   });
 
-  /* ── 링크 만들기 & 공유 ── */
+  /* ── 링크 발송 & 공유 ── */
   var lastShareUrl = '';
+  /* 작성 완료 전에는 [🔗 링크 발송] 버튼을 숨기고, 저장하면 나타나며 골드로 잠깐 강조한다 */
+  var hasSavedLetter = false;
+  var sendReadyTimer = 0;
+  function clearSendReady(){
+    clearTimeout(sendReadyTimer);
+    ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+      var b = $(id); if (b) b.classList.remove('is-ready');
+    });
+  }
+  function revealSendButtons(){
+    hasSavedLetter = true;
+    clearSendReady();
+    ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+      var b = $(id); if (!b) return;
+      b.hidden = false;
+      b.classList.add('is-ready');
+    });
+    sendReadyTimer = setTimeout(function(){
+      ['btnShare', 'btnMakeLink', 'btnShareEnv'].forEach(function(id){
+        var b = $(id); if (b) b.classList.remove('is-ready');
+      });
+    }, 5000);
+  }
   function refreshShareUrl(){
     return makeShareUrl().then(function(url){
       lastShareUrl = url;
@@ -3251,10 +3302,11 @@
     } catch (e) { return false; }
   }
   function openShareModal(){
+    clearSendReady();
     openModal('shareModal');
-    $('shareUrl').value = '링크를 만드는 중…';
+    $('shareUrl').value = '링크를 준비하는 중…';
     refreshShareUrl().then(function(){
-      toast('내 편지 링크를 만들었어요');
+      toast('발송할 링크를 준비했어요 — [📋 복사]로 보내 보세요');
     });
   }
   $('btnMakeLink').addEventListener('click', openShareModal);

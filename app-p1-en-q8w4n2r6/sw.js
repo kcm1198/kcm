@@ -2,10 +2,10 @@
 // Strategy: network-first, falling back to cache when offline.
 // (When online it always fetches the latest file and refreshes the cache with the response,
 //  so updated files never stay stuck behind an older version.)
-// The cache name is kept separate for the English edition (psalm1-en-gw-auth-v1) so it never
+// The cache name is kept separate for the English edition (psalm1-en-gw-auth-v*) so it never
 // collides with the Korean edition cache (psalm1-gw-auth-*).
 const CACHE_PREFIX = "psalm1-en-gw-auth-";
-const CACHE_NAME = CACHE_PREFIX + "v1";
+const CACHE_NAME = CACHE_PREFIX + "v2";
 const CACHE_ASSETS = [
   "./",
   "./index.html",

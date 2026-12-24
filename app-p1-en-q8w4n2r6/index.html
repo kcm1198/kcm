@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content" />
 <meta name="robots" content="noindex, nofollow" />
+<!-- English edition: stop Chrome / Google Translate from auto-translating the KJV text and English UI -->
+<meta name="google" content="notranslate" />
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
 <meta name="theme-color" content="#1b1d19" />
 <link rel="manifest" href="manifest.json" />
@@ -2160,15 +2162,19 @@
     .release-btn { font-size: 10px; padding: 2px 7px; }
   }
   /* ── English (KJV) layout tuning ── */
+  /* Same layout as the Korean edition (font sizes, line-height, row/column gaps, frame position).
+     Only the step-5 4-column grid needs an English-specific guard so long words / blank inputs
+     never overflow their column (word boxes stay nowrap from the shared base CSS). */
   .recite-verse { word-break: normal; letter-spacing: 0; }
-  .recite-verse .word { white-space: nowrap; }
-  .recite-verse.grid4 { column-gap: 3px; }
   .recite-verse.grid4 .blank-input { width: 100% !important; min-width: 0; padding: 1px 2px; }
-  .recite-verse.grid4 .word { line-height: 1.2; }
+  /* Narrow phones: slightly tighter Latin type so the longer English labels wrap on the same rows
+     as the Korean edition — voice bar 4+3 in 2 rows, bottom chips 4+2 in 2 rows, same button height
+     (so the painting frame sits at the same y position). */
   @media (max-width: 600px) {
-    .recite-verse.grid4 { font-size: 15px; row-gap: 3px; }
-    .recite-verse.grid4 .blank-input { font-size: 13px; }
-    .recite-verse { font-size: 18px; line-height: 1.6; }
+    .voice-btns { gap: 4px; }
+    .voice-btn { font-size: 11px; padding: 7px 6px; }
+    .btns { gap: 5px; }
+    #musicOpenBtn, #hintBtn, #soundBtn, #appSaveBtn, #cardSendBtn { font-size: 11px; padding: 7px 8px; }
   }
 </style>
 </head>
@@ -2248,9 +2254,9 @@
     <div class="paint-overlay" id="paintOverlay">
       <div class="paint-copy">
         <div class="paint-title">Psalm 1:1 · Watercolor Recitation</div>
-        <div class="paint-desc">With every verse you recite, watercolor blooms across the sketch.</div>
+        <div class="paint-desc">Recite each verse and watch the watercolor bloom.</div>
       </div>
-      <button class="paint-cta" id="paintBtn">🎨 Recite &amp; Paint the Watercolor (Begin Psalm 1)</button>
+      <button class="paint-cta" id="paintBtn">🎨 Recite &amp; Paint the Watercolor</button>
       <button class="app-save-btn" id="appSaveStartBtn" type="button" aria-label="Save as App">📲 Save as App</button>
     </div>
 
@@ -6291,12 +6297,17 @@
                녹음한 목소리 파일은 서버로 보내지 않고 기기(IndexedDB)에만 저장한다.
      ═══════════════════════════════════════════════════════════════════ */
   const AUTH_API_BASE = "https://gracewatercolor-auth.hyunminha1198.workers.dev";
-  const AUTH_WORK_ID = "psalm-1-1";
+  // English edition storage is fully separated from the Korean edition (same GitHub Pages origin):
+  //  - server progress: its own work_id ("psalm-1-1-en") so spots / bgm / completed never mix with the Korean "psalm-1-1"
+  //  - local recording: its own IndexedDB database name ("gracewatercolor-p1-en-rec")
+  //  - license session: gw_device_id / gw_session_token stay shared on purpose — one license activation on this
+  //    device (and its 2-device slot) covers both the Korean and the English edition.
+  const AUTH_WORK_ID = "psalm-1-1-en";
   const LS_DEVICE_ID = "gw_device_id";
   const LS_SESSION_TOKEN = "gw_session_token";
-  const REC_DB_NAME = "gracewatercolor-p1-rec";
-  const REC_STORE_NAME = "recordings";
-  const REC_KEY = "last-recitation";
+  const REC_DB_NAME = "gracewatercolor-p1-en-rec";
+  const REC_STORE_NAME = "recordings-en";
+  const REC_KEY = "last-recitation-en";
 
   const authGateEl = document.getElementById("authGate");
   const authForm = document.getElementById("authForm");

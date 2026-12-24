@@ -1954,7 +1954,8 @@
   var writeRAF = 0, writeSegs = [], writeT0 = 0, writeTotal = 0;
   var writeHoldMs = null;   // 검증용: 지정 시 필기 시간을 해당 ms에 고정 (평소 null)
   var writeLifted = false;
-  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1, stroke: 0, strokes: 0, cover: 1, glyph: '' };
+  var SIG_SLOW = 3.0;       // 발신인 서명 구간만 필기 시간 ×3.0 (본문은 1.0 그대로)
+  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1, stroke: 0, strokes: 0, cover: 1, glyph: '', sig: false, font: '' };
   var PEN_VIEW_W = 48, PEN_VIEW_H = 300, PEN_TIP_X = 24, PEN_TIP_Y = 298;
   var measureCanvas = document.createElement('canvas');
   var measureCtx = measureCanvas.getContext('2d');
@@ -2951,6 +2952,8 @@
     var LIFT_MS = 520;
     var ENTER_MS = 480;
     var SIGN_LIFT_MS = 760;
+    /* ★ 발신인 서명(From. …) 구간만 필기 속도를 지금보다 정확히 3배 느리게: 글자·공백·쉼표 시간 × SIG_SLOW(=3.0, 상단 정의)
+       본문 필기 속도와 세로 하강 획 2배 가중치(w = 1 + max(0, dy/ds))는 그대로 유지된다. */
 
     /* 획 가중 시간 배분: 가로 획 속도(px/ms)는 기존 그대로 두고, 세로 하강 획만 가중 길이(wlen)만큼 시간을 더 쓴다 */
     function buildGlyphTiming(g, dur){
@@ -2989,22 +2992,26 @@
       var row2 = rows[rli];
       for (var rci = 0; rci < row2.length; rci++){
         var item = row2[rci];
+        var sigMul = item.sig ? SIG_SLOW : 1;
         if (item.space){
-          segs.push({ type: 'space', li: rli, i: rci, start: tAcc, dur: SPACE_MS, sig: !!item.sig });
-          tAcc += SPACE_MS;
+          var spMs = SPACE_MS * sigMul;
+          segs.push({ type: 'space', li: rli, i: rci, start: tAcc, dur: spMs, sig: !!item.sig });
+          tAcc += spMs;
           continue;
         }
         var aw = item.sig ? signAvgW : avgW;
         var al = item.sig ? signAvgLenAll : avgLenAll;
         var dur = BASE_GLYPH * clamp(0.58 * ((item.wF * TALL_X) / aw) + 0.42 * ((item.wlenAll || al) / al), 0.74, 1.45);
         if (PAUSE[item.ch] !== undefined) dur *= 0.85;
+        dur *= sigMul;   // ★ 서명 글자만 ×3.0
         buildGlyphTiming(item, dur);
         var gdur = item.dur;
         segs.push({ type: 'glyph', li: rli, i: rci, ch: item.ch, start: tAcc, dur: gdur, g: item, sig: !!item.sig });
         tAcc += gdur;
         if (PAUSE[item.ch] !== undefined){
-          segs.push({ type: 'pause', li: rli, i: rci, ch: item.ch, start: tAcc, dur: PAUSE[item.ch], sig: !!item.sig });
-          tAcc += PAUSE[item.ch];
+          var pzMs = PAUSE[item.ch] * sigMul;
+          segs.push({ type: 'pause', li: rli, i: rci, ch: item.ch, start: tAcc, dur: pzMs, sig: !!item.sig });
+          tAcc += pzMs;
         }
       }
       if (rli < rows.length - 1){
@@ -7503,7 +7510,7 @@
       getStageMark: function(){ var mk = $('stageMark'); if (!mk) return null; var cs = getComputedStyle(mk), r = mk.getBoundingClientRect(); return { text: mk.textContent, href: mk.href, target: mk.target, rel: mk.rel, recipientMode: document.body.classList.contains('recipient-mode'), display: cs.display, opacity: +(parseFloat(cs.opacity) || 0).toFixed(3), visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (parseFloat(cs.opacity) || 0) > 0.02 && r.width > 1 && r.height > 1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, sig: !!s.sig, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1), wlen: (s.g ? +(s.g.wlenAll || 0).toFixed(2) : 0), len: (s.g ? +(s.g.lenAll || 0).toFixed(2) : 0) }; }); },
       getSpeedReport: function(){ return { sampled: { hPxPerMs: writeStats.hTime > 0 ? +(writeStats.hDist / writeStats.hTime).toFixed(3) : null, vPxPerMs: writeStats.vTime > 0 ? +(writeStats.vDist / writeStats.vTime).toFixed(3) : null, timePerPxRatioVoverH: (writeStats.hTime > 0 && writeStats.vTime > 0 && writeStats.hDist > 0 && writeStats.vDist > 0) ? +((writeStats.vTime / writeStats.vDist) / (writeStats.hTime / writeStats.hDist)).toFixed(3) : null, hTime: +writeStats.hTime.toFixed(1), hDist: +writeStats.hDist.toFixed(1), vTime: +writeStats.vTime.toFixed(1), vDist: +writeStats.vDist.toFixed(1) }, math: timingMathReport() }; },
-      getSignInfo: function(){ return { text: wstate ? wstate.signText : null, fs: wstate ? wstate.signFs : null, glyphs: wstate ? wstate.glyphs.filter(function(g){ return g.sig; }).map(function(g){ return g.ch; }).join('') : '' }; },
+      getSignInfo: function(){ return { text: wstate ? wstate.signText : null, fs: wstate ? wstate.signFs : null, glyphs: wstate ? wstate.glyphs.filter(function(g){ return g.sig; }).map(function(g){ return g.ch; }).join('') : '', slow: SIG_SLOW, sigSum: +writeSegs.filter(function(s){ return s.sig; }).reduce(function(a, s){ return a + (s.dur || 0); }, 0).toFixed(1) }; },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
       seekAmbient: function(ms){ ambientEpoch = performance.now() - Math.max(0, ms); },

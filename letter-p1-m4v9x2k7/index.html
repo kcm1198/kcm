@@ -479,12 +479,9 @@
   .body-canvas{ display:block; width:100%; }
 
   .paper-sign{
-    display:flex; justify-content:space-between; align-items:baseline; gap:10px;
-    margin-top:6px; min-height:26px; font-family:var(--hand); font-size:19px; color:#4a3323;
+    display:block; margin-top:0; min-height:18px; font-family:var(--hand); font-size:19px; color:#4a3323;
   }
-  .paper-sign .sign-from{ display:inline-block; opacity:0; transition:opacity .4s ease; transform:scale(var(--hand-x), var(--hand-y)); transform-origin:left bottom; white-space:nowrap; }
-  .paper-sign .sign-from.on{ opacity:1; }
-  .paper-date{ font-family:var(--serif); font-size:10.5px; color:#8f755b; letter-spacing:.05em; white-space:nowrap; }
+  .paper-date{ display:block; text-align:right; font-family:var(--serif); font-size:10.5px; color:#8f755b; letter-spacing:.05em; white-space:nowrap; }
 
   .art-col{ margin-top:16px; display:flex; flex-direction:column; gap:7px; }
   .art-frame{
@@ -1149,7 +1146,6 @@
           <div class="paper-body" id="paperBody" aria-live="polite"></div>
 
           <div class="paper-sign">
-            <span class="sign-from" id="signFrom">— 그레이스 워터컬러</span>
             <span class="paper-date" id="paperDate">2026. 12. 23</span>
           </div>
         </div>
@@ -1910,7 +1906,6 @@
     $('envFrom').textContent = state.from;
     $('envNoteTo').textContent = state.to;
     $('toLabel').textContent = state.to;
-    $('signFrom').textContent = '— ' + state.from;
     $('paperDate').textContent = todayStr();
     $('mailTo').textContent = state.to;
     $('mailEnvTo').textContent = state.to;
@@ -1956,11 +1951,14 @@
   var writeRAF = 0, writeSegs = [], writeT0 = 0, writeTotal = 0;
   var writeHoldMs = null;   // 검증용: 지정 시 필기 시간을 해당 ms에 고정 (평소 null)
   var writeLifted = false;
-  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1, stroke: 0, strokes: 0, cover: 1, glyph: '' };
+  var SIG_SLOW = 3.0;       // 발신인 서명 구간만 필기 시간 ×3.0 (본문은 1.0 그대로 — 영문 카드와 동일)
+  var writeProbe = { tipX: 0, tipY: 0, line: 0, kind: 'idle', bound: 0, rot: 0, scale: 1, stroke: 0, strokes: 0, cover: 1, glyph: '', sig: false, font: '' };
   var PEN_VIEW_W = 48, PEN_VIEW_H = 300, PEN_TIP_X = 24, PEN_TIP_Y = 298;
   var measureCanvas = document.createElement('canvas');
   var measureCtx = measureCanvas.getContext('2d');
   var FONT_STACK = "'Yeon Sung','Nanum Pen Script','Nanum Myeongjo','AppleMyungjo','Batang',serif";
+  /* 발신인 서명 줄 — 한글 카드의 손글씨(Yeon Sung) 그대로 금촉 만년필로 써 내려간다 */
+  var SIGN_FONT_STACK = "'Yeon Sung','Nanum Pen Script','Nanum Myeongjo','AppleMyungjo','Batang',serif";
   /* 세로 장체 비율 — CSS :root(--hand-x/--hand-y)와 같은 값 (transform 실좌표 기준으로 환산) */
   function cssNum(name, fallback){
     try {
@@ -1970,9 +1968,12 @@
   }
   var TALL_X = cssNum('--hand-x', 0.86);
   var TALL_Y = cssNum('--hand-y', 1.22);
-  function measureTextWidth(text, fs){
-    measureCtx.font = fs + 'px ' + FONT_STACK;
+  function measureTextWidthFont(text, fs, font){
+    measureCtx.font = fs + 'px ' + font;
     return measureCtx.measureText(text).width;
+  }
+  function measureTextWidth(text, fs){
+    return measureTextWidthFont(text, fs, FONT_STACK);
   }
   /* 장체(가로 scaleX)로 렌더된 실제 화면 폭 — fitLines가 이 폭으로 줄바꿈을 판단한다 */
   function measureTallWidth(text, fs){
@@ -2402,7 +2403,7 @@
   }
 
   /* 글자 픽셀 스캔: 잉크 덩어리(연결 요소)별 중심·바운딩 박스 추출 */
-  function createInkScanner(fs, topF, botF){
+  function createInkScanner(fs, topF, botF, font){
     var S = 2, pad = 4;
     var cv = document.createElement('canvas');
     cv.width = 16; cv.height = 16;
@@ -2416,7 +2417,7 @@
         cx.setTransform(1, 0, 0, 1, 0, 0);
         cx.clearRect(0, 0, cv.width, cv.height);
         cx.setTransform(S, 0, 0, S, pad, pad - topF * S);
-        cx.font = fs + 'px ' + FONT_STACK;
+        cx.font = fs + 'px ' + (font || FONT_STACK);
         cx.textBaseline = 'alphabetic';
         cx.fillStyle = '#000';
         cx.fillText(ch, 0, 0);
@@ -2495,7 +2496,99 @@
   }
   var thr64 = 64;
 
+  /* 라틴 필기체 획 템플릿 — 좌표는 글자 잉크 바운딩 박스 기준 0..1 (x 왼→오른, y 위→아래), 필기 순서대로
+     한국어 카드에서는 한글 서명에 섞인 영문 발신인 글자의 획 궤적(LATIN_STROKES fallback)으로 쓴다 — 시간 가중치는 없음(기존 한글 카드 필기 그대로) */
+  var LATIN_STROKES = {
+    /* 소문자 */
+    a: [[[0.48,0.38],[0.2,0.5],[0.14,0.78],[0.4,0.96],[0.66,0.8],[0.68,0.4],[0.7,0.96],[0.95,0.9]]],
+    b: [[[0.12,0.02],[0.13,0.98],[0.18,0.6],[0.5,0.42],[0.82,0.58],[0.78,0.86],[0.45,0.95],[0.15,0.84]]],
+    c: [[[0.84,0.26],[0.52,0.12],[0.2,0.36],[0.18,0.74],[0.5,0.95],[0.86,0.84]]],
+    d: [[[0.72,0.44],[0.42,0.3],[0.16,0.55],[0.18,0.84],[0.46,0.96],[0.72,0.76],[0.72,0.02],[0.75,0.96],[0.95,0.9]]],
+    e: [[[0.18,0.56],[0.5,0.44],[0.82,0.36],[0.72,0.14],[0.4,0.1],[0.15,0.4],[0.16,0.74],[0.46,0.95],[0.86,0.86]]],
+    f: [[[0.76,0.14],[0.48,0.06],[0.36,0.3],[0.38,0.62],[0.38,0.98]],[[0.08,0.46],[0.95,0.4]]],
+    g: [[[0.7,0.42],[0.42,0.3],[0.18,0.52],[0.2,0.8],[0.46,0.93],[0.7,0.74],[0.68,0.36],[0.4,0.36]],[[0.68,0.36],[0.66,0.98],[0.42,1.0],[0.2,0.92]]],
+    h: [[[0.12,0.02],[0.13,0.98],[0.15,0.52],[0.4,0.36],[0.64,0.48],[0.68,0.96],[0.92,0.88]]],
+    i: [[[0.5,0.36],[0.5,0.96],[0.76,0.88]],[[0.5,0.06],[0.52,0.12]]],
+    j: [[[0.56,0.36],[0.56,0.9],[0.5,1.0],[0.28,1.0],[0.16,0.9]],[[0.56,0.06],[0.58,0.12]]],
+    k: [[[0.12,0.02],[0.14,0.98],[0.15,0.62],[0.55,0.32],[0.7,0.36],[0.36,0.64],[0.72,0.96],[0.95,0.88]]],
+    l: [[[0.36,0.02],[0.38,0.6],[0.4,0.96],[0.66,0.9]]],
+    m: [[[0.08,0.36],[0.1,0.96],[0.12,0.56],[0.32,0.36],[0.5,0.56],[0.52,0.96],[0.54,0.56],[0.74,0.36],[0.92,0.58],[0.94,0.96]]],
+    n: [[[0.1,0.36],[0.12,0.96],[0.15,0.54],[0.4,0.36],[0.66,0.5],[0.68,0.96],[0.92,0.88]]],
+    o: [ellipseStroke(0.46,0.58,0.34,0.38),[[0.8,0.4],[0.78,0.78],[0.94,0.9]]],
+    p: [[[0.12,0.36],[0.14,0.98],[0.16,0.56],[0.46,0.4],[0.78,0.54],[0.75,0.82],[0.4,0.94],[0.15,0.86]]],
+    q: [[[0.72,0.42],[0.42,0.3],[0.16,0.52],[0.2,0.8],[0.48,0.94],[0.72,0.76],[0.72,0.36]],[[0.72,0.36],[0.7,0.98],[0.95,0.9]]],
+    r: [[[0.15,0.36],[0.16,0.96],[0.2,0.56],[0.45,0.34],[0.72,0.32],[0.86,0.42]]],
+    s: [[[0.82,0.24],[0.55,0.12],[0.26,0.22],[0.22,0.42],[0.6,0.56],[0.78,0.8],[0.5,0.95],[0.16,0.88]]],
+    t: [[[0.45,0.05],[0.45,0.7],[0.5,0.96],[0.78,0.9]],[[0.12,0.32],[0.9,0.28]]],
+    u: [[[0.12,0.36],[0.12,0.8],[0.35,0.95],[0.6,0.76],[0.6,0.36],[0.62,0.96],[0.9,0.88]]],
+    v: [[[0.1,0.36],[0.45,0.96],[0.85,0.36],[0.95,0.46]]],
+    w: [[[0.06,0.36],[0.28,0.96],[0.48,0.52],[0.68,0.96],[0.92,0.36]]],
+    x: [[[0.15,0.36],[0.85,0.96]],[[0.82,0.36],[0.15,0.96]]],
+    y: [[[0.12,0.36],[0.15,0.76],[0.4,0.94],[0.65,0.72],[0.68,0.36],[0.62,0.98],[0.35,1.0],[0.15,0.9]]],
+    z: [[[0.15,0.16],[0.85,0.12],[0.15,0.9],[0.9,0.88]]],
+    /* 대문자 */
+    A: [[[0.15,0.96],[0.5,0.06],[0.85,0.96]],[[0.28,0.62],[0.75,0.6]]],
+    B: [[[0.15,0.08],[0.16,0.96]],[[0.16,0.1],[0.6,0.1],[0.8,0.3],[0.6,0.48],[0.18,0.5],[0.66,0.55],[0.86,0.78],[0.6,0.95],[0.16,0.95]]],
+    C: [[[0.86,0.2],[0.55,0.05],[0.2,0.3],[0.18,0.7],[0.5,0.95],[0.88,0.82]]],
+    D: [[[0.15,0.08],[0.16,0.96]],[[0.16,0.1],[0.65,0.15],[0.88,0.5],[0.65,0.88],[0.16,0.95]]],
+    E: [[[0.8,0.08],[0.2,0.12],[0.18,0.95],[0.82,0.92]],[[0.2,0.5],[0.7,0.48]]],
+    F: [[[0.8,0.06],[0.2,0.12],[0.18,0.96]],[[0.2,0.5],[0.72,0.48]]],
+    G: [[[0.86,0.18],[0.5,0.05],[0.18,0.32],[0.18,0.72],[0.5,0.95],[0.86,0.8],[0.82,0.55],[0.55,0.55]]],
+    H: [[[0.15,0.08],[0.16,0.96]],[[0.82,0.08],[0.84,0.96]],[[0.16,0.5],[0.82,0.48]]],
+    I: [[[0.5,0.08],[0.5,0.96]]],
+    J: [[[0.7,0.08],[0.7,0.8],[0.5,0.97],[0.22,0.9],[0.15,0.78]]],
+    K: [[[0.15,0.08],[0.16,0.96]],[[0.82,0.1],[0.18,0.55],[0.85,0.95]]],
+    L: [[[0.2,0.06],[0.2,0.93],[0.85,0.9]]],
+    M: [[[0.1,0.96],[0.15,0.08],[0.5,0.65],[0.85,0.08],[0.9,0.96]]],
+    N: [[[0.15,0.96],[0.15,0.08],[0.82,0.92],[0.82,0.06]]],
+    O: [ellipseStroke(0.5,0.5,0.4,0.45)],
+    P: [[[0.15,0.08],[0.16,0.96]],[[0.16,0.1],[0.65,0.1],[0.85,0.35],[0.6,0.55],[0.18,0.55]]],
+    Q: [ellipseStroke(0.5,0.5,0.4,0.45),[[0.62,0.72],[0.9,0.98]]],
+    R: [[[0.15,0.08],[0.16,0.96]],[[0.16,0.1],[0.65,0.1],[0.85,0.35],[0.6,0.52],[0.18,0.55],[0.6,0.6],[0.86,0.95]]],
+    S: [[[0.82,0.15],[0.5,0.05],[0.22,0.22],[0.3,0.45],[0.7,0.58],[0.8,0.8],[0.45,0.95],[0.15,0.85]]],
+    T: [[[0.1,0.08],[0.9,0.06]],[[0.5,0.08],[0.5,0.96]]],
+    U: [[[0.15,0.06],[0.18,0.7],[0.42,0.95],[0.7,0.75],[0.82,0.06]]],
+    V: [[[0.12,0.06],[0.5,0.96],[0.85,0.06]]],
+    W: [[[0.08,0.06],[0.3,0.96],[0.5,0.35],[0.7,0.96],[0.92,0.06]]],
+    X: [[[0.12,0.06],[0.85,0.96]],[[0.85,0.06],[0.15,0.96]]],
+    Y: [[[0.12,0.06],[0.5,0.55],[0.82,0.06]],[[0.5,0.55],[0.5,0.96],[0.72,0.9]]],
+    Z: [[[0.12,0.1],[0.85,0.08],[0.15,0.9],[0.9,0.9]]],
+    /* 숫자 */
+    '0': [ellipseStroke(0.5,0.5,0.42,0.47)],
+    '1': [[[0.25,0.22],[0.5,0.05],[0.5,0.96]]],
+    '2': [[[0.12,0.26],[0.32,0.06],[0.65,0.05],[0.86,0.24],[0.76,0.48],[0.14,0.95],[0.9,0.94]]],
+    '3': [[[0.16,0.16],[0.5,0.05],[0.8,0.22],[0.56,0.46],[0.82,0.66],[0.62,0.93],[0.18,0.88]]],
+    '4': [[[0.68,0.96],[0.68,0.04],[0.12,0.66],[0.92,0.66]]],
+    '5': [[[0.8,0.06],[0.24,0.06],[0.2,0.44],[0.56,0.38],[0.84,0.62],[0.6,0.94],[0.16,0.9]]],
+    '6': [[[0.78,0.08],[0.42,0.12],[0.18,0.46],[0.2,0.8],[0.5,0.95],[0.82,0.78],[0.62,0.52],[0.2,0.56]]],
+    '7': [[[0.1,0.06],[0.9,0.06],[0.4,0.96]]],
+    '8': [ellipseStroke(0.5,0.28,0.3,0.24),ellipseStroke(0.5,0.7,0.36,0.27)],
+    '9': [[[0.8,0.4],[0.52,0.48],[0.2,0.3],[0.35,0.08],[0.7,0.1],[0.82,0.4],[0.65,0.8],[0.3,0.95]]],
+    /* 문장부호 */
+    '.': [[[0.42,0.88],[0.58,0.93]]],
+    ',': [[[0.58,0.74],[0.4,0.98]]],
+    ';': [[[0.5,0.45],[0.52,0.5]],[[0.58,0.74],[0.4,0.98]]],
+    ':': [[[0.5,0.36],[0.52,0.42]],[[0.5,0.74],[0.52,0.8]]],
+    "'": [[[0.55,0.06],[0.42,0.3]]],
+    '’': [[[0.55,0.06],[0.42,0.3]]],
+    '‘': [[[0.45,0.06],[0.58,0.3]]],
+    '“': [[[0.36,0.06],[0.24,0.3]],[[0.66,0.06],[0.54,0.3]]],
+    '”': [[[0.36,0.06],[0.24,0.3]],[[0.66,0.06],[0.54,0.3]]],
+    '!': [[[0.5,0.06],[0.5,0.68]],[[0.5,0.9],[0.52,0.95]]],
+    '?': [[[0.15,0.22],[0.45,0.06],[0.8,0.22],[0.5,0.55],[0.5,0.68]],[[0.5,0.9],[0.52,0.95]]],
+    '-': [[[0.05,0.5],[0.95,0.5]]],
+    '–': [[[0.05,0.5],[0.95,0.5]]],
+    '—': [[[0.05,0.5],[0.95,0.5]]],
+    '(': [[[0.86,0.04],[0.34,0.3],[0.3,0.62],[0.86,0.98]]],
+    ')': [[[0.14,0.04],[0.66,0.3],[0.7,0.62],[0.14,0.98]]],
+    '[': [[[0.86,0.04],[0.34,0.3],[0.3,0.62],[0.86,0.98]]],
+    ']': [[[0.14,0.04],[0.66,0.3],[0.7,0.62],[0.14,0.98]]],
+    '&': [[[0.82,0.95],[0.3,0.45],[0.4,0.1],[0.65,0.2],[0.45,0.55],[0.15,0.85],[0.45,0.95],[0.85,0.55]]]
+  };
+
   function genericStrokeTemplate(ch){
+    /* 라틴 문자(A-Z, a-z)는 필기체 획 템플릿(LATIN_STROKES)으로 — 한글 서명에 영문 발신인이 섞여도 펜이 자연스럽게 따라간다 */
+    if (LATIN_STROKES[ch] && /[A-Za-z]/.test(ch)) return LATIN_STROKES[ch];
     if ('0123456789'.indexOf(ch) >= 0) return JAMO_STROKES['d' + ch];
     if (ch === '—' || ch === '-' || ch === '~' || ch === '_') return [[[0.0,0.5],[1.0,0.5]]];
     if (ch === '…' || ch === '...') return [[[0.04,0.82],[0.28,0.82]],[[0.36,0.82],[0.60,0.82]],[[0.68,0.82],[0.94,0.82]]];
@@ -2665,10 +2758,19 @@
     while (headFs > 15 && measureTallWidth('TO. ' + state.to, headFs) > headAvail) headFs--;
     headEl.style.fontSize = headFs + 'px';
 
+    /* ── 발신인 서명 줄: 본문 마지막 줄 아래에서 같은 금촉 만년필이 한 글자씩 직접 써 내려간다 (영문 카드와 동일) ── */
+    var signText = '— ' + (state.from || DEFAULT_FROM);
+    var signFs = Math.round(clamp(fs * 1.34, 22, 38));
+    while (signFs > 14 && measureTextWidthFont(signText, signFs, SIGN_FONT_STACK) * TALL_X > avail) signFs--;
+    var signLh = signFs * 1.36;
+    var signGap = Math.max(8, Math.round(fs * 0.55));
+
     var lines = fit.lines;
     var W = Math.max(120, bodyEl.clientWidth);
     var lh = fs * 1.64;
-    var H = Math.ceil(lines.length * lh) + 4;
+    var bodyH = Math.ceil(lines.length * lh);
+    var signTop = bodyH + signGap;
+    var H = Math.ceil(signTop + signLh) + 6;
     var DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
     // 기준선: CSS .body-line(1.64em) 안에서 폰트 박스가 수직 가운데 오는 위치 (세로 장체 ×TALL_Y)
@@ -2679,14 +2781,21 @@
     var baselineF = (lh - (fAsc + fDesc)) / 2 + fAsc;
     var topF = -0.90 * fs, botF = 0.28 * fs;
 
-    // 본문 캔버스 (화면 표시용)
+    measureCtx.font = signFs + 'px ' + SIGN_FONT_STACK;
+    var sm = measureCtx.measureText('한글');
+    var sAsc = sm.fontBoundingBoxAscent || signFs * 0.79;
+    var sDesc = sm.fontBoundingBoxDescent || signFs * 0.21;
+    var signBaselineF = (signLh - (sAsc + sDesc)) / 2 + sAsc;
+    var signTopF = -1.05 * signFs, signBotF = 0.42 * signFs;
+
+    // 본문 캔버스 (화면 표시용) — 본문 줄 + 발신인 서명 줄이 한 캔버스에 함께 그려진다
     var canvas = document.createElement('canvas');
     canvas.className = 'body-canvas';
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     canvas.style.height = H + 'px';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', lines.join(' '));
+    canvas.setAttribute('aria-label', lines.join(' ') + ' — ' + signText);
     bodyEl.appendChild(canvas);
     void bodyEl.offsetHeight;
     if ($('toast').classList.contains('on')) placeToast();   // 본문 높이가 바뀌면 떠 있는 토스트 위치도 다시 맞춘다
@@ -2696,52 +2805,67 @@
     var commitCv = mkCv(canvas.width, canvas.height);
     var commitCtx = commitCv.getContext('2d');
 
-    // 줄마다 글자 배치 (앞 글자들 누적 폭 = 실제 셰이핑 위치)
-    var glyphs = [], rows = [], maxAdv = 8, sumW = 0, cntW = 0;
-    for (var li = 0; li < lines.length; li++){
-      var text = lines[li], row = [], prefix = '';
+    // 줄마다 글자 배치 (앞 글자들 누적 폭 = 실제 셰이핑 위치) — 본문 줄 + 필기체 서명 줄
+    var glyphs = [], rows = [], lineSpecs = [], maxAdv = 8;
+    var bodyW = 0, bodyCnt = 0, signW = 0, signCnt = 0;
+
+    function layoutRow(text, li, o){
+      var row = [], prefix = '';
       for (var ci = 0; ci < text.length; ci++){
         var ch = text.charAt(ci);
-        var xF = measureTextWidth(prefix, fs);
+        var xF = measureTextWidthFont(prefix, o.fs, o.font);
         prefix += ch;
-        var xN = measureTextWidth(prefix, fs);
+        var xN = measureTextWidthFont(prefix, o.fs, o.font);
         var wF = xN - xF;
         var code = ch.charCodeAt(0);
         if (/\s/.test(ch) || (code >= 0xD800 && code <= 0xDFFF)){
-          row.push({ space: true, xF: xF, wF: wF, li: li, ci: ci });
+          row.push({ space: true, xF: xF, wF: wF, li: li, ci: ci, sig: !!o.sig });
           continue;
         }
         if (wF < 0.8) wF = 0.8;
-        var g = { ch: ch, xF: xF, wF: wF, li: li, ci: ci, committed: false };
+        var g = { ch: ch, xF: xF, wF: wF, li: li, ci: ci, committed: false,
+          fs: o.fs, font: o.font, baselineF: o.baselineF, topF: o.topF, botF: o.botF,
+          xOff: o.xOff || 0, lineTop: o.lineTop, sig: !!o.sig };
         row.push(g); glyphs.push(g);
         maxAdv = Math.max(maxAdv, wF);
-        sumW += wF * TALL_X; cntW++;
+        if (g.sig){ signW += wF * TALL_X; signCnt++; } else { bodyW += wF * TALL_X; bodyCnt++; }
       }
-      rows.push(row);
+      return row;
     }
-    var avgW = cntW ? sumW / cntW : 18;
 
-    var scanner = createInkScanner(fs, topF, botF);
-    var info = { fs: fs, topF: topF, botF: botF, scanner: scanner };
+    for (var li = 0; li < lines.length; li++){
+      lineSpecs.push({ text: lines[li], lineTop: li * lh, baselineF: baselineF, fs: fs, font: FONT_STACK, xOff: 0 });
+      rows.push(layoutRow(lines[li], li, { fs: fs, font: FONT_STACK, baselineF: baselineF, topF: topF, botF: botF, xOff: 0, lineTop: li * lh, sig: false }));
+    }
+    lineSpecs.push({ text: signText, lineTop: signTop, baselineF: signBaselineF, fs: signFs, font: SIGN_FONT_STACK, xOff: 0 });
+    rows.push(layoutRow(signText, lines.length, { fs: signFs, font: SIGN_FONT_STACK, baselineF: signBaselineF, topF: signTopF, botF: signBotF, xOff: 0, lineTop: signTop, sig: true }));
+
+    var avgW = bodyCnt ? bodyW / bodyCnt : 18;
+    var signAvgW = signCnt ? signW / signCnt : avgW;
+
     var BRUSH = clamp(fs * 0.23, 4.0, 5.6);
 
-    var padPx = 2;
-    var bufW = Math.ceil(maxAdv * TALL_X * DPR) + padPx * 2 + 2;
-    var bufH = Math.ceil((botF - topF) * TALL_Y * DPR) + 2;
+    var padPx = Math.ceil(Math.max(fs, signFs) * 0.42 * DPR);
+    var rightExtra = Math.ceil(Math.max(fs, signFs) * 0.34 * DPR);
+    var bufW = Math.ceil(maxAdv * TALL_X * DPR) + padPx * 2 + rightExtra + 2;
+    var bufH = Math.ceil(Math.max(botF - topF, signBotF - signTopF) * TALL_Y * DPR) + 4;
     var glyphCv = mkCv(bufW, bufH), gfx = glyphCv.getContext('2d');
     var maskCv = mkCv(bufW, bufH), mfx = maskCv.getContext('2d');
     var workCv = mkCv(bufW, bufH), wfx = workCv.getContext('2d');
 
+    var bodyScanner = createInkScanner(fs, topF, botF, FONT_STACK);
+    var signScanner = createInkScanner(signFs, signTopF, signBotF, SIGN_FONT_STACK);
+
     glyphs.forEach(function(g){
+      var info = { fs: g.fs, topF: g.topF, botF: g.botF, scanner: g.sig ? signScanner : bodyScanner };
       var plan = planGlyphStrokes(g.ch, g.wF, info);
-      g.oxCss = g.xF * TALL_X;                 // 글자 원점 (캔버스 CSS px, 줄은 x=0에서 시작)
-      g.lineTop = g.li * lh;
+      g.oxCss = g.xOff + g.xF * TALL_X;                 // 글자 원점 (캔버스 CSS px, 줄은 x=0에서 시작)
       g.strokes = [];
       for (var i = 0; i < plan.strokes.length; i++){
         var rp = plan.strokes[i], pts = [], cum = [0], L = 0;
         for (var k = 0; k < rp.length; k++){
           var cxp = g.oxCss + rp[k][0] * TALL_X;
-          var cyp = g.lineTop + (baselineF + rp[k][1]) * TALL_Y;
+          var cyp = g.lineTop + (g.baselineF + rp[k][1]) * TALL_Y;
           pts.push([cxp, cyp]);
           if (k > 0){
             var ddx = pts[k][0] - pts[k - 1][0], ddy = pts[k][1] - pts[k - 1][1];
@@ -2752,22 +2876,29 @@
         g.strokes.push({ pts: pts, cum: cum, len: Math.max(L, 0.01) });
       }
       if (!g.strokes.length){
-        var bx = g.oxCss, by = g.lineTop + baselineF * TALL_Y;
+        var bx = g.oxCss, by = g.lineTop + g.baselineF * TALL_Y;
         var w0 = Math.max(2, g.wF * TALL_X);
         g.strokes.push({ pts: [[bx, by], [bx + w0, by]], cum: [0, w0], len: w0 });
       }
-      g.cover = coverageOf(plan.ink, plan.strokes, fs, BRUSH);
+      g.cover = coverageOf(plan.ink, plan.strokes, g.fs, BRUSH);
       g.lenAll = 0;
       for (var ls = 0; ls < g.strokes.length; ls++) g.lenAll += g.strokes[ls].len;
-      g.gwPx = Math.ceil(g.wF * TALL_X * DPR) + padPx * 2;
-      g.ghPx = bufH - 2;
+      g.gwPx = Math.min(bufW, Math.ceil(g.wF * TALL_X * DPR) + padPx * 2 + rightExtra + 2);
+      g.ghPx = bufH;
       g.boxX = Math.round(g.oxCss * DPR) - padPx;
-      g.boxY = Math.round((g.lineTop + (baselineF + topF) * TALL_Y) * DPR);
+      g.boxY = Math.round((g.lineTop + (g.baselineF + g.topF) * TALL_Y) * DPR);
     });
 
-    // 글자마다 획 길이(복잡도)를 반영해 시간을 배분한다 (전체 합은 그대로)
-    var avgLenAll = 1;
-    (function(){ var t = 0; glyphs.forEach(function(g){ t += g.lenAll || 0; }); avgLenAll = glyphs.length ? Math.max(0.5, t / glyphs.length) : 1; })();
+    // 글자마다 획 길이(복잡도)를 반영해 시간을 배분한다 (전체 합은 그대로) — 본문·서명 각각의 평균
+    var avgLenAll = 1, signAvgLenAll = 1;
+    (function(){
+      var tb = 0, nb = 0, ts = 0, ns = 0;
+      glyphs.forEach(function(g){
+        if (g.sig){ ts += g.lenAll || 0; ns++; } else { tb += g.lenAll || 0; nb++; }
+      });
+      avgLenAll = nb ? Math.max(0.5, tb / nb) : 1;
+      signAvgLenAll = ns ? Math.max(0.5, ts / ns) : avgLenAll;
+    })();
 
     // 타임라인: 초성→중성→종성 획을 차례로 → 공백은 잠깐 → 문장부호는 짧은 호흡 → 줄바꿈은 이동
     // 긴 편지는 글자 수가 많아 펜 속도를 자연스럽게 살짝 올린다 (짧은 기본 문구는 기존 속도 그대로)
@@ -2777,6 +2908,9 @@
     var PAUSE = { ',': 370, '.': 460, '!': 440, '?': 440, ':': 390, ';': 390, '…': 360, '—': 400, '·': 350 };
     var LIFT_MS = 580;
     var ENTER_MS = 480;
+    var SIGN_LIFT_MS = 760;
+    /* ★ 발신인 서명(— …) 구간만 필기 속도를 지금보다 정확히 3배 느리게(시간 × SIG_SLOW=3.0, 상단 정의)
+       본문 필기 속도는 기존 그대로 유지된다. */
 
     function buildGlyphTiming(g, dur){
       var st = g.strokes, n = st.length;
@@ -2811,24 +2945,31 @@
       var row2 = rows[rli];
       for (var rci = 0; rci < row2.length; rci++){
         var item = row2[rci];
+        var sigMul = item.sig ? SIG_SLOW : 1;
         if (item.space){
-          segs.push({ type: 'space', li: rli, i: rci, start: tAcc, dur: SPACE_MS });
-          tAcc += SPACE_MS;
+          var spMs = SPACE_MS * sigMul;
+          segs.push({ type: 'space', li: rli, i: rci, start: tAcc, dur: spMs, sig: !!item.sig });
+          tAcc += spMs;
           continue;
         }
-        var dur = BASE_GLYPH * clamp(0.58 * ((item.wF * TALL_X) / avgW) + 0.42 * ((item.lenAll || avgLenAll) / avgLenAll), 0.74, 1.45);
+        var aw = item.sig ? signAvgW : avgW;
+        var al = item.sig ? signAvgLenAll : avgLenAll;
+        var dur = BASE_GLYPH * clamp(0.58 * ((item.wF * TALL_X) / aw) + 0.42 * ((item.lenAll || al) / al), 0.74, 1.45);
         if (PAUSE[item.ch] !== undefined) dur *= 0.85;
+        dur *= sigMul;   // ★ 서명 글자만 ×3.0
         buildGlyphTiming(item, dur);
-        segs.push({ type: 'glyph', li: rli, i: rci, ch: item.ch, start: tAcc, dur: dur, g: item });
+        segs.push({ type: 'glyph', li: rli, i: rci, ch: item.ch, start: tAcc, dur: dur, g: item, sig: !!item.sig });
         tAcc += dur;
         if (PAUSE[item.ch] !== undefined){
-          segs.push({ type: 'pause', li: rli, i: rci, ch: item.ch, start: tAcc, dur: PAUSE[item.ch] });
-          tAcc += PAUSE[item.ch];
+          var pzMs = PAUSE[item.ch] * sigMul;
+          segs.push({ type: 'pause', li: rli, i: rci, ch: item.ch, start: tAcc, dur: pzMs, sig: !!item.sig });
+          tAcc += pzMs;
         }
       }
       if (rli < rows.length - 1){
-        segs.push({ type: 'lift', li: rli, fromLi: rli, toLi: rli + 1, start: tAcc, dur: LIFT_MS });
-        tAcc += LIFT_MS;
+        var liftDur = (rli === rows.length - 2) ? SIGN_LIFT_MS : LIFT_MS;
+        segs.push({ type: 'lift', li: rli, fromLi: rli, toLi: rli + 1, start: tAcc, dur: liftDur });
+        tAcc += liftDur;
       }
     }
 
@@ -2858,7 +2999,8 @@
       canvas: canvas, bctx: bctx, commitCv: commitCv, commitCtx: commitCtx,
       glyphCv: glyphCv, gfx: gfx, maskCv: maskCv, mfx: mfx, workCv: workCv, wfx: wfx,
       DPR: DPR, fs: fs, lh: lh, W: W, H: H, baselineF: baselineF, topF: topF, botF: botF,
-      bufW: bufW, bufH: bufH, padPx: padPx, BRUSH: BRUSH, glyphs: glyphs, rows: rows, lines: lines
+      bufW: bufW, bufH: bufH, padPx: padPx, BRUSH: BRUSH, glyphs: glyphs, rows: rows, lines: lines,
+      lineSpecs: lineSpecs, signText: signText, signFs: signFs
     };
 
     writeSegs = segs;
@@ -2869,7 +3011,6 @@
     penEl.classList.add('on');
     penEl.classList.remove('lift');
     writeLifted = false;
-    $('signFrom').classList.remove('on');
     syncArtUI();
     drawArt(0, performance.now());
 
@@ -2941,8 +3082,8 @@
       var D = wstate.DPR;
       gfx.setTransform(1, 0, 0, 1, 0, 0);
       gfx.clearRect(0, 0, wstate.bufW, wstate.bufH);
-      gfx.setTransform(TALL_X * D, 0, 0, TALL_Y * D, wstate.padPx, (-wstate.topF) * TALL_Y * D);
-      gfx.font = wstate.fs + 'px ' + FONT_STACK;
+      gfx.setTransform(TALL_X * D, 0, 0, TALL_Y * D, wstate.padPx, (-g.topF) * TALL_Y * D);
+      gfx.font = g.fs + 'px ' + g.font;
       gfx.textBaseline = 'alphabetic';
       gfx.fillStyle = INK_COLOR;
       gfx.fillText(g.ch, 0, 0);
@@ -2965,8 +3106,8 @@
       } else {
         // 준비되지 않은 글자(건너뛰기·시크 등)는 완성 글자 그대로 커밋
         cc.save();
-        cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, g.oxCss * D, (g.lineTop + wstate.baselineF * TALL_Y) * D);
-        cc.font = wstate.fs + 'px ' + FONT_STACK;
+        cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, g.oxCss * D, (g.lineTop + g.baselineF * TALL_Y) * D);
+        cc.font = g.fs + 'px ' + g.font;
         cc.textBaseline = 'alphabetic';
         cc.fillStyle = INK_COLOR;
         cc.fillText(g.ch, 0, 0);
@@ -3074,7 +3215,7 @@
       var tipX = br.left - pr.left + px, tipY = br.top - pr.top + py;
       var tiltNow = penTiltFor(pr.left + tipX, pr.top + tipY, sc, window.innerWidth, window.innerHeight);
       placePen(tipX, tipY, tiltNow, sc);
-      writeProbe = { tipX: tipX, tipY: tipY, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: tiltNow, scale: sc, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : '') };
+      writeProbe = { tipX: tipX, tipY: tipY, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: tiltNow, scale: sc, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : ''), sig: !!seg.sig, font: (seg.type === 'glyph' ? seg.g.font : '') };
 
       $('artProgressBar').style.width = Math.round(clamp(t / writeTotal, 0, 1) * 100) + '%';
       writeRAF = requestAnimationFrame(tick);
@@ -3089,13 +3230,15 @@
     var cv = ws.canvas, bc = ws.bctx, cc = ws.commitCtx, D = ws.DPR;
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, cv.width, cv.height);
     cc.setTransform(1, 0, 0, 1, 0, 0); cc.clearRect(0, 0, cv.width, cv.height);
-    for (var li = 0; li < ws.lines.length; li++){
+    var specs = ws.lineSpecs || [];
+    for (var i = 0; i < specs.length; i++){
+      var sp = specs[i];
       cc.save();
-      cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, 0, (li * ws.lh + ws.baselineF * TALL_Y) * D);
-      cc.font = ws.fs + 'px ' + FONT_STACK;
+      cc.setTransform(TALL_X * D, 0, 0, TALL_Y * D, (sp.xOff || 0) * D, (sp.lineTop + sp.baselineF * TALL_Y) * D);
+      cc.font = sp.fs + 'px ' + sp.font;
       cc.textBaseline = 'alphabetic';
       cc.fillStyle = INK_COLOR;
-      cc.fillText(ws.lines[li], 0, 0);
+      cc.fillText(sp.text, 0, 0);
       cc.restore();
     }
     bc.drawImage(ws.commitCv, 0, 0);
@@ -3108,8 +3251,7 @@
     if ($('toast').classList.contains('on')) placeToast();
     if (penEl) penEl.classList.remove('on', 'lift');
     writeLifted = false;
-    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale, stroke: 0, strokes: 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: '' };
-    $('signFrom').classList.add('on');
+    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale, stroke: 0, strokes: 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: '', sig: false, font: '' };
     $('artProgressBar').style.width = '100%';
     phase = 'ready';
     hideVeil(true);
@@ -3254,7 +3396,6 @@
     $('screenLetter').classList.remove('exiting', 'writing');
     $('letterScroll').scrollTop = 0;
     renderFullBody();
-    $('signFrom').classList.add('on');
     syncArtUI();
   }
   // 🎨 액자 보기 — 다시 전체화면 라이브 액자로
@@ -7245,7 +7386,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, state: verseState, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, audioStartPending: !!audioDelayTimer, audioScheduledAt: audioScheduledAt || null, audioStartRequestedAt: audioStartRequestedAt || null, natureTotalMs: NATURE_TOTAL_MS, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, state: verseState, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, audioStartPending: !!audioDelayTimer, audioScheduledAt: audioScheduledAt || null, audioStartRequestedAt: audioStartRequestedAt || null, natureTotalMs: NATURE_TOTAL_MS, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', sig: !!writeProbe.sig, font: writeProbe.font || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
@@ -7281,7 +7422,8 @@
       forceVerseHide: forceVerseHide,
       restartVerseCycle: function(opts){ return startVerseCycle(opts || {}); },
       getStageMark: function(){ var mk = $('stageMark'); if (!mk) return null; var cs = getComputedStyle(mk), r = mk.getBoundingClientRect(); return { text: mk.textContent, href: mk.href, target: mk.target, rel: mk.rel, recipientMode: document.body.classList.contains('recipient-mode'), display: cs.display, opacity: +(parseFloat(cs.opacity) || 0).toFixed(3), visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (parseFloat(cs.opacity) || 0) > 0.02 && r.width > 1 && r.height > 1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; },
-      getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
+      getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, sig: !!s.sig, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1), len: (s.g ? +(s.g.lenAll || 0).toFixed(2) : 0) }; }); },
+      getSignInfo: function(){ return { text: wstate ? wstate.signText : null, fs: wstate ? wstate.signFs : null, glyphs: wstate ? wstate.glyphs.filter(function(g){ return g.sig; }).map(function(g){ return g.ch; }).join('') : '', slow: SIG_SLOW, sigSum: +writeSegs.filter(function(s){ return s.sig; }).reduce(function(a, s){ return a + (s.dur || 0); }, 0).toFixed(1) }; },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
       seekAmbient: function(ms){ ambientEpoch = performance.now() - Math.max(0, ms); },

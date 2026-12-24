@@ -2319,21 +2319,13 @@
     </div>
     <h2 id="completeTitle">✨ 숨은 움직임 4개 모두 발견!</h2>
     <p id="completeDesc">
-      축하해요! 원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>
-      살아 움직이는 그림을 보는 동안 노래가 흘러요.
+      축하해요! 완성된 수채화를 보는 동안<br/>
+      <b>시편 1편</b> 찬양이 흘러요.
     </p>
     <div class="track-grid">
-      <button class="track-btn" data-track="20s">
-        <b>🎧 20대 · 로파이 어쿠스틱 CCM</b>
-        <span>부드러운 일렉피아노 · 힐링 보컬 (45초)</span>
-      </button>
-      <button class="track-btn" data-track="40s">
-        <b>🎹 40~50대 · 피아노 발라드 CCM</b>
-        <span>은혜로운 피아노 · 어쿠스틱 보컬 (45초)</span>
-      </button>
-      <button class="track-btn" data-track="60s">
-        <b>🎻 60대+ · 첼로·바이올린 경음악</b>
-        <span>보컬 없는 평안한 찬양 연주곡 (44초)</span>
+      <button class="track-btn active" data-track="psalm1">
+        <b>🎵 시편 1편</b>
+        <span>오리지널 찬양 · 2분 42초</span>
       </button>
     </div>
     <div class="complete-btns">
@@ -2643,8 +2635,8 @@
 
   function openCompleteBanner(forTracksOnly) {
     if (forTracksOnly && found.size < spots.length) {
-      completeTitle.textContent = "🎵 시편 1편 CCM 선택";
-      completeDesc.innerHTML = "원하시는 <b>세대별 시편 1편 CCM</b>을 고르면<br/>암송에 이어서 노래가 흘러요.";
+      completeTitle.textContent = "🎵 시편 1편 찬양";
+      completeDesc.innerHTML = "기본 배경 음악은 <b>시편 1편</b>이에요.<br/>암송에 이어서 노래가 흘러요.";
     } else {
       completeTitle.textContent = DEFAULT_COMPLETE_TITLE;
       completeDesc.innerHTML = DEFAULT_COMPLETE_DESC;
@@ -3697,7 +3689,7 @@
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = bgmSlotSelected()
       ? "🎙 내 암송을 먼저 들려드려요. 끝나면 배경 음악이 이어서 흘러요."
-      : "🎙 내 암송을 먼저 들려드려요. 끝나면 배경 음악을 고를 수 있어요.";
+      : "🎙 내 암송을 먼저 들려드려요. 끝나면 시편 1편 찬양이 이어서 흘러요.";
     prepareVoiceGraphInGesture(); // 클릭 제스처 안에서 AudioContext 준비(실패 시 일반 <audio> 재생)
     const p = voiceAudio.play();
     if (p && p.catch) {
@@ -3752,9 +3744,9 @@
     updateVoiceButtons();
     if (!bgmSlotSelected()) {
       voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = "3곡 중 한 곡을 골라 주세요.";
+      voiceStatus.textContent = "시편 1편 찬양을 선택해 주세요.";
       openCompleteBanner(true);
-      showToast("3곡 중 한 곡을 고르면 배경 음악이 흘러요 🎵");
+      showToast("시편 1편 찬양을 선택하면 배경 음악이 흘러요 🎵");
       return;
     }
     applyBgmSource();
@@ -3783,9 +3775,9 @@
     if (!bgmSlotSelected()) {
       pendingChain = true;
       voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = "암송이 끝났어요! 3곡 중 한 곡을 고르면 이어서 흘러요.";
+      voiceStatus.textContent = "암송이 끝났어요! 시편 1편 찬양을 선택하면 이어서 흘러요.";
       openCompleteBanner(true);
-      showToast("내 암송이 끝났어요! 3곡 중 한 곡을 고르면 이어서 배경 음악이 흘러요 🎵");
+      showToast("내 암송이 끝났어요! 시편 1편 찬양을 선택하면 이어서 배경 음악이 흘러요 🎵");
       return;
     }
     applyBgmSource();
@@ -5609,18 +5601,18 @@
     e.currentTarget.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
   });
 
+  // 내장 배경 음악은 시편 1편 오리지널 찬양 1곡뿐이다. (사용자 내 암송 녹음 슬롯과 📁 파일 바꾸기는 그대로 유지)
   const TRACKS = {
-    "20s": { file: "track-20s.mp3", name: "20대 로파이 CCM", label: "🎧 20대 로파이 CCM" },
-    "40s": { file: "track-40s.mp3", name: "40~50대 피아노 CCM", label: "🎹 40~50대 피아노 CCM" },
-    "60s": { file: "track-60s.mp3", name: "60대+ 현악 경음악", label: "🎻 60대+ 현악 경음악" },
+    "psalm1": { file: "assets/psalm1.mp3", name: "시편 1편", label: "🎵 시편 1편" },
   };
+  const DEFAULT_TRACK_KEY = "psalm1";
   const bgmAudio = document.getElementById("bgmAudio");
   const musicBar = document.getElementById("musicBar");
   const musicTitle = document.getElementById("musicTitle");
   const musicToggle = document.getElementById("musicToggle");
   const musicOpenBtn = document.getElementById("musicOpenBtn");
   const musicFileInput = document.getElementById("musicFileInput");
-  let currentTrackKey = null;   // 슬롯 B: 내장 3곡 중 선택
+  let currentTrackKey = DEFAULT_TRACK_KEY;   // 슬롯 B: 내장 1곡(시편 1편) 기본 선택
   let bgmFile = null;           // 슬롯 B: 유저 오디오 파일 { url, name, dur }
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;
@@ -6736,7 +6728,7 @@
     window.__lastAudioLabel = "";
     paintOverlay.classList.remove("hidden");
     statusText.textContent = "버튼을 눌러 시편 1편 1절을 암송하며 수채화를 물들여 보세요!";
-    currentTrackKey = null;
+    currentTrackKey = DEFAULT_TRACK_KEY;
     clearBgmFile();
     bgmLoadedSrc = "";
     try { bgmAudio.pause(); bgmAudio.removeAttribute("src"); } catch (e) {}

@@ -6160,7 +6160,9 @@
     if (vert === 'bottom') safeBottom = portrait ? (art.t + art.h - bottomGap + 4) : (vh - bottomGap + 4);
     for (var tries = 0; tries < 12; tries++){
       var r = stageVerseEl.getBoundingClientRect();
-      if (r.bottom <= safeBottom + 0.5 && r.top >= safeTop) break;
+      // 아래 모서리에 붙인 경우(귀퉁이)는 위로 넘치지만 않으면 되고, 위에서 시작하는 경우는 아래로 넘치지만 않으면 된다
+      var fits = (vert === 'bottom') ? (r.top >= safeTop - 0.5) : (r.bottom <= safeBottom + 0.5 && r.top >= safeTop - 0.5);
+      if (fits) break;
       fs -= 0.6;
       if (fs < 8.2) break;
       stageVerseEl.style.fontSize = fs.toFixed(2) + 'px';
@@ -7050,7 +7052,13 @@
     });
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function(){ /* 폰트 준비 완료 */ });
+      document.fonts.ready.then(function(){
+        // 폰트가 늦게 도착하면 줄 수·높이가 달라진다 — 액자 위 성구 배치를 한 번 다시 잡는다
+        if (stageVisible && phase === 'complete' && !textFx.hidden){
+          layoutStageVerse();
+          if (!textFx.exiting) measureVerseLines();
+        }
+      });
     }
   }
 

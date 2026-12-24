@@ -537,13 +537,28 @@
   #pen{
     /* 편지 화면(#screenLetter z-index:50)과 헤더 위에 그려져 펜촉·배럴·피니얼이 잘리지 않고 온전히 보인다 */
     position:fixed; left:0; top:0; width:48px; height:300px; z-index:60; pointer-events:none;
-    overflow:visible; opacity:0; transition:opacity .3s ease; will-change:transform;
+    overflow:visible; opacity:0; transition:opacity .3s ease, filter .7s ease; will-change:transform;
     transform-origin:0 0;
-    filter:drop-shadow(3px 5px 3.5px rgba(56,34,8,.42)) drop-shadow(0 0 6px rgba(255,214,120,.25));
+    /* #2 수채화(꽂힌 상태 .dormant) ↔ 실물 금촉 전환: 두 필터의 함수 목록을 같게 해 0.7초 동안 부드럽게 녹아 든다 */
+    filter:drop-shadow(3px 5px 3.5px rgba(56,34,8,.42)) drop-shadow(0 0 6px rgba(255,214,120,.25)) saturate(1) sepia(0) opacity(1) blur(0px);
   }
   #pen.on{ opacity:1; }
+  #pen.dormant{ /* 수채화 그림 속에 꽂혀 있는 만년필 — 물감처럼 채도가 빠지고 가장자리가 살짝 번진 상태 */
+    filter:drop-shadow(1px 2px 2px rgba(84,56,30,.30)) drop-shadow(0 0 0 rgba(255,214,120,0)) saturate(.16) sepia(.55) opacity(.72) blur(.42px);
+  }
   #pen .pen-spark{ opacity:.92; transition:opacity .2s ease; }
   #pen.lift .pen-spark{ opacity:.1; }
+  #pen.dormant .pen-spark{ opacity:0; }
+
+  /* ── #2 수채화 펜 꽂이: 편지지 오른쪽 아래 여백에 늘 놓여 있는 수채화 홀더 ──
+     (꽂힌 만년필은 #pen 이 .dormant 상태로 이 홀더 입구에 앉아 있다가 필기 시작 시 깨어나 뽑힌다) */
+  .pen-stand{
+    position:relative; align-self:flex-end; flex:0 0 auto; width:88px; height:110px;
+    margin:6px -2px 2px auto; pointer-events:none; z-index:3;
+  }
+  .pen-stand svg{ width:100%; height:100%; display:block; overflow:visible; }
+  .paper > .pen-stand{ margin-top:auto; }              /* 짧은 편지: 펜 꽂이가 성구 줄 바로 위 오른쪽에 자리 잡는다 */
+  .paper > .pen-stand + .paper-note{ margin-top:4px; }
   #pen .spark-core{ transform-origin:0 0; animation:gwPenSpark 1.45s ease-in-out infinite; }
   #pen .spark-small{ transform-origin:0 0; animation:gwPenSpark 1.05s ease-in-out -.45s infinite; }
   #pen .spark-dot{ animation:gwPenDot 1.9s ease-in-out infinite; }
@@ -1092,18 +1107,9 @@
           <button class="preset-chip" type="button" data-type="xmas">🎄 성탄·새해</button>
         </div>
         <div class="work-bar" id="workBar" role="group" aria-label="그림(작품) 고르기">
-          <span class="work-bar-label">그림 · 11편</span>
+          <!-- ★ 공개 작품 잠금: 지금은 시편 1편만 공개·발송한다 (다른 장 칩은 PUBLIC_WORKS 확장 시 복원) -->
+          <span class="work-bar-label">그림 · 시편 1편</span>
           <button class="work-chip active" type="button" data-work="p1">시편 1편</button>
-          <button class="work-chip" type="button" data-work="p19">시편 19편</button>
-          <button class="work-chip" type="button" data-work="p23">시편 23편</button>
-          <button class="work-chip" type="button" data-work="p27">시편 27편</button>
-          <button class="work-chip" type="button" data-work="p52">시편 52편</button>
-          <button class="work-chip" type="button" data-work="p91">시편 91편</button>
-          <button class="work-chip" type="button" data-work="p100">시편 100편</button>
-          <button class="work-chip" type="button" data-work="p104">시편 104편</button>
-          <button class="work-chip" type="button" data-work="p121">시편 121편</button>
-          <button class="work-chip" type="button" data-work="p128">시편 128편</button>
-          <button class="work-chip" type="button" data-work="p139">시편 139편</button>
           <button class="fx-rand-chip" type="button" id="btnRandFx" aria-label="랜덤 연출 뽑기">🎲 랜덤 연출</button>
         </div>
       </div>
@@ -1148,6 +1154,44 @@
           <div class="paper-sign">
             <span class="paper-date" id="paperDate">2026. 12. 23</span>
           </div>
+        </div>
+
+        <!-- #2 수채화 펜 꽂이 (오른쪽 아래 여백) — 꽂힌 만년필은 #pen 이 수채화(.dormant) 상태로 이 입구에 앉는다 -->
+        <div class="pen-stand" id="penStand" aria-hidden="true">
+          <svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <filter id="psWcEdge" x="-25%" y="-25%" width="150%" height="150%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.048" numOctaves="2" seed="11" result="psN"/>
+                <feDisplacementMap in="SourceGraphic" in2="psN" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+                <feGaussianBlur stdDeviation=".3"/>
+              </filter>
+              <filter id="psWcBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8"/></filter>
+              <radialGradient id="psPool" cx="50%" cy="50%" r="50%">
+                <stop offset="0" stop-color="#b4926c" stop-opacity=".36"/>
+                <stop offset=".68" stop-color="#b4926c" stop-opacity=".16"/>
+                <stop offset="1" stop-color="#b4926c" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <ellipse cx="62" cy="136" rx="44" ry="11" fill="url(#psPool)"/>
+            <g filter="url(#psWcEdge)">
+              <path d="M32 104 C 31 118 34 130 40 136 C 47 142 77 142 84 136 C 90 130 93 118 92 104 Z" fill="#8fab9b" opacity=".58"/>
+              <path d="M36 106 C 35 118 38 130 43 135 C 49 140 75 140 81 135 C 86 130 89 118 88 106 Z" fill="#cba47a" opacity=".42"/>
+              <path d="M45 110 C 44 120 46 130 50 135 C 56 139 68 139 74 135 C 78 130 80 120 79 110 Z" fill="#f8efdd" opacity=".6"/>
+              <path d="M84 108 C 86 118 84 130 79 136 C 84 134 88 124 90 112 Z" fill="#6f8a9c" opacity=".46"/>
+            </g>
+            <g fill="none" stroke="#5c4531" stroke-width=".85" stroke-linecap="round" opacity=".55">
+              <path d="M32 104 C 31 118 34 130 40 136 C 47 142 77 142 84 136 C 90 130 93 118 92 104"/>
+              <path d="M35 115 C 40 112 46 110 51 109.4" opacity=".45"/>
+            </g>
+            <ellipse cx="62" cy="104" rx="30" ry="8.2" fill="#6b5a48" opacity=".5"/>
+            <ellipse cx="62" cy="104" rx="30" ry="8.2" fill="none" stroke="#5c4531" stroke-width=".9" opacity=".62"/>
+            <ellipse cx="62" cy="105.4" rx="24" ry="5.6" fill="#3f3328" opacity=".56"/>
+            <circle cx="14" cy="118" r="2.2" fill="#9db3a5" opacity=".48"/>
+            <circle cx="104" cy="112" r="1.6" fill="#c9ae87" opacity=".52"/>
+            <circle cx="102" cy="132" r="2.8" fill="#8ea3ad" opacity=".28"/>
+            <circle cx="16" cy="102" r="1.2" fill="#c9ae87" opacity=".42"/>
+            <path d="M24 138 C 36 145 54 148 72 146" fill="none" stroke="#b4926c" stroke-width="2.4" stroke-linecap="round" opacity=".26" filter="url(#psWcBlur)"/>
+          </svg>
         </div>
 
         <div class="paper-note">
@@ -1230,19 +1274,10 @@
       </div>
     </div>
     <div class="field">
-      <span>그림(작품)</span>
+      <span>그림(작품) <em>현재는 시편 1편만 공개</em></span>
+      <!-- ★ 공개 작품 잠금: 시편 1편만 (PUBLIC_WORKS) -->
       <div class="type-chips" id="workChips">
-        <button class="chip" type="button" data-work="p1">시편 1편</button>
-        <button class="chip" type="button" data-work="p19">시편 19편</button>
-        <button class="chip" type="button" data-work="p23">시편 23편</button>
-        <button class="chip" type="button" data-work="p27">시편 27편</button>
-        <button class="chip" type="button" data-work="p52">시편 52편</button>
-        <button class="chip" type="button" data-work="p91">시편 91편</button>
-        <button class="chip" type="button" data-work="p100">시편 100편</button>
-        <button class="chip" type="button" data-work="p104">시편 104편</button>
-        <button class="chip" type="button" data-work="p121">시편 121편</button>
-        <button class="chip" type="button" data-work="p128">시편 128편</button>
-        <button class="chip" type="button" data-work="p139">시편 139편</button>
+        <button class="chip active" type="button" data-work="p1">시편 1편</button>
       </div>
     </div>
     <label class="field">
@@ -1780,10 +1815,18 @@
   var backUrl = '../app-p1-k9x3m7v2/';
 
   /* ══════════════════════ 작품(그림) 헬퍼 ══════════════════════ */
+  /* ★ 공개 작품 잠금 (2026-12-24 사용자 확정): 지금은 '시편 1편(p1)'만 공개·발송한다.
+     · 나머지 시편(19·23·27·52·91·100·104·121·128·139)은 WORKS에 정의만 남겨 두고(향후 확장용),
+       UI 칩 · URL 파라미터(?art=p23 등) · #letter= 공유 해시로 강제 지정해도 무조건 p1로 폴백한다.
+     · 새 장을 공개할 때는 아래 PUBLIC_WORKS 배열에 id를 추가하고 해당 칩을 되살리면 된다. */
+  var PUBLIC_WORKS = ['p1'];
+  function isPublicWork(id){ return PUBLIC_WORKS.indexOf(id) >= 0; }
   function resolveWorkId(v){
     if (typeof v !== 'string') return null;
     var key = v.trim().toLowerCase();
-    return WORK_ALIASES[key] || null;
+    var id = WORK_ALIASES[key] || null;
+    if (!id) return null;
+    return isPublicWork(id) ? id : PUBLIC_WORKS[0];   // 비공개 장은 시편 1편으로 강제 폴백
   }
   function currentWork(){ return WORKS[state.work] || WORKS.p1; }
   function defaultBody(type, workId){
@@ -1886,7 +1929,7 @@
     } else {
       letter.classList.remove('active'); letter.classList.remove('leaving', 'exiting', 'writing');
       env.classList.add('active');
-      if (penEl) penEl.classList.remove('on', 'lift');
+      hidePen();
     }
   }
 
@@ -1948,7 +1991,7 @@
   var bodyEl = $('paperBody');
   var paperEl = $('paper');
   var penEl = $('pen');
-  var writeRAF = 0, writeSegs = [], writeT0 = 0, writeTotal = 0;
+  var writeRAF = 0, writeSegs = [], writeT0 = 0, writeTotal = 0, writeSigEnd = 0;
   var writeHoldMs = null;   // 검증용: 지정 시 필기 시간을 해당 ms에 고정 (평소 null)
   var writeLifted = false;
   var SIG_SLOW = 3.0;       // 발신인 서명 구간만 필기 시간 ×3.0 (본문은 1.0 그대로 — 영문 카드와 동일)
@@ -2226,6 +2269,94 @@
     penEl.style.transform = 'translate(' + vx.toFixed(2) + 'px,' + vy.toFixed(2) + 'px) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc + ') translate(' + (-PEN_TIP_X) + 'px,' + (-PEN_TIP_Y) + 'px)';
   }
 
+  /* ══════════════════════ #2 수채화 펜 꽂이 & 살아나는 만년필 ══════════════════════
+     · 편지지 오른쪽 아래 .pen-stand(수채화 홀더)에 #pen 이 .dormant(수채화 그림) 상태로 꽂혀 있다.
+     · 필기 시작: wake(0.7s 금촉으로 깨어남) → pull(0.8s 곡선으로 첫 글자 시작점까지) → 필기
+     · 서명 완료: return(0.9s 곡선 복귀) → dormant(0.7s 수채화로 서서히 정착) */
+  var PEN_STAND_ROT = -16;       // 꽂힌 자세(시계 반대 16° — 배럴이 왼쪽 위로 기울어 꽂힘)
+  var PEN_STAND_SCALE = 0.22;    // 꽂힌 만년필 크기
+  var PEN_WAKE_MS = 700;         // 수채화 → 실물 금촉으로 깨어나는 시간
+  var PEN_PULL_MS = 800;         // 펜 꽂이에서 첫 글자 시작점으로 곡선 이동
+  var PEN_RETURN_MS = 900;       // 서명 완료 후 펜 꽂이로 곡선 복귀
+  var PEN_DORMANT_MS = 700;      // 꽂힌 뒤 수채화 그림으로 서서히 되돌아가는 시간
+  var PEN_STAND_AX = 0.5167, PEN_STAND_AY = 0.6933;   // 홀더 입구 중심 (viewBox 62,104 / 120×150)
+  var penStandEl = $('penStand');
+  var penParked = false, parkRAF = 0, penWoke = false, penDormant = false;
+  var penLastLogicalX = 0, penLastLogicalY = 0, penLastRot = 130, penLastScale = 0.45;
+
+  function standAnchorPaper(){
+    if (!penStandEl) penStandEl = $('penStand');
+    if (!penStandEl) return null;
+    var sr = penStandEl.getBoundingClientRect();
+    if (sr.width < 2 || sr.height < 2) return null;
+    var pr = paperEl.getBoundingClientRect();
+    return { x: sr.left - pr.left + sr.width * PEN_STAND_AX, y: sr.top - pr.top + sr.height * PEN_STAND_AY };
+  }
+  function placePenParked(){
+    if (!penEl) ensurePen();
+    penEl.classList.add('on', 'dormant');   // 스타일 계산 전에 먼저: 처음 나타날 때 금촉→수채화 전환이 생기지 않는다
+    penEl.classList.remove('lift');
+    var a = standAnchorPaper();
+    if (!a) return;
+    placePen(a.x, a.y, PEN_STAND_ROT, PEN_STAND_SCALE);
+    writeProbe.tipX = a.x; writeProbe.tipY = a.y; writeProbe.rot = PEN_STAND_ROT; writeProbe.scale = PEN_STAND_SCALE;
+    writeProbe.kind = 'stand'; writeProbe.sx = 1; writeProbe.sy = 1; writeProbe.logX = null; writeProbe.logY = null;
+  }
+  function stopParkedPen(){
+    penParked = false;
+    if (parkRAF){ cancelAnimationFrame(parkRAF); parkRAF = 0; }
+  }
+  function startParkedLoop(){
+    stopParkedPen();
+    penParked = true;
+    var loop = function(){
+      if (!penParked) { parkRAF = 0; return; }
+      if (phase === 'writing') { penParked = false; parkRAF = 0; return; }
+      var scr = $('screenLetter');
+      if (!scr || !scr.classList.contains('active') || scr.classList.contains('exiting')) { penParked = false; parkRAF = 0; return; }
+      placePenParked();   // 스크롤·회전에도 꽂힌 자리를 따라간다
+      parkRAF = requestAnimationFrame(loop);
+    };
+    parkRAF = requestAnimationFrame(loop);
+  }
+  function hidePen(){
+    stopParkedPen();
+    if (penEl) penEl.classList.remove('on', 'lift', 'dormant');
+  }
+  /* #1 회전·리사이즈: 지금 실제로 표시된 캔버스 크기(getBoundingClientRect)에 맞춰
+     캔버스 표시 높이(가로세로 같은 배율)와 만년필 펜촉 위치를 즉시 재계산한다 */
+  function syncCanvasDisplaySize(){
+    if (!wstate || !wstate.canvas || !(wstate.W > 0) || !(wstate.H > 0)) return;
+    var br = wstate.canvas.getBoundingClientRect();
+    if (br.width < 1) return;
+    var wantH = wstate.H * (br.width / wstate.W);
+    if (Math.abs(br.height - wantH) > 0.6) wstate.canvas.style.height = wantH.toFixed(2) + 'px';
+  }
+  function syncPenToLayout(){
+    syncCanvasDisplaySize();
+    if (phase === 'writing' && wstate && wstate.canvas && penEl && penEl.classList.contains('on')){
+      var kind = writeProbe.kind;
+      if (kind === 'stand' || kind === 'wake' || kind === 'dormant'){
+        var a = standAnchorPaper();
+        if (a){
+          placePen(a.x, a.y, PEN_STAND_ROT, PEN_STAND_SCALE);
+          writeProbe.tipX = a.x; writeProbe.tipY = a.y; writeProbe.rot = PEN_STAND_ROT; writeProbe.scale = PEN_STAND_SCALE;
+        }
+      } else if (kind !== 'pull' && kind !== 'return' && writeProbe.logX != null){
+        var br = wstate.canvas.getBoundingClientRect(), pr = paperEl.getBoundingClientRect();
+        var sx = wstate.W > 0 ? br.width / wstate.W : 1, sy = wstate.H > 0 ? br.height / wstate.H : 1;
+        var scNow = penScale();
+        var paperX = br.left - pr.left + writeProbe.logX * sx, paperY = br.top - pr.top + writeProbe.logY * sy;
+        var rotNow = penTiltFor(br.left + writeProbe.logX * sx, br.top + writeProbe.logY * sy, scNow, window.innerWidth, window.innerHeight);
+        placePen(paperX, paperY, rotNow, scNow);
+        writeProbe.tipX = paperX; writeProbe.tipY = paperY; writeProbe.rot = rotNow; writeProbe.scale = scNow;
+        writeProbe.sx = sx; writeProbe.sy = sy;
+      }
+    } else if (penParked){
+      placePenParked();
+    }
+  }
+
   var writeToken = 0;
   function startWriting(){
     var token = ++writeToken;
@@ -2239,8 +2370,11 @@
     $('screenLetter').classList.add('writing');
     $('screenLetter').classList.remove('exiting');
     $('natureChip').classList.remove('on');
-    if (penEl) penEl.classList.remove('on', 'lift');
     writeLifted = false;
+    penWoke = false; penDormant = false;
+    // #2 편지지가 나타나면 수채화 펜 꽂이에 꽂힌 만년필부터 보여 준다 (글씨를 쓰기 시작하면 깨어나 뽑힌다)
+    placePenParked();
+    startParkedLoop();
     resetArtToSketch();
     hideVeil(true);
     // 손글씨 폰트(Yeon Sung)가 실제 편지 글자까지 로드된 뒤에 글자를 재도록 잠시 기다린다
@@ -2623,11 +2757,26 @@
     }
     function emit(def, bb){
       var bw = Math.max(0.6, bb[2] - bb[0]), bh = Math.max(0.6, bb[3] - bb[1]);
+      /* #3 경로를 촘촘하게 보강: 획 점 사이를 글자 크기에 비례한 간격으로 나누고 보간점도 잉크 쪽으로 살짝 당겨
+         큰 글씨·장식 필기체의 외곽·세리프가 펜이 지나가는 동안 최대한 덮이도록 한다 (획 개수·필순은 그대로) */
+      var step = Math.max(1.4, fs * 0.10);
       for (var si = 0; si < def.length; si++){
         var norm = def[si], pts = [];
         for (var pi = 0; pi < norm.length; pi++){
           var xf = bb[0] + norm[pi][0] * bw, yf = bb[1] + norm[pi][1] * bh;
           var sn = snapToInk(ink, xf, yf, bb, fs);
+          if (pts.length){
+            var pa = pts[pts.length - 1];
+            var ddx = sn[0] - pa[0], ddy = sn[1] - pa[1];
+            var dL = Math.sqrt(ddx * ddx + ddy * ddy);
+            var nn = Math.min(28, Math.floor(dL / step));
+            for (var k = 1; k < nn; k++){
+              var u = k / nn;
+              var mx = pa[0] + ddx * u, my = pa[1] + ddy * u;
+              var ms = snapToInk(ink, mx, my, bb, fs);
+              pts.push([mx + (ms[0] - mx) * 0.75, my + (ms[1] - my) * 0.75]);
+            }
+          }
           pts.push([sn[0], sn[1]]);
         }
         strokes.push(pts);
@@ -2844,6 +2993,8 @@
     var signAvgW = signCnt ? signW / signCnt : avgW;
 
     var BRUSH = clamp(fs * 0.23, 4.0, 5.6);
+    /* #3 글자 크기(fs)에 비례한 마스크 브러시 — 큰 글씨·서명(장식 획)의 잔여 픽셀을 줄인다 */
+    function glyphBrush(fsz){ return clamp(fsz * 0.30, 4.2, 10.5); }
 
     var padPx = Math.ceil(Math.max(fs, signFs) * 0.42 * DPR);
     var rightExtra = Math.ceil(Math.max(fs, signFs) * 0.34 * DPR);
@@ -2859,6 +3010,8 @@
     glyphs.forEach(function(g){
       var info = { fs: g.fs, topF: g.topF, botF: g.botF, scanner: g.sig ? signScanner : bodyScanner };
       var plan = planGlyphStrokes(g.ch, g.wF, info);
+      g.brush = glyphBrush(g.fs);                       // #3 글자 크기에 비례한 마스크 브러시
+      g.fade = 0;                                       // #3 잔여 획 알파 페이드 진행값 (0→1)
       g.oxCss = g.xOff + g.xF * TALL_X;                 // 글자 원점 (캔버스 CSS px, 줄은 x=0에서 시작)
       g.strokes = [];
       for (var i = 0; i < plan.strokes.length; i++){
@@ -2880,7 +3033,7 @@
         var w0 = Math.max(2, g.wF * TALL_X);
         g.strokes.push({ pts: [[bx, by], [bx + w0, by]], cum: [0, w0], len: w0 });
       }
-      g.cover = coverageOf(plan.ink, plan.strokes, g.fs, BRUSH);
+      g.cover = coverageOf(plan.ink, plan.strokes, g.fs, g.brush);
       g.lenAll = 0;
       for (var ls = 0; ls < g.strokes.length; ls++) g.lenAll += g.strokes[ls].len;
       g.gwPx = Math.min(bufW, Math.ceil(g.wF * TALL_X * DPR) + padPx * 2 + rightExtra + 2);
@@ -2938,8 +3091,13 @@
     var tAcc = 0;
     var firstG = glyphs[0];
     var fpt = firstG ? firstG.strokes[0].pts[0] : [0, 0];
-    segs.push({ type: 'enter', li: 0, i: 0, start: 0, dur: ENTER_MS, toPt: fpt });
-    tAcc = ENTER_MS;
+    /* #2 시작: 수채화 펜 꽂이에 꽂힌 만년필이 금촉으로 깨어나(wake) 뽑혀 첫 글자 시작점으로 곡선 이동(pull)한 뒤 필기 */
+    segs.push({ type: 'wake', li: 0, i: 0, start: 0, dur: PEN_WAKE_MS });
+    tAcc = PEN_WAKE_MS;
+    segs.push({ type: 'pull', li: 0, i: 0, start: tAcc, dur: PEN_PULL_MS, toPt: fpt });
+    tAcc += PEN_PULL_MS;
+    segs.push({ type: 'enter', li: 0, i: 0, start: tAcc, dur: ENTER_MS, toPt: fpt });
+    tAcc += ENTER_MS;
 
     for (var rli = 0; rli < rows.length; rli++){
       var row2 = rows[rli];
@@ -2973,6 +3131,13 @@
       }
     }
 
+    /* #2 끝: 발신인 서명까지 다 쓰면 만년필이 펜 꽂이로 곡선 복귀(return)해 꽂히고 수채화 그림으로 서서히 돌아간다(dormant) */
+    var sigDoneAt = tAcc;
+    segs.push({ type: 'return', li: rows.length - 1, start: tAcc, dur: PEN_RETURN_MS });
+    tAcc += PEN_RETURN_MS;
+    segs.push({ type: 'dormant', li: rows.length - 1, start: tAcc, dur: PEN_DORMANT_MS });
+    tAcc += PEN_DORMANT_MS;
+
     // 이동 구간(space/lift/enter)의 시작·끝 점 연결
     function endPointOf(g){ var s0 = g.strokes[g.strokes.length - 1]; return s0.pts[s0.pts.length - 1]; }
     function startPointOf(g){ return g.strokes[0].pts[0]; }
@@ -3005,12 +3170,16 @@
 
     writeSegs = segs;
     writeTotal = tAcc;
+    writeSigEnd = sigDoneAt;
     writeT0 = performance.now();
     phase = 'writing';
+    stopParkedPen();                  // #2 꽂힌 펜 대기 루프를 멈추고 필기 타임라인이 펜을 움직인다
     ensurePen();
-    penEl.classList.add('on');
+    penEl.classList.add('on', 'dormant');   // wake 구간에서 수채화 → 실물 금촉으로 깨어난다
     penEl.classList.remove('lift');
     writeLifted = false;
+    penWoke = false; penDormant = false;
+    writeProbe = { tipX: 0, tipY: 0, sx: 1, sy: 1, logX: null, logY: null, standX: null, standY: null, line: 0, kind: 'wake', bound: 0, rot: PEN_STAND_ROT, scale: PEN_STAND_SCALE, stroke: 0, strokes: 0, cover: 1, glyph: '', sig: false, font: '' };
     syncArtUI();
     drawArt(0, performance.now());
 
@@ -3019,6 +3188,7 @@
     var curGlyph = null;
     var preparedGlyph = null;
     var inkState = { lastStroke: -1, lastD: 0 };
+    var lastFadeShown = 0;   // #3 잔여 획 페이드가 화면에 반영된 마지막 값
 
     function pointOnStroke(s, d){
       if (d <= 0) return s.pts[0];
@@ -3042,7 +3212,7 @@
       m2.lineJoin = 'round';
       m2.strokeStyle = '#000';
       m2.fillStyle = '#000';
-      m2.lineWidth = wstate.BRUSH;
+      m2.lineWidth = (g.brush || wstate.BRUSH);   // #3 글자 크기에 비례한 브러시
       if (from <= 0.0001){
         var p0 = s.pts[0];
         m2.beginPath(); m2.moveTo(p0[0] + 0.02, p0[1]); m2.lineTo(p0[0], p0[1]); m2.stroke();
@@ -3075,7 +3245,16 @@
       bc.setTransform(1, 0, 0, 1, 0, 0);
       bc.clearRect(0, 0, cv.width, cv.height);
       bc.drawImage(wstate.commitCv, 0, 0);
-      if (g) bc.drawImage(wstate.workCv, 0, 0, g.gwPx, g.ghPx, g.boxX, g.boxY, g.gwPx, g.ghPx);
+      if (g){
+        bc.drawImage(wstate.workCv, 0, 0, g.gwPx, g.ghPx, g.boxX, g.boxY, g.gwPx, g.ghPx);
+        /* #3 아직 마스크가 덮지 못한 잔여 획(장식·세리프)을 글자 마지막 구간에서 부드러운 알파 페이드로 녹여 들인다
+           — 완료 순간(commitGlyph)에 한꺼번에 '탁' 튀어나오지 않게 */
+        if (g.fade > 0.003){
+          bc.globalAlpha = g.fade;
+          bc.drawImage(wstate.glyphCv, 0, 0, g.gwPx, g.ghPx, g.boxX, g.boxY, g.gwPx, g.ghPx);
+          bc.globalAlpha = 1;
+        }
+      }
     }
 
     function prepareGlyph(g){
@@ -3091,6 +3270,7 @@
       mfx.setTransform(1, 0, 0, 1, 0, 0);
       mfx.clearRect(0, 0, wstate.bufW, wstate.bufH);
       inkState = { lastStroke: -1, lastD: 0 };
+      g.fade = 0; lastFadeShown = 0;
       preparedGlyph = g;
       compositeWork(g);
       drawDisplay(g);
@@ -3121,11 +3301,13 @@
       var t = (writeHoldMs !== null) ? writeHoldMs : (now - writeT0);
       if (t >= writeTotal) { finishWriting(); return; }
 
+      var skipped = false;
       while (segIdx < writeSegs.length - 1 && t >= writeSegs[segIdx + 1].start){
         var prevSeg = writeSegs[segIdx];
-        if (prevSeg.type === 'glyph' && !prevSeg.g.committed) commitGlyph(prevSeg.g);
+        if (prevSeg.type === 'glyph' && !prevSeg.g.committed){ commitGlyph(prevSeg.g); skipped = true; }
         segIdx++;
       }
+      if (skipped){ curGlyph = null; drawDisplay(null); }   // 건너뛴 글자(시크 등)도 화면에 바로 반영
       var seg = writeSegs[segIdx];
       var p = clamp((t - seg.start) / seg.dur, 0, 1);
       var px = 0, py = 0, lifted = false, kind = seg.type, bound = 0;
@@ -3151,6 +3333,9 @@
           } else break;
         }
         bound = p;
+        /* #3 글자 완료 직전(진행 82%→100%)에 아직 마스크가 덮지 못한 잔여 획을 부드럽게 알파 페이드로 녹여 들인다 */
+        var fq = clamp((lt / Math.max(1, seg.dur) - 0.82) / 0.18, 0, 1);
+        g.fade = fq <= 0 ? 0 : fq * fq * (3 - 2 * fq);
         if (si < 0){
           var p0 = g.strokes[0].pts[0]; px = p0[0]; py = p0[1];
         } else if (si < nph - 1 && lt >= ph[si].t1 && lt < ph[si + 1].t0){
@@ -3178,7 +3363,9 @@
           inkState.lastStroke = si; inkState.lastD = d;
           compositeWork(g);
           drawDisplay(g);
+          lastFadeShown = g.fade;
         }
+        if (g.fade !== lastFadeShown){ drawDisplay(g); lastFadeShown = g.fade; }   // #3 잔여 획 페이드 진행
       } else if (seg.type === 'enter'){
         px = seg.toPt[0]; py = seg.toPt[1];
       } else if (seg.type === 'space' || seg.type === 'lift'){
@@ -3186,6 +3373,12 @@
         if (seg.type === 'space') e = 0.5 * p + 0.5 * e;
         px = seg.fromPt[0] + (seg.toPt[0] - seg.fromPt[0]) * e;
         py = seg.fromPt[1] + (seg.toPt[1] - seg.fromPt[1]) * e;
+        lifted = true; bound = p;
+      } else if (seg.type === 'wake' || seg.type === 'dormant'){
+        // #2 꽂힌 자리 그대로: wake = 수채화→실물 금촉, dormant = 실물→수채화 (CSS filter 0.7초 전환)
+        lifted = false; bound = seg.type === 'wake' ? p : 1;
+      } else if (seg.type === 'pull' || seg.type === 'return'){
+        // #2 펜 꽂이 ↔ 글자 사이 곡선 이동
         lifted = true; bound = p;
       } else { // pause
         px = seg.fromPt[0]; py = seg.fromPt[1]; bound = 0;
@@ -3200,8 +3393,9 @@
         var curLi = seg.li || 0;
         var band = scEl.clientHeight * 0.56;
         var crNow = wstate.canvas.getBoundingClientRect(), srNow = scEl.getBoundingClientRect();
+        var syNow = wstate.H > 0 ? crNow.height / wstate.H : 1;   // #1 회전 후 축소된 캔버스 표시 배율
         var canvasTopContent = crNow.top - srNow.top + scEl.scrollTop;
-        var lineBottom = canvasTopContent + (curLi + 1) * wstate.lh + 22;
+        var lineBottom = canvasTopContent + ((curLi + 1) * wstate.lh + 22) * syNow;
         var maxScroll = Math.max(0, scEl.scrollHeight - scEl.clientHeight);
         var want = clamp(lineBottom - band, 0, maxScroll);
         if (want > autoScrollTarget) autoScrollTarget = want;
@@ -3210,12 +3404,60 @@
         if (Math.abs(scEl.scrollTop - autoScrollCur) > 0.05) scEl.scrollTop = autoScrollCur;
       }
 
-      // 편지지 기준 좌표로 펜 배치
+      /* ── 펜 배치: #1 회전·리사이즈 대응(지금 실제 표시 크기 getBoundingClientRect 기준 환산) + #2 펜 꽂이 이동 ── */
       var br = wstate.canvas.getBoundingClientRect(), pr = paperEl.getBoundingClientRect();
-      var tipX = br.left - pr.left + px, tipY = br.top - pr.top + py;
-      var tiltNow = penTiltFor(pr.left + tipX, pr.top + tipY, sc, window.innerWidth, window.innerHeight);
-      placePen(tipX, tipY, tiltNow, sc);
-      writeProbe = { tipX: tipX, tipY: tipY, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: tiltNow, scale: sc, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : ''), sig: !!seg.sig, font: (seg.type === 'glyph' ? seg.g.font : '') };
+      var sx = wstate.W > 0 ? br.width / wstate.W : 1, sy = wstate.H > 0 ? br.height / wstate.H : 1;
+      var scNow = penScale();
+      var paperTipX, paperTipY, rotNow;
+      var standA = standAnchorPaper();
+      if (kind === 'wake' || kind === 'dormant'){
+        // 펜 꽂이에 꽂힌 자리 그대로 — 깨어남(wake)·수채화 복귀(dormant)는 filter 전환(.7s)으로 표현
+        if (kind === 'wake' && !penWoke){
+          penWoke = true;
+          penEl.classList.remove('dormant');            // 수채화 → 실물 금촉 (CSS filter 0.7s 전환)
+        }
+        if (kind === 'dormant' && !penDormant){
+          penDormant = true;
+          penEl.classList.add('dormant');               // 실물 금촉 → 수채화 (CSS filter 0.7s 전환)
+        }
+        paperTipX = standA ? standA.x : 0; paperTipY = standA ? standA.y : 0;
+        rotNow = PEN_STAND_ROT; scNow = PEN_STAND_SCALE;
+      } else if (kind === 'pull'){
+        // 펜 꽂이에서 스르륵 뽑혀 첫 글자 시작점으로 우아한 곡선 이동
+        var eP = p * p * (3 - 2 * p);
+        var qP = 1 - eP;
+        var tgtX = br.left - pr.left + seg.toPt[0] * sx, tgtY = br.top - pr.top + seg.toPt[1] * sy;
+        var p0x = standA ? standA.x : tgtX, p0y = standA ? standA.y : tgtY;
+        var ctrlX = p0x + (tgtX - p0x) * 0.42;
+        var ctrlY = Math.min(p0y, tgtY) - Math.max(26, Math.abs(tgtY - p0y) * 0.22);
+        paperTipX = qP * qP * p0x + 2 * qP * eP * ctrlX + eP * eP * tgtX;
+        paperTipY = qP * qP * p0y + 2 * qP * eP * ctrlY + eP * eP * tgtY;
+        var scEnd = penScale();
+        var rotEnd = penTiltFor(br.left + seg.toPt[0] * sx, br.top + seg.toPt[1] * sy, scEnd, window.innerWidth, window.innerHeight);
+        rotNow = PEN_STAND_ROT + (rotEnd - PEN_STAND_ROT) * eP;
+        scNow = PEN_STAND_SCALE + (scEnd - PEN_STAND_SCALE) * eP;
+      } else if (kind === 'return'){
+        // 서명 완료 → 마지막으로 쓴 자리에서 펜 꽂이로 곡선 복귀
+        var eR = p * p * (3 - 2 * p);
+        var qR = 1 - eR;
+        var fromX = br.left - pr.left + penLastLogicalX * sx, fromY = br.top - pr.top + penLastLogicalY * sy;
+        var toX = standA ? standA.x : fromX, toY = standA ? standA.y : fromY;
+        var ctrlX2 = fromX + (toX - fromX) * 0.55;
+        var ctrlY2 = Math.min(fromY, toY) - Math.max(28, Math.abs(toY - fromY) * 0.20);
+        paperTipX = qR * qR * fromX + 2 * qR * eR * ctrlX2 + eR * eR * toX;
+        paperTipY = qR * qR * fromY + 2 * qR * eR * ctrlY2 + eR * eR * toY;
+        rotNow = penLastRot + (PEN_STAND_ROT - penLastRot) * eR;
+        scNow = penLastScale + (PEN_STAND_SCALE - penLastScale) * eR;
+      } else {
+        // 필기: 캔버스 논리 좌표(px,py)를 지금 표시 크기(rect) 기준으로 환산 (#1 회전 버그 수정)
+        paperTipX = br.left - pr.left + px * sx;
+        paperTipY = br.top - pr.top + py * sy;
+        rotNow = penTiltFor(br.left + px * sx, br.top + py * sy, scNow, window.innerWidth, window.innerHeight);
+        penLastLogicalX = px; penLastLogicalY = py; penLastRot = rotNow; penLastScale = scNow;
+      }
+      placePen(paperTipX, paperTipY, rotNow, scNow);
+      var onStand = (kind === 'wake' || kind === 'dormant' || kind === 'pull' || kind === 'return');
+      writeProbe = { tipX: paperTipX, tipY: paperTipY, sx: sx, sy: sy, logX: onStand ? null : px, logY: onStand ? null : py, standX: standA ? standA.x : null, standY: standA ? standA.y : null, line: seg.li || 0, ci: seg.i || 0, kind: kind, bound: bound, rot: rotNow, scale: scNow, stroke: (seg.type === 'glyph' ? inkState.lastStroke + 1 : 0), strokes: (seg.type === 'glyph' ? seg.g.strokes.length : 0), cover: (seg.type === 'glyph' ? seg.g.cover : 1), glyph: (seg.type === 'glyph' ? seg.ch : ''), sig: !!seg.sig, font: (seg.type === 'glyph' ? seg.g.font : '') };
 
       $('artProgressBar').style.width = Math.round(clamp(t / writeTotal, 0, 1) * 100) + '%';
       writeRAF = requestAnimationFrame(tick);
@@ -3249,14 +3491,17 @@
     cancelAnimationFrame(writeRAF);
     renderFullBody();
     if ($('toast').classList.contains('on')) placeToast();
-    if (penEl) penEl.classList.remove('on', 'lift');
+    /* #2 서명 뒤 펜 꽂이로 돌아온 만년필은 수채화 그림 상태로 편지지가 사라질 때까지 그대로 머문다 */
     writeLifted = false;
-    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale, stroke: 0, strokes: 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: '', sig: false, font: '' };
+    penWoke = false; penDormant = true;
+    if (penEl){ penEl.classList.remove('lift'); penEl.classList.add('on', 'dormant'); }
+    writeProbe = { tipX: writeProbe.tipX, tipY: writeProbe.tipY, sx: writeProbe.sx, sy: writeProbe.sy, logX: null, logY: null, standX: writeProbe.standX, standY: writeProbe.standY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: 'done', bound: 0, rot: writeProbe.rot, scale: writeProbe.scale, stroke: 0, strokes: 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: '', sig: false, font: '' };
     $('artProgressBar').style.width = '100%';
     phase = 'ready';
     hideVeil(true);
     syncArtUI();
     drawArt(0, performance.now());
+    startParkedLoop();   // 꽂힌 자리를 스크롤·회전에도 따라가게
     // 긴 편지는 서명 줄까지 보이도록 부드럽게 마저 내려 준다
     var scEnd = $('letterScroll');
     if (scEnd && scEnd.scrollHeight > scEnd.clientHeight + 4) {
@@ -3340,6 +3585,7 @@
     void letterScr.offsetWidth;
     letterScr.classList.add('exiting');
     hideCtrlPill();
+    hidePen();   // #2 액자로 넘어가면 편지지 위 만년필은 사라진다
     $('btnToStage').hidden = true;
     if (phase === 'ready') {
       startBloom();
@@ -3365,6 +3611,7 @@
     stageExitToken++;
     resetVerseCycle();
     cancelAudioDelay();     // 액자를 떠나면 대기 중이던 MP3 등장 예약도 취소
+    hidePen();              // #2 펜 꽂이 대기 루프·만년필 정리
     stageVisible = false;
     if (stageVerseEl){ stageVerseEl.classList.remove('on'); stageVerseEl.hidden = true; }
     if ($('stageFxLabel')) $('stageFxLabel').hidden = true;
@@ -3396,6 +3643,9 @@
     $('screenLetter').classList.remove('exiting', 'writing');
     $('letterScroll').scrollTop = 0;
     renderFullBody();
+    // #2 다시 보기 화면에서도 만년필은 펜 꽂이에 수채화 그림으로 놓여 있다
+    penWoke = false; penDormant = true;
+    placePenParked(); startParkedLoop();
     syncArtUI();
   }
   // 🎨 액자 보기 — 다시 전체화면 라이브 액자로
@@ -3403,6 +3653,7 @@
     if (stageVisible) return;
     stageVisible = true;
     hideCtrlPill();
+    hidePen();   // #2 액자로 돌아가면 편지지 위 만년필은 사라진다
     var st = $('stage');
     st.hidden = false;
     void st.offsetWidth;
@@ -6317,13 +6568,24 @@
     if (!isPortraitStage() && w.frameLandY != null) v = '50.00% ' + w.frameLandY + '%';
     if (v !== lastObjPos && artCanvas){ lastObjPos = v; artCanvas.style.objectPosition = v; }
   }
+  /* #1 회전·리사이즈: 캔버스 표시 크기와 만년필 펜촉 위치를 지금 실제 표시 크기(getBoundingClientRect) 기준으로 즉시 재계산 */
+  function onViewportChange(){
+    syncPenToLayout();
+  }
   window.addEventListener('resize', function(){
     var lt = livingRAF ? (performance.now() - livingT0) : null;
     lastObjPos = '';
     applyStageFraming(performance.now(), lt);
     layoutStageVerse();
     if (stageVerseEl && !stageVerseEl.hidden && !textFx.hidden && !textFx.exiting) measureVerseLines();
+    onViewportChange();
   });
+  window.addEventListener('orientationchange', function(){
+    onViewportChange();                     // 즉시
+    setTimeout(onViewportChange, 80);       // 모바일 브라우저가 레이아웃을 확정한 뒤 한 번 더
+    setTimeout(onViewportChange, 320);
+  });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function(){ onViewportChange(); });
 
   /* ══════════════════════ 액자 위에 떠오르는 핵심 성구 (개역한글 · 2~4절만 짧게) ══════════════════════ */
   var stageVerseEl = $('stageVerse'), stageVerseLinesEl = $('stageVerseLines'), stageVerseRefEl = $('stageVerseRef');
@@ -6994,8 +7256,17 @@
   function packState(){
     return JSON.stringify({ v: 1, t: state.type, a: state.work, to: state.to, fr: state.from, b: normalizeBody(state.body) });
   }
+  /* #5 보안 분리: 발송 링크는 편집 코드가 0바이트인 수신자 전용 뷰어(view-kr-...)를 가리킨다.
+     같은 배포 루트의 형제 폴더로 계산하므로 GitHub Pages와 로컬 테스트 모두에서 동작한다. */
+  var VIEW_DIR = 'view-kr-v9n3t5x1/';
+  function viewerBaseUrl(){
+    var p = location.pathname || '/';
+    var dir = /\/$/.test(p) ? p : p.replace(/[^\/]*$/, '');
+    var parent = dir.replace(/[^\/]+\/$/, '');
+    return location.origin + parent + VIEW_DIR;
+  }
   function makeShareUrl(){
-    var base = location.origin + location.pathname;
+    var base = viewerBaseUrl();
     var bytes = new TextEncoder().encode(packState());
     if (typeof CompressionStream !== 'undefined') {
       try {
@@ -7386,7 +7657,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, state: verseState, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, audioStartPending: !!audioDelayTimer, audioScheduledAt: audioScheduledAt || null, audioStartRequestedAt: audioStartRequestedAt || null, natureTotalMs: NATURE_TOTAL_MS, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', sig: !!writeProbe.sig, font: writeProbe.font || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, state: verseState, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, audioStartPending: !!audioDelayTimer, audioScheduledAt: audioScheduledAt || null, audioStartRequestedAt: audioStartRequestedAt || null, natureTotalMs: NATURE_TOTAL_MS, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, sigEnd: writeSigEnd, t: (phase === 'writing' ? ((writeHoldMs !== null) ? writeHoldMs : performance.now() - writeT0) : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, sx: writeProbe.sx, sy: writeProbe.sy, logX: writeProbe.logX, logY: writeProbe.logY, standX: writeProbe.standX, standY: writeProbe.standY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', sig: !!writeProbe.sig, font: writeProbe.font || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
@@ -7399,7 +7670,7 @@
       envNormAt: function(ms){ return nature.envNormAt(ms); },
       startBloom: function(){ startBloom(); },
       openList: function(){ return OPENING_POOL.slice(); },
-      workIds: function(){ return Object.keys(WORKS); },
+      workIds: function(){ return PUBLIC_WORKS.slice(); },
       layoutVerse: layoutStageVerse,
       renderVerse: renderStageVerse,
       getVerseRect: function(){ var e = document.getElementById('stageVerse'), r = e.getBoundingClientRect(); return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), hidden: e.hidden, on: e.classList.contains('on'), fs: +getComputedStyle(e).fontSize.replace('px','') }; },
@@ -7424,6 +7695,21 @@
       getStageMark: function(){ var mk = $('stageMark'); if (!mk) return null; var cs = getComputedStyle(mk), r = mk.getBoundingClientRect(); return { text: mk.textContent, href: mk.href, target: mk.target, rel: mk.rel, recipientMode: document.body.classList.contains('recipient-mode'), display: cs.display, opacity: +(parseFloat(cs.opacity) || 0).toFixed(3), visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (parseFloat(cs.opacity) || 0) > 0.02 && r.width > 1 && r.height > 1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, sig: !!s.sig, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1), len: (s.g ? +(s.g.lenAll || 0).toFixed(2) : 0) }; }); },
       getSignInfo: function(){ return { text: wstate ? wstate.signText : null, fs: wstate ? wstate.signFs : null, glyphs: wstate ? wstate.glyphs.filter(function(g){ return g.sig; }).map(function(g){ return g.ch; }).join('') : '', slow: SIG_SLOW, sigSum: +writeSegs.filter(function(s){ return s.sig; }).reduce(function(a, s){ return a + (s.dur || 0); }, 0).toFixed(1) }; },
+      /* #2/#3 검증용 훅: 만년필 상태(꽂힘·깨어남·복귀)와 글자별 마스크 커버리지·페이드 진행 */
+      getPen: function(){
+        var p = $('pen');
+        if (!p) return null;
+        var cs = getComputedStyle(p);
+        var tf = p.style.transform || '';
+        var m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf);
+        var mm = /rotate\(([-\d.]+)deg\)\s*scale\(([-\d.]+)\)/.exec(tf);
+        var se = $('penStand'); var a = standAnchorPaper(); var sr = se ? se.getBoundingClientRect() : null; var pr = paperEl.getBoundingClientRect();
+        return { on: p.classList.contains('on'), dormant: p.classList.contains('dormant'), lift: p.classList.contains('lift'), cls: p.className,
+          opacity: +cs.opacity, filter: cs.filter, transform: tf,
+          tip: m ? { x: +m[1], y: +m[2], rot: mm ? +mm[1] : null, scale: mm ? +mm[2] : null } : null,
+          stand: a ? { anchorPaperX: a.x, anchorPaperY: a.y, anchorViewX: pr.left + a.x, anchorViewY: pr.top + a.y, rect: sr ? [Math.round(sr.left), Math.round(sr.top), Math.round(sr.width), Math.round(sr.height)] : null } : null };
+      },
+      getGlyphFx: function(){ return wstate && wstate.glyphs ? wstate.glyphs.map(function(g){ return { ch: g.ch, sig: !!g.sig, fs: g.fs, brush: g.brush, cover: +(g.cover || 0).toFixed(4), fade: +(g.fade || 0).toFixed(4), committed: !!g.committed, box: [g.boxX, g.boxY, g.gwPx, g.ghPx], dpr: wstate.DPR }; }) : null; },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },
       seekAmbient: function(ms){ ambientEpoch = performance.now() - Math.max(0, ms); },

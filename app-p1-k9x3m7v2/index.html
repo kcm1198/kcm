@@ -6357,7 +6357,33 @@
     showToast("처음부터 다시 찾아보세요!");
   });
 
-  // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 전용 풀스크린 (Fullscreen API 미사용) ──
+  // ── ⛶ 꽉 찬 화면(그림만 화면 가득) — CSS 몰입 화면 + 브라우저 네이티브 전체화면(Fullscreen API) ──
+  // 네이티브 전체화면 요청/해제 헬퍼 (실패·미지원 브라우저는 조용히 무시하고 CSS 몰입 화면만 유지)
+  function requestImmersiveFullscreen() {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      const el = document.documentElement;
+      if (el.requestFullscreen) {
+        const p = el.requestFullscreen({ navigationUI: "hide" });
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    } catch (e) {}
+  }
+  function releaseImmersiveFullscreen() {
+    try {
+      if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
+      if (document.exitFullscreen) {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        const p = document.webkitExitFullscreen();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    } catch (e) {}
+  }
+
   function showImmersiveHint() {
     if (!fsHintEl) return;
     clearTimeout(fsHintTimer);
@@ -6376,6 +6402,8 @@
     }
     immersiveFull = true;
     document.body.classList.add("immersive-full");
+    // 사용자 제스처(클릭) 안에서 동기 호출 — 브라우저 자체 전체화면(주소창·시스템 UI 숨김)
+    requestImmersiveFullscreen();
     if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
     updateKeyboardMode();
     try {
@@ -6391,6 +6419,8 @@
     if (!immersiveFull) return;
     immersiveFull = false;
     document.body.classList.remove("immersive-full");
+    // 브라우저 자체 전체화면도 함께 해제 (요청한 적 있을 때만)
+    releaseImmersiveFullscreen();
     if (modalEl.classList.contains("open")) {
       spotHistoryPushed = false;
       closeSpotModal(true);
@@ -6403,6 +6433,14 @@
     }
     updateKeyboardMode();
   }
+
+  // 브라우저가 자체 전체화면을 해제(뒤로가기·스와이프·시스템 제스처 등)하면 몰입 화면도 함께 해제
+  function onNativeFullscreenChange() {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl && immersiveFull) exitImmersive(true);
+  }
+  document.addEventListener("fullscreenchange", onNativeFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onNativeFullscreenChange);
 
   fullscreenBtn.addEventListener("click", (e) => {
     e.stopPropagation();

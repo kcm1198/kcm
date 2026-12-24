@@ -2352,7 +2352,7 @@
   <div class="bottombar">
     <div class="hint-text" id="statusText">Tap the button to recite Psalm 52:8–9 and let the watercolor bloom!</div>
     <div class="btns">
-      <button id="musicOpenBtn" style="display:none;">🎵 Add Music</button>
+      <button id="musicOpenBtn" style="display:none;">🎵 Choose Song</button>
       <button id="hintBtn">💡 Hint</button>
       <button id="soundBtn">🔊 Sound On</button>
       <button id="appSaveBtn" class="app-save-btn" type="button" aria-label="Save as App">📲 Save App</button>
@@ -2371,12 +2371,12 @@
     <h2 id="completeTitle">✨ All 4 Hidden Movements Found!</h2>
     <p id="completeDesc">
       Congratulations! While you enjoy the finished watercolor,<br/>
-      add your own background music with <b>📁 Add Background Music</b>.
+      the <b>Psalm 52</b> song plays.
     </p>
     <div class="track-grid">
-      <button class="track-btn" id="addMusicBtn" type="button">
-        <b>📁 Add Background Music</b>
-        <span>Choose your own song or recording (MP3)</span>
+      <button class="track-btn active" data-track="psalm52">
+        <b>🎵 Psalm 52</b>
+        <span>Original Song · 2:08</span>
       </button>
     </div>
     <div class="complete-btns">
@@ -3136,8 +3136,8 @@
 
   function openCompleteBanner(forTracksOnly) {
     if (forTracksOnly && found.size < spots.length) {
-      completeTitle.textContent = "🎵 Add Your Background Music";
-      completeDesc.innerHTML = "No built-in song is included for Psalm 52.<br/>Tap <b>📁 Add Background Music</b> (or <b>📁 Replace File</b> in the voice bar) to choose a file from your device.";
+      completeTitle.textContent = "🎵 Psalm 52 Song";
+      completeDesc.innerHTML = "The default background music is <b>Psalm 52</b>.<br/>The song follows your recitation.";
     } else {
       completeTitle.textContent = DEFAULT_COMPLETE_TITLE;
       completeDesc.innerHTML = DEFAULT_COMPLETE_DESC;
@@ -4129,7 +4129,7 @@
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = bgmSlotSelected()
       ? "🎙 I'll play your recitation first. When it ends, the background music will continue."
-      : "🎙 I'll play your recitation first. When it ends, you can add or play your background music.";
+      : "🎙 I'll play your recitation first. When it ends, the Psalm 52 song will continue.";
     prepareVoiceGraphInGesture(); // 클릭 제스처 안에서 AudioContext 준비(실패 시 일반 <audio> 재생)
     const p = voiceAudio.play();
     if (p && p.catch) {
@@ -4185,9 +4185,9 @@
     updateVoiceButtons();
     if (!bgmSlotSelected()) {
       voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = "Please add your own background music first. Tap [📁 Replace File] or [📁 Add Background Music].";
+      voiceStatus.textContent = "Please choose the Psalm 52 song.";
       openCompleteBanner(true);
-      showToast("Add your own background music file to hear music 🎵");
+      showToast("Choose the Psalm 52 song to hear background music 🎵");
       return;
     }
     applyBgmSource();
@@ -4217,9 +4217,9 @@
     if (!bgmSlotSelected()) {
       pendingChain = true;
       voiceStatus.classList.remove("warn");
-      voiceStatus.textContent = "Your recitation has ended! Add your own background music and it will flow right after.";
+      voiceStatus.textContent = "Your recitation has ended! Choose the Psalm 52 song and it will flow right after.";
       openCompleteBanner(true);
-      showToast("Your recitation has ended! Add a background music file to continue with music 🎵");
+      showToast("Your recitation has ended! Choose the Psalm 52 song to continue with background music 🎵");
       return;
     }
     applyBgmSource();
@@ -5950,16 +5950,18 @@
     e.currentTarget.textContent = soundOn ? "🔊 Sound On" : "🔇 Sound Off";
   });
 
-  // 이 작품에는 내장 배경 음악이 없다 — 사용자가 📁 Replace File / 📁 Add Background Music 으로 올린 파일만 재생한다. (내 암송 녹음 슬롯은 그대로)
-  const TRACKS = {};
-  const DEFAULT_TRACK_KEY = null;
+  // 내장 배경 음악은 이 시편의 오리지널 찬양 1곡이다. (사용자 내 암송 녹음 슬롯과 📁 파일 바꾸기는 그대로 유지)
+  const TRACKS = {
+    "psalm52": { file: "assets/psalm52.mp3", name: "Psalm 52", label: "🎵 Psalm 52" },
+  };
+  const DEFAULT_TRACK_KEY = "psalm52";
   const bgmAudio = document.getElementById("bgmAudio");
   const musicBar = document.getElementById("musicBar");
   const musicTitle = document.getElementById("musicTitle");
   const musicToggle = document.getElementById("musicToggle");
   const musicOpenBtn = document.getElementById("musicOpenBtn");
   const musicFileInput = document.getElementById("musicFileInput");
-  let currentTrackKey = DEFAULT_TRACK_KEY;   // 슬롯 B: 기본 비어 있음 (사용자 파일 선택 시 bgmFile)
+  let currentTrackKey = DEFAULT_TRACK_KEY;   // 슬롯 B: 내장 1곡(Psalm 52) 기본 선택
   let bgmFile = null;           // 슬롯 B: 유저 오디오 파일 { url, name, dur }
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;
@@ -6136,11 +6138,6 @@
     if (liveEpic) { showToast("🎬 The 3-act story is playing. Tap [⏹ Stop] to stop, then you can change the song."); return; }
     openCompleteBanner(true);
   });
-  const addMusicBtn = document.getElementById("addMusicBtn");
-  if (addMusicBtn) addMusicBtn.addEventListener("click", () => {
-    if (liveEpic) { showToast("🎬 The 3-act story is playing. Tap [⏹ Stop] to stop, then you can add music."); return; }
-    musicFileInput.click();
-  });
 
   // ── 수채화 채색 마스크 ───────────────────────────────────────────
   // 부드러운 노이즈 값을 순위장으로 만들어 두고, revealCur가 올라갈 때마다
@@ -6267,7 +6264,7 @@
     bgmTitleEl.textContent = safeDigitsForDisplay(bgmSlotLabel());
     voiceBar.classList.add("show");
     musicOpenBtn.style.display = "";
-    musicOpenBtn.textContent = "🎵 Add Music";
+    musicOpenBtn.textContent = "🎵 Choose Song";
     updateBgmLabels();
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = "";
@@ -7140,7 +7137,7 @@
     try { bgmAudio.pause(); bgmAudio.removeAttribute("src"); } catch (e) {}
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "none";
-    musicOpenBtn.textContent = "🎵 Add Music";
+    musicOpenBtn.textContent = "🎵 Choose Song";
     updateBgmLabels();
     applyPhaseClasses();
     updateUI();

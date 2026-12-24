@@ -15,6 +15,7 @@ const CACHE_ASSETS = [
   "./assets/p52-photo.jpg",
   "./icon-192.png",
   "./icon-512.png",
+  "./assets/psalm52.mp3",
   "./vendor/mp4-muxer.js"
 ];
 

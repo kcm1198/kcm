@@ -925,8 +925,6 @@
   .stage-verse .sv-lines{ display:block; }
   .stage-verse.on .sv-lines{ animation:svBreath 7.5s ease-in-out infinite alternate; }
   .stage-verse .sv-body{ margin:0; }
-  /* 연출(tfx) 클래스가 붙지 않은 경우의 기본 등장 (예비) */
-  .stage-verse.on:not(.tfx-in):not(.tfx-out) .sv-body{ animation:svFloatIn 1.35s cubic-bezier(.2,.7,.2,1) .12s both; }
   .stage-verse .sv-num{ font-family:var(--sans); font-size:.62em; font-weight:800; color:#ffe6a8; margin-right:.32em; vertical-align:.28em; opacity:.9; letter-spacing:0; }
   .stage-verse .sv-ref{ display:block; margin-top:.5em; font-family:var(--sans); font-size:.70em; font-weight:700; letter-spacing:.06em; opacity:.86; }
   @keyframes svFloatIn{ from{ opacity:0; transform:translateY(10px); filter:blur(2.5px); } to{ opacity:1; transform:translateY(0); filter:blur(0); } }

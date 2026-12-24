@@ -6203,12 +6203,16 @@
   function measureVerseLines(){
     if (!stageVerseLinesEl) return 1;
     var spans = stageVerseLinesEl.querySelectorAll('.tfx-ch');
-    var prev = null, ln = -1;
-    for (var i = 0; i < spans.length; i++){
-      var t = Math.round(spans[i].getBoundingClientRect().top);
-      if (prev === null || Math.abs(t - prev) > 2){ ln++; prev = t; }
-      spans[i].dataset.ln = ln;
-      spans[i].dataset.col = i;
+    var prev = null, ln = -1, pending = [], i, k;
+    for (i = 0; i < spans.length; i++){
+      var el = spans[i];
+      // 절 번호(<b class="sv-num">)는 위로 올라가 있어 줄 판정에서 빼고, 뒤따르는 글자의 줄에 붙인다
+      if (el.classList.contains('sv-num')){ pending.push(el); continue; }
+      var t = Math.round(el.getBoundingClientRect().top);
+      if (prev === null || Math.abs(t - prev) > 6){ ln++; prev = t; }
+      el.dataset.ln = ln; el.dataset.col = i;
+      for (k = 0; k < pending.length; k++){ pending[k].dataset.ln = ln; pending[k].dataset.col = i; }
+      pending = [];
     }
     verseLineCount = Math.max(1, ln + 1);
     return verseLineCount;

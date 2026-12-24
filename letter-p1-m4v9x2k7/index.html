@@ -618,6 +618,24 @@
     position:absolute; left:0; right:0; bottom:0; height:2px; background:rgba(255,240,210,.08); pointer-events:none; z-index:4;
   }
   .stage-progress i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#e6bf72,#f6e2ae); box-shadow:0 0 10px rgba(246,206,120,.6); }
+  /* 액자 위 글씨: 성구(및 출처)만 보인다 — 상단 캡션·부제·연출 칩·자연소리 칩 글자는 불출현 */
+  #stage .stage-top{ display:none !important; }
+  #stage .nature-chip{ display:none !important; }
+  /* 카드 받은 사람(#letter= 수신자 모드)에게만 보이는 작은 상점 링크 — 누르면 검로드 상점으로 */
+  .stage-mark{
+    position:absolute; right:max(16px, env(safe-area-inset-right)); bottom:calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index:7; display:inline-block; max-width:calc(100vw - 28px);
+    font-family:var(--sans); font-size:clamp(9px, 2.55vw, 10.5px); font-weight:600; letter-spacing:.03em; line-height:1.35;
+    color:#f8e8c4; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    opacity:.58; text-shadow:0 1px 4px rgba(8,5,3,.9), 0 0 12px rgba(8,5,3,.55);
+    pointer-events:auto; cursor:pointer; padding:2px 5px; border-radius:7px;
+    transition:opacity .25s ease, background .25s ease;
+  }
+  .stage-mark:hover, .stage-mark:active, .stage-mark:focus-visible{ opacity:1; background:rgba(255,240,210,.08); }
+  body:not(.recipient-mode) .stage-mark{ display:none !important; }
+  @media (orientation:portrait){
+    #stage .stage-mark{ top:calc(50% + (100dvw * 9 / 32) + 14px); bottom:auto; right:18px; }
+  }
   .nature-chip{
     position:absolute; left:50%; bottom:calc(26px + env(safe-area-inset-bottom, 0px)); transform:translate(-50%, 10px);
     display:inline-flex; align-items:center; gap:8px; padding:8px 14px; border-radius:999px; cursor:pointer;
@@ -1158,7 +1176,7 @@
   <div class="stage-grain" aria-hidden="true"></div>
   <div class="stage-frame" aria-hidden="true"></div>
   <div class="art-veil hide" id="artVeil">편지를 쓰고 있어요…<br>다 써지면 이 액자에 수채화가 피어나요</div>
-  <div class="stage-top">
+  <div class="stage-top" hidden>
     <span class="stage-caption-main" id="artCaption">시편 1편 · 수채화</span>
     <span class="stage-caption-sub" id="artCaptionSub">14개의 작은 점에서 번져요</span>
     <span class="stage-fx-label" id="stageFxLabel" hidden></span>
@@ -1167,6 +1185,7 @@
     <div class="sv-lines" id="stageVerseLines"></div>
     <span class="sv-ref" id="stageVerseRef"></span>
   </div>
+  <a class="stage-mark" id="stageMark" href="https://gracewatercolor.gumroad.com" target="_blank" rel="noopener noreferrer" aria-label="Grace Watercolor 검로드 상점 열기">Grace Watercolor · gracewatercolor.gumroad.com</a>
   <button class="nature-chip" id="natureChip" type="button" aria-label="자연소리 켜기/끄기">
     <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
     <span id="natureLabel">시냇물 · 산새·꾀꼬리</span>
@@ -3185,7 +3204,7 @@
     } else if (phase === 'complete') {
       drawArt(1, performance.now());
       startLiving();
-      startTextCycle();
+      startVerseCycle();
     }
     // 편지지가 화면 위로 완전히 빠져나간 뒤(transition 끝) 편지 화면을 숨긴다 (안전용 1.4초 폴백)
     var myExit = ++stageExitToken;
@@ -3202,7 +3221,7 @@
   // 액자를 즉시 치우고(모달 저장·봉투 복귀 등) 편지 화면으로 돌아갈 준비
   function leaveStageInstant(){
     stageExitToken++;
-    clearTextHidden();
+    resetVerseCycle();
     stageVisible = false;
     if (stageVerseEl){ stageVerseEl.classList.remove('on'); stageVerseEl.hidden = true; }
     if ($('stageFxLabel')) $('stageFxLabel').hidden = true;
@@ -3217,7 +3236,7 @@
   // 📜 편지 다시 보기 — 완성된 손글씨 편지를 다시 펼쳐 보여 준다
   function showLetterReview(){
     stageExitToken++;
-    cancelTextTimers();
+    resetVerseCycle();
     hideCtrlPill();
     if (phase === 'blooming' || phase === 'resting') completeBloom();
     nature.stop();
@@ -3248,7 +3267,7 @@
     document.body.classList.add('stage-live');
     $('screenLetter').classList.remove('active', 'writing', 'exiting');
     $('natureChip').classList.remove('on');
-    if (phase === 'complete') { drawArt(1, performance.now()); startLiving(); startTextCycle(); }
+    if (phase === 'complete') { drawArt(1, performance.now()); startLiving(); startVerseCycle(); }
     syncArtUI();
   }
   // ↺ 처음부터 — 맨 처음 손글씨 쓰기부터 다시
@@ -3334,8 +3353,8 @@
   var baseLayer = null, colorLayer = null, photoLayer = null;
   var artReady = false, artRAF = 0, bloomT0 = 0, bloomDur = 14000, bloomP = 0;
   var bloomTimer = 0, restTimer = 0;
-  var TS_HOLD_MS = 2500;        // 3단 전환(p104·p1) 2막 수채화 완성 감상 여운 (2.2~2.8s)
-  var TS_DISSOLVE_MS = 3500;    // 3단 전환(p104·p1) 2막 → 3막 유기적 햇살 번짐 실사 (3.2~3.8s, 여유롭고 신비롭게)
+  var TS_HOLD_MS = 2500;        // 3단 전환(p104·p1) 2막 수채화 완성 감상 여운 (2.5s 유지)
+  var TS_DISSOLVE_MS = 20000;   // 3단 전환(p104·p1) 2막 → 3막 유기적 햇살 번짐 실사 (사용자 확정: 실사 20초 변환 — 숨 쉬듯 아주 천천히)
   var finalLayerShown = false;  // 3막 실사까지 도달했는지 — true면 photoLayer를 그린다
   var photoStageOn = false;     // 디졸브 후반부(실사가 절반 넘게 덮인 순간) — 앰비언트 물결 띠도 실사에서 샘플
   function isThreeStage(){ var w = WORKS[state.work] || WORKS.p1; return !!w.watercolor; }
@@ -5534,7 +5553,7 @@
     var token = ++bloomToken;
     clearTimeout(bloomTimer);
     clearTimeout(restTimer);
-    clearTextHidden();     // 새 번짐이 시작되면 상단 글씨(캡션·부제·칩)를 다시 보이게
+    resetVerseCycle();     // 새 번짐이 시작되면 성구 사이클·타이머·오디오 종료 시각을 모두 초기화
     cancelAnimationFrame(artRAF);
     stopLiving();
     hideVeil(true);
@@ -5626,8 +5645,8 @@
     syncArtUI();
     // 완성된 그림은 영원히 떠 있는 '살아 있는 액자'가 된다
     if (stageVisible) startLiving();
-    // 글씨 사이클: 등장 연출 → 노래 1회/여운 → 모든 글씨 자동 퇴장 (순수 액자)
-    if (stageVisible) startTextCycle();
+    // 글씨 사이클: (오디오 종료/완성) + 20초 대기 → 성구 랜덤 등장 → 60초 유지 → 랜덤 퇴장 (순수 액자)
+    if (stageVisible) startVerseCycle({ keepAnchor: true });
   }
 
   function stopBloom(){
@@ -5653,6 +5672,7 @@
       $('artProgressBar').style.width = '100%';
       syncArtUI();
       if (stageVisible) startLiving();
+      if (stageVisible) startVerseCycle({ keepAnchor: true });
       toast('여운 속에서 멈췄어요');
     }
   }
@@ -6168,27 +6188,40 @@
     textFx.rect = { w: mw, h: stageVerseEl.getBoundingClientRect().height };
   }
 
-  /* ══════════════════════ 글씨 등장·퇴장 연출 + 자동 무문자 액자 ══════════════════════
-     · 완성(complete) 뒤 노래(MP3)가 한 번 끝나는 시간만큼 기다렸다가(무음 모드면 약 9초),
-       상단 캡션·부제·연출 칩과 성구·출처가 랜덤 연출로 함께 사라져 순수한 액자만 남는다.
-     · 등장 6종 / 퇴장 5종을 완성마다 새로 뽑는다. 검증용은 ?tfx=enter,exit 또는 __LETTER__ 훅. */
+  /* ══════════════════════ 성구 등장·퇴장 연출 + 자동 무문자 액자 ══════════════════════
+     · 액자(완성 화면) 위 글씨는 성구(및 출처)와 카드 받은 사람 모드의 작은 상점 링크뿐이다.
+       상단 캡션·부제·연출 칩·진행 텍스트 등 그 외 모든 글자는 불출현(.stage-top 은 hidden).
+     · 작품 완성(complete) 직후에는 성구를 띄우지 않는다.
+       오디오(MP3)가 있으면 노래가 끝난 시점(audio.ended)부터 20초, 무음이면 완성 시점부터 20초를 기다린 뒤
+       성구가 랜덤 등장 연출(6종)로 나타나 60초 동안 머물다가, 랜덤 퇴장 연출(5종)로 사라져 순수한 액자만 남는다.
+     · 등장 6종 / 퇴장 5종을 사이클마다 새로 뽑는다. 검증용은 ?tfx=enter,exit 또는 __LETTER__ 훅
+       (setTimingScale·skipVerseWait·forceVerseShow·forceVerseHide). */
   var TEXT_ENTER_FX = ['float_up_center', 'corner_quiet', 'cinematic_full', 'mist_fade_lines', 'type_bloom', 'drift_side'];
   var TEXT_EXIT_FX = ['char_by_char', 'eraser_wipe', 'mist_dissolve', 'float_away', 'line_sink'];
   var TEXT_ENTER_LABEL = { float_up_center: '아래에서 떠오르기', corner_quiet: '귀퉁이에 고요히', cinematic_full: '시네마틱 큰 글씨', mist_fade_lines: '한 줄씩 안개처럼', type_bloom: '한 자 한 자 번지기', drift_side: '옆에서 스며들기' };
   var TEXT_EXIT_LABEL = { char_by_char: '한 자씩 사라지기', eraser_wipe: '지우개로 쓱', mist_dissolve: '안개처럼 흩어지기', float_away: '떠올라 흐려지기', line_sink: '한 줄씩 가라앉기' };
-  // 성구·상단 글씨가 머무는 안전 구역 (작품별 1280×720 비율 좌표) — 얼굴·깡통·가족을 피한다
+  // 성구가 머무는 안전 구역 (작품별 1280×720 비율 좌표) — 얼굴·깡통·가족을 피한다
   var TEXT_KEEPOUT = {
     p1:   [{ x1: .02, x2: .46, y1: .54, y2: .84 }],   // 엄마와 아이·벤치에 앉은 아빠
     p27:  [{ x1: .55, x2: .77, y1: .26, y2: .58 }],   // 호롱불 든 아주머니 얼굴
     p104: [{ x1: .01, x2: .46, y1: .84, y2: 1.00 }]   // 바위 위 깡통
   };
-  var textFx = { enter: 'float_up_center', exit: 'mist_dissolve', corner: 'br', dir: 'lr', forced: null, hidden: false, exiting: false, startedAt: 0, rect: null };
-  var textHideTimer = 0, textHideAt = 0, textExitTimer = 0, textEnterTimer = 0;
+  var textFx = { enter: 'float_up_center', exit: 'mist_dissolve', corner: 'br', dir: 'lr', forced: null, hidden: true, exiting: false, startedAt: 0, rect: null };
+  var textExitTimer = 0, textEnterTimer = 0;
   var verseLineCount = 1;
-  var TEXT_SILENT_LINGER = 9000;    // 무음(MP3 없음·이미 끝남) 감상 여운
-  var TEXT_AUDIO_LINGER = 4200;     // 노래가 방금 끝난 뒤의 여운
-  var TEXT_MIN_LINGER = 5000, TEXT_MAX_LINGER = 75000;   // 안전 가드 (너무 짧거나 길지 않게)
-  var TEXT_EXIT_MS = 2400;
+  var VERSE_WAIT_MS = 20000;      // (오디오 종료 또는 작품 완성) → 성구 출현까지 대기
+  var VERSE_HOLD_MS = 60000;      // 성구가 화면에 머무는 시간 (묵상·감상)
+  var TEXT_EXIT_MS = 2400;        // 성구 퇴장 연출 길이
+  var verseTimingScale = 1;       // 검증용 시간 배율 (1 = 실제 20초/60초). setTimingScale 로만 바꾼다
+  var verseState = 'off';         // 'off' | 'waiting' | 'showing' | 'exiting'
+  var verseTimer = 0;             // 출현 대기 / 60초 유지 공용 타이머
+  var verseShowAt = 0, verseHideAt = 0;   // Date.now() 기준 예정 시각 (0 = 없음)
+  var verseAwaitingAudioEnd = false;
+  var audioEndedAt = 0;           // 오디오(MP3)가 끝난 시각 (Date.now())
+
+  function scaledVerseWait(){ return Math.max(0, Math.round(VERSE_WAIT_MS * verseTimingScale)); }
+  function scaledVerseHold(){ return Math.max(0, Math.round(VERSE_HOLD_MS * verseTimingScale)); }
+  function stageHasAudio(){ return !!(audioUrl && audioNameStr && audioEl); }
 
   function textStageTop(){ return document.querySelector('#stage .stage-top'); }
   function randPick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
@@ -6248,31 +6281,136 @@
     });
   }
 
-  /* ── 자동 퇴장 대기 시간: 노래 1회가 끝나는 시간 (안전 가드 포함) ── */
-  function textLingerMs(){
-    var hasAudio = !!(audioUrl && audioNameStr && audioEl);
-    if (!hasAudio) return TEXT_SILENT_LINGER;
-    var playing = !audioEl.ended && !audioEl.paused && isFinite(audioEl.duration) && audioEl.duration > 0.5;
-    if (playing){
-      var rem = (audioEl.duration - audioEl.currentTime) * 1000;
-      return Math.round(clamp(rem + 1600, TEXT_MIN_LINGER, TEXT_MAX_LINGER));
-    }
-    return TEXT_AUDIO_LINGER;
+  /* ── 성구 사이클 타이머: 대기(20초) → 출현 → 유지(60초) → 퇴장 ── */
+  function clearVerseTimers(){
+    clearTimeout(verseTimer); verseTimer = 0;
+    verseShowAt = 0; verseHideAt = 0;
+    verseAwaitingAudioEnd = false;
   }
-  function scheduleTextHide(){
-    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
-    if (!stageVisible || phase !== 'complete' || textFx.hidden || textFx.exiting) return;
-    var wait = textLingerMs();
-    textHideAt = Date.now() + wait;
-    textHideTimer = setTimeout(function(){ textHideTimer = 0; beginTextExit(); }, wait);
-    return wait;
+  function scheduleVerseShow(ms){
+    clearTimeout(verseTimer);
+    ms = Math.max(0, Math.round(ms));
+    verseAwaitingAudioEnd = false;
+    verseShowAt = Date.now() + ms;
+    verseHideAt = 0;
+    verseTimer = setTimeout(function(){ verseTimer = 0; showVerseNow(); }, ms);
+    return ms;
+  }
+  /** 오디오가 이미 끝났으면 그 시각부터 20초를 세고, 아니면 지금부터 20초 */
+  function verseWaitRemainingMs(){
+    if (stageHasAudio() && audioEndedAt) return Math.max(0, scaledVerseWait() - (Date.now() - audioEndedAt));
+    return scaledVerseWait();
+  }
+  function hideVerseEl(){
+    if (!stageVerseEl) return;
+    stageVerseEl.classList.remove('on', 'tfx-in', 'tfx-out');
+    stageVerseEl.removeAttribute('data-enter'); stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-dir');
+    stageVerseEl.hidden = true;
+  }
+  /** 성구를 지금 랜덤 등장 연출로 띄우고 60초 유지 타이머를 건다 */
+  function showVerseNow(){
+    if (!stageVisible || phase !== 'complete') return false;
+    cancelTextTimers();
+    verseState = 'showing';
+    textFx.hidden = false; textFx.exiting = false;
+    var topEl = textStageTop();
+    if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); topEl.removeAttribute('data-dir'); }
+    stageVerseEl.classList.remove('tfx-off', 'tfx-out', 'tfx-in');
+    stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-dir'); stageVerseEl.removeAttribute('data-enter');
+    restoreCaptionText();
+    renderStageVerse();
+    stageVerseEl.hidden = false;
+    stageVerseEl.classList.add('on');
+    if (textFx.enter === 'corner_quiet') chooseTextCorner(); else layoutStageVerse();
+    measureVerseLines();
+    applyEnterFx();
+    textFx.startedAt = Date.now();
+    var hold = scaledVerseHold();
+    verseHideAt = Date.now() + hold;
+    verseTimer = setTimeout(function(){ verseTimer = 0; beginTextExit(); }, hold);
+    return true;
+  }
+  /** 완성 액자의 성구 사이클 시작. keepAnchor=false면 오디오 종료 시각도 새로 잡는다(재진입·처음부터) */
+  function startVerseCycle(opts){
+    opts = opts || {};
+    if (!stageVisible || phase !== 'complete') return false;
+    cancelTextTimers();
+    textFx.hidden = true; textFx.exiting = false;
+    hideVerseEl();
+    verseState = 'waiting';
+    if (!opts.keepAnchor) audioEndedAt = 0;
+    if (!opts.keepFx){
+      var f = textFx.forced;
+      textFx.enter = (f && f.enter && TEXT_ENTER_LABEL[f.enter]) ? f.enter : randPick(TEXT_ENTER_FX);
+      textFx.exit = (f && f.exit && TEXT_EXIT_LABEL[f.exit]) ? f.exit : randPick(TEXT_EXIT_FX);
+    }
+    // 오디오가 아직 재생 중이면 끝날 때까지(ended) 기다렸다가 그 시점부터 20초를 센다
+    if (stageHasAudio() && !audioEl.ended && !audioEl.paused){
+      verseAwaitingAudioEnd = true;
+      return true;
+    }
+    scheduleVerseShow(verseWaitRemainingMs());
+    return true;
+  }
+  function skipVerseWait(){
+    if (!stageVisible || phase !== 'complete') return null;
+    if (verseState !== 'showing') showVerseNow();
+    return textVisibilityReport();
+  }
+  function forceVerseShow(){
+    if (!stageVisible || phase !== 'complete') return null;
+    if (verseState === 'showing' && !textFx.exiting){
+      clearTimeout(verseTimer); verseTimer = 0;
+      var hold = scaledVerseHold();
+      verseHideAt = Date.now() + hold;
+      verseTimer = setTimeout(function(){ verseTimer = 0; beginTextExit(); }, hold);
+      return textVisibilityReport();
+    }
+    showVerseNow();
+    return textVisibilityReport();
+  }
+  function forceVerseHide(fast){
+    if (verseState === 'waiting' || verseState === 'off'){
+      cancelTextTimers();
+      verseState = 'off'; textFx.hidden = true; textFx.exiting = false;
+      hideVerseEl();
+      return { started: false, state: textVisibilityReport() };
+    }
+    var ok = beginTextExit({ fast: !!fast });
+    return { started: ok, state: textVisibilityReport() };
+  }
+  /** 검증용 시간 배율. 대기·유지 중이면 남은 시간의 비율을 유지한 채 새 배율로 다시 계산한다 */
+  function setTimingScale(scale){
+    var s = Number(scale);
+    if (!isFinite(s) || s <= 0) s = 1;
+    var old = verseTimingScale;
+    verseTimingScale = clamp(s, 0.0001, 1000);
+    var now = Date.now();
+    if (verseState === 'waiting' && verseShowAt && verseTimer){
+      var frac = Math.max(0, verseShowAt - now) / Math.max(1, VERSE_WAIT_MS * old);
+      scheduleVerseShow(frac * VERSE_WAIT_MS * verseTimingScale);
+    } else if (verseState === 'showing' && verseHideAt && verseTimer){
+      var fracH = Math.max(0, verseHideAt - now) / Math.max(1, VERSE_HOLD_MS * old);
+      clearTimeout(verseTimer);
+      var h = Math.max(0, Math.round(fracH * VERSE_HOLD_MS * verseTimingScale));
+      verseHideAt = now + h;
+      verseTimer = setTimeout(function(){ verseTimer = 0; beginTextExit(); }, h);
+    }
+    return verseTimingScale;
   }
 
   /* ── 귀퉁이 자리 고르기: 작품별 얼굴·깡통·가족과 겹치지 않는 모서리 ── */
   function verseKeepoutScore(){
-    var list = TEXT_KEEPOUT[state.work] || [];
-    if (!list.length) return 0;
+    var list = (TEXT_KEEPOUT[state.work] || []).slice();
     var art = stageArtRect(), r = stageVerseEl.getBoundingClientRect();
+    var mk = $('stageMark');
+    if (mk && !mk.hidden && getComputedStyle(mk).display !== 'none'){
+      var mr = mk.getBoundingClientRect();
+      if (mr.width > 1 && mr.height > 1){
+        list.push({ x1: (mr.left - art.l) / art.w, x2: (mr.right - art.l) / art.w, y1: (mr.top - art.t) / art.h, y2: (mr.bottom - art.t) / art.h });
+      }
+    }
+    if (!list.length) return 0;
     var bx = { x1: (r.left - art.l) / art.w, x2: (r.right - art.l) / art.w, y1: (r.top - art.t) / art.h, y2: (r.bottom - art.t) / art.h };
     var score = 0;
     for (var i = 0; i < list.length; i++){
@@ -6357,7 +6495,9 @@
     opts = opts || {};
     if (!stageVisible || phase !== 'complete') return false;
     if (textFx.hidden || textFx.exiting) return false;
-    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    if (verseState === 'waiting' || verseState === 'off') return false;
+    clearTimeout(verseTimer); verseTimer = 0; verseShowAt = 0; verseHideAt = 0;
+    verseState = 'exiting';
     textFx.exiting = true;
     var fx = textFx.exit;
     var dir = Math.random() < 0.5 ? 'lr' : 'rl';
@@ -6384,60 +6524,35 @@
     if (!textFx.exiting) return;
     textFx.exiting = false;
     textFx.hidden = true;
+    verseState = 'off';
     stageVerseEl.classList.add('tfx-off');
     stageVerseEl.classList.remove('tfx-out', 'tfx-in');
     stageVerseEl.removeAttribute('data-exit');
+    stageVerseEl.hidden = true;
     var topEl = textStageTop();
     if (topEl){ topEl.classList.add('tfx-off'); topEl.classList.remove('tfx-out'); topEl.removeAttribute('data-exit'); }
     restoreCaptionText();
   }
 
   function cancelTextTimers(){
-    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    clearVerseTimers();
     clearTimeout(textExitTimer); textExitTimer = 0;
     clearTimeout(textEnterTimer); textEnterTimer = 0;
   }
+  /* 성구를 포함해 액자 위 글씨를 모두 거둔다 (타이머·연출 상태 초기화) */
   function clearTextHidden(){
-    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
-    clearTimeout(textExitTimer); textExitTimer = 0;
-    clearTimeout(textEnterTimer); textEnterTimer = 0;
-    textFx.hidden = false; textFx.exiting = false;
+    cancelTextTimers();
+    verseState = 'off';
+    textFx.hidden = true; textFx.exiting = false;
     var topEl = textStageTop();
     if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); }
-    if (stageVerseEl){
-      stageVerseEl.classList.remove('tfx-off', 'tfx-out', 'tfx-in');
-      stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-enter');
-    }
+    hideVerseEl();
     restoreCaptionText();
   }
-
-  /* 완성 순간의 글씨 사이클: 등장 연출 → 여운 → 자동 퇴장 */
-  function startTextCycle(opts){
-    opts = opts || {};
-    if (!stageVisible) return;
-    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
-    clearTimeout(textExitTimer); textExitTimer = 0;
-    clearTimeout(textEnterTimer); textEnterTimer = 0;
-    textFx.hidden = false; textFx.exiting = false;
-    var topEl = textStageTop();
-    if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); topEl.removeAttribute('data-dir'); }
-    stageVerseEl.classList.remove('tfx-off', 'tfx-out', 'tfx-in');
-    stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-dir'); stageVerseEl.removeAttribute('data-enter');
-    restoreCaptionText();
-    if (!opts.keepFx){
-      var f = textFx.forced;
-      textFx.enter = (f && f.enter && TEXT_ENTER_LABEL[f.enter]) ? f.enter : randPick(TEXT_ENTER_FX);
-      textFx.exit = (f && f.exit && TEXT_EXIT_LABEL[f.exit]) ? f.exit : randPick(TEXT_EXIT_FX);
-    }
-    renderStageVerse();
-    stageVerseEl.hidden = false;
-    stageVerseEl.classList.add('on');
-    if (textFx.enter === 'corner_quiet') chooseTextCorner(); else layoutStageVerse();
-    measureVerseLines();
-    applyEnterFx();
-    if ($('stageFxLabel') && fxState.label){ $('stageFxLabel').textContent = fxState.label; $('stageFxLabel').hidden = false; }
-    textFx.startedAt = Date.now();
-    scheduleTextHide();
+  /* ↺ 처음부터·편지 다시 보기·봉투 복귀·새 번짐: 타이머를 전부 깨끗하게 초기화한다 */
+  function resetVerseCycle(){
+    clearTextHidden();
+    audioEndedAt = 0;
   }
 
   /* 화면 위 글씨가 실제로 보이는지 정밀 보고 (검증용) */
@@ -6477,8 +6592,20 @@
     out.anyTextVisible = ['cap', 'sub', 'fx'].some(function(k){ return out[k] && out[k].visible; }) || verse.visible;
     out.enter = textFx.enter; out.exit = textFx.exit; out.corner = textFx.corner; out.dir = textFx.dir;
     out.hidden = textFx.hidden; out.exiting = textFx.exiting;
-    out.lingerMs = textLingerMs();
-    out.hideInMs = textHideAt ? Math.max(0, textHideAt - Date.now()) : null;
+    out.state = verseState;
+    out.waitMs = scaledVerseWait(); out.holdMs = scaledVerseHold();
+    out.timingScale = verseTimingScale;
+    out.showInMs = verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null;
+    out.hideInMs = verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null;
+    out.awaitingAudioEnd = verseAwaitingAudioEnd;
+    out.audioEndedAt = audioEndedAt || null;
+    var topWrap = textStageTop();
+    out.topHidden = !!(topWrap && (topWrap.hidden || getComputedStyle(topWrap).display === 'none'));
+    var mk = $('stageMark');
+    if (mk){
+      var ms = getComputedStyle(mk), mrect = mk.getBoundingClientRect();
+      out.mark = { text: mk.textContent, href: mk.href, recipientMode: document.body.classList.contains('recipient-mode'), visible: ms.display !== 'none' && ms.visibility !== 'hidden' && (parseFloat(ms.opacity) || 0) > 0.02 && mrect.width > 1 && mrect.height > 1, opacity: +(parseFloat(ms.opacity) || 0).toFixed(3), rect: [Math.round(mrect.left), Math.round(mrect.top), Math.round(mrect.width), Math.round(mrect.height)] };
+    }
     return out;
   }
 
@@ -6510,19 +6637,19 @@
     $('pillEdit').hidden = !!arrivedFromLink;
     $('btnToStage').hidden = !(!stageVisible && phase === 'complete');
     $('pillFx').hidden = !!arrivedFromLink;
-    var showVerse = stageVisible && !textFx.hidden && !textFx.exiting && (phase === 'complete' || phase === 'resting') && artReady;
+    var showVerse = stageVisible && verseState === 'showing' && !textFx.exiting && phase === 'complete' && artReady;
     if (stageVerseEl){
       if (showVerse){
         if (stageVerseEl.hidden){ renderStageVerse(); stageVerseEl.hidden = false; layoutStageVerse(); }
         stageVerseEl.classList.add('on');
-      } else {
-        if (!(phase === 'complete' && (textFx.hidden || textFx.exiting))){
-          stageVerseEl.classList.remove('on');
-          if (!stageVerseEl.hidden) stageVerseEl.hidden = true;
-        }
+      } else if (!textFx.exiting){
+        stageVerseEl.classList.remove('on');
+        if (!stageVerseEl.hidden) stageVerseEl.hidden = true;
       }
     }
-    if ($('stageFxLabel')) $('stageFxLabel').hidden = !(stageVisible && !textFx.hidden && !textFx.exiting && phase !== 'writing' && phase !== 'idle' && fxState.label);
+    // 상단 캡션·부제·연출 칩은 액자에서 불출현 (성구·출처만 보인다)
+    var fxLabelEl = $('stageFxLabel');
+    if (fxLabelEl) fxLabelEl.hidden = true;
     syncSoundUI();
 
     var w = currentWork(), n = SEEDS.length;
@@ -6566,18 +6693,21 @@
     $('audioName').textContent = '♪ ' + audioNameStr + (isFinite(d) && d > 0 ? ' · ' + fmtTime(d) + ' 전체 길이에 맞춰 번져요' : ' · 전체 길이에 맞춰 번져요');
   });
   audioEl.addEventListener('ended', function(){
+    audioEndedAt = Date.now();
     // p104 3단 전환은 2막 여운 → 3막 디졸브까지 bloomLoop 타임라인이 이어서 마무리한다
     if ((phase === 'blooming' || phase === 'resting') && !isThreeStage()) completeBloom();
-    // 완성 뒤 노래가 한 번 끝났다 → 곧 글씨를 거둔다
-    if (phase === 'complete' && stageVisible && !textFx.hidden && !textFx.exiting){
-      clearTimeout(textHideTimer);
-      textHideAt = Date.now() + TEXT_AUDIO_LINGER;
-      textHideTimer = setTimeout(function(){ textHideTimer = 0; beginTextExit(); }, TEXT_AUDIO_LINGER);
+    // 완성 액자에서 노래가 끝났다 → 이 시점(audio.ended)부터 20초 뒤에 성구 출현 예약
+    if (phase === 'complete' && stageVisible && verseAwaitingAudioEnd){
+      scheduleVerseShow(scaledVerseWait());
     }
   });
   audioEl.addEventListener('play', function(){
-    // 완성된 액자에서 노래를 새로 틀면, 그 노래가 끝날 때까지 글씨를 남긴다
-    if (phase === 'complete' && stageVisible && !textFx.hidden && !textFx.exiting) scheduleTextHide();
+    audioEndedAt = 0;
+    // 완성 액자에서 노래를 새로 틀면, 그 노래가 끝난 뒤 20초 뒤에 성구가 뜨도록 다시 예약한다
+    if (phase === 'complete' && stageVisible && verseState === 'waiting'){
+      clearVerseTimers();
+      verseAwaitingAudioEnd = true;
+    }
   });
 
   $('fileAudio').addEventListener('change', function(e){
@@ -6929,8 +7059,11 @@
   $('stage').addEventListener('click', function(e){
     if (e.target.closest('#ctrlPill')) { keepCtrlPillOpen(); return; }
     if (e.target.closest('#natureChip')) { toggleNatureMute(); return; }
+    if (e.target.closest('#stageMark')) return;
     toggleCtrlPill();
   });
+  // 수신자 모드 구석 상점 링크: 클릭 한 번으로 검로드 상점으로 가고, 액자 탭(알약 토글)과 충돌하지 않는다
+  if ($('stageMark')) $('stageMark').addEventListener('click', function(e){ if (e.stopPropagation) e.stopPropagation(); });
   $('btnLetterBack').addEventListener('click', function(){ showLetterReview(); });
   $('btnSoundToggle').addEventListener('click', function(){ keepCtrlPillOpen(); toggleNatureMute(); });
   $('pillFx').addEventListener('click', function(){ keepCtrlPillOpen(); doRandFxStage(); });
@@ -7017,7 +7150,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, hideInMs: textHideAt ? Math.max(0, textHideAt - Date.now()) : null, lingerMs: textLingerMs() }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, state: verseState, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
@@ -7040,9 +7173,17 @@
       getTextFx: function(){ return textVisibilityReport(); },
       textFxList: function(){ return { enter: TEXT_ENTER_FX.slice(), exit: TEXT_EXIT_FX.slice(), enterLabels: TEXT_ENTER_LABEL, exitLabels: TEXT_EXIT_LABEL, keeper: TEXT_KEEPOUT[state.work] || [] }; },
       setTextFx: function(enter, exit){ textFx.forced = { enter: enter || null, exit: exit || null }; return textFx.forced; },
-      replayTextFx: function(){ if (phase !== 'complete' || !stageVisible) return null; startTextCycle(); return textVisibilityReport(); },
-      hideText: function(fast){ var ok = beginTextExit({ fast: !!fast }); return { started: ok, state: textVisibilityReport() }; },
-      showText: function(){ if (!stageVisible || phase !== 'complete') return null; startTextCycle({ keepFx: true }); return textVisibilityReport(); },
+      replayTextFx: function(){ if (phase !== 'complete' || !stageVisible) return null; startVerseCycle(); return textVisibilityReport(); },
+      hideText: function(fast){ return forceVerseHide(fast); },
+      showText: function(){ return forceVerseShow(); },
+      /* ── 성구 타이밍 검증 훅 (실제 20초 대기·60초 유지는 그대로 두고, 테스트에서만 시간을 줄이거나 건너뛴다) ── */
+      setTimingScale: setTimingScale,
+      getVerseTiming: function(){ return { state: verseState, baseWaitMs: VERSE_WAIT_MS, baseHoldMs: VERSE_HOLD_MS, waitMs: scaledVerseWait(), holdMs: scaledVerseHold(), timingScale: verseTimingScale, showInMs: verseShowAt ? Math.max(0, verseShowAt - Date.now()) : null, hideInMs: verseHideAt ? Math.max(0, verseHideAt - Date.now()) : null, awaitingAudioEnd: verseAwaitingAudioEnd, audioEndedAt: audioEndedAt || null }; },
+      skipVerseWait: skipVerseWait,
+      forceVerseShow: forceVerseShow,
+      forceVerseHide: forceVerseHide,
+      restartVerseCycle: function(opts){ return startVerseCycle(opts || {}); },
+      getStageMark: function(){ var mk = $('stageMark'); if (!mk) return null; var cs = getComputedStyle(mk), r = mk.getBoundingClientRect(); return { text: mk.textContent, href: mk.href, target: mk.target, rel: mk.rel, recipientMode: document.body.classList.contains('recipient-mode'), display: cs.display, opacity: +(parseFloat(cs.opacity) || 0).toFixed(3), visible: cs.display !== 'none' && cs.visibility !== 'hidden' && (parseFloat(cs.opacity) || 0) > 0.02 && r.width > 1 && r.height > 1, rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] }; },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },

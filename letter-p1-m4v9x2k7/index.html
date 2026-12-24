@@ -924,8 +924,9 @@
   .stage-verse.sv-left{ text-align:left; }
   .stage-verse .sv-lines{ display:block; }
   .stage-verse.on .sv-lines{ animation:svBreath 7.5s ease-in-out infinite alternate; }
-  .stage-verse .sv-body{ margin:0; opacity:0; transform:translateY(10px); }
-  .stage-verse.on .sv-body{ animation:svFloatIn 1.35s cubic-bezier(.2,.7,.2,1) .12s forwards; }
+  .stage-verse .sv-body{ margin:0; }
+  /* 연출(tfx) 클래스가 붙지 않은 경우의 기본 등장 (예비) */
+  .stage-verse.on:not(.tfx-in):not(.tfx-out) .sv-body{ animation:svFloatIn 1.35s cubic-bezier(.2,.7,.2,1) .12s both; }
   .stage-verse .sv-num{ font-family:var(--sans); font-size:.62em; font-weight:800; color:#ffe6a8; margin-right:.32em; vertical-align:.28em; opacity:.9; letter-spacing:0; }
   .stage-verse .sv-ref{ display:block; margin-top:.5em; font-family:var(--sans); font-size:.70em; font-weight:700; letter-spacing:.06em; opacity:.86; }
   @keyframes svFloatIn{ from{ opacity:0; transform:translateY(10px); filter:blur(2.5px); } to{ opacity:1; transform:translateY(0); filter:blur(0); } }
@@ -936,9 +937,82 @@
     .work-chip, .fx-rand-chip{ flex:0 0 auto; font-size:10.5px; padding:5px 9px; min-height:28px; }
     .stage-fx-label{ font-size:9.5px; padding:1px 7px; }
   }
+  /* ══════════ 글씨 등장·퇴장 연출(tfx) — 성구 · 상단 캡션/부제/연출 칩 공통 ══════════
+     등장 6종(float_up_center·corner_quiet·cinematic_full·mist_fade_lines·type_bloom·drift_side),
+     퇴장 5종(char_by_char·eraser_wipe·mist_dissolve·float_away·line_sink).
+     글자 단위 지연은 각 .tfx-ch 의 --d(등장)·--x(퇴장) 변수(ms)로 넘긴다. */
+  .tfx-ch{ display:inline; }
+  .stage-verse.tfx-out .sv-lines{ animation:none !important; }
+  .stage-verse .sv-ref{ will-change:opacity, filter; }
+
+  /* ── 등장 ── */
+  .stage-verse.tfx-in[data-enter="float_up_center"] .sv-body{ animation:tfxFloatUp 1.6s cubic-bezier(.16,.72,.2,1) both; }
+  .stage-verse.tfx-in[data-enter="float_up_center"] .sv-ref{ animation:tfxRefIn 1.1s ease .55s both; }
+  .stage-verse.tfx-in[data-enter="corner_quiet"] .sv-body{ animation:tfxQuietIn 1.45s ease both; }
+  .stage-verse.tfx-in[data-enter="corner_quiet"] .sv-ref{ animation:tfxRefIn 1.2s ease .6s both; }
+  .stage-verse.tfx-in[data-enter="cinematic_full"] .sv-body{ animation:tfxCinematicIn 2.1s cubic-bezier(.3,.68,.2,1) both; }
+  .stage-verse.tfx-in[data-enter="cinematic_full"] .sv-ref{ animation:tfxRefIn 1.2s ease .9s both; }
+  .stage-verse.tfx-in[data-enter="drift_side"] .sv-body{ animation:tfxDriftSide 1.7s cubic-bezier(.2,.74,.24,1) both; }
+  .stage-verse.tfx-in[data-enter="drift_side"] .sv-ref{ animation:tfxRefIn 1.1s ease .6s both; }
+  .stage-verse.tfx-in[data-enter="mist_fade_lines"] .sv-body{ animation:tfxBodyMist 1.7s ease both; }
+  .stage-verse.tfx-in[data-enter="mist_fade_lines"] .tfx-ch{ animation:tfxCharMist 1.05s ease both; animation-delay:calc(var(--d, 0) * 1ms); }
+  .stage-verse.tfx-in[data-enter="mist_fade_lines"] .sv-ref{ animation:tfxRefIn 1.3s ease 1s both; }
+  .stage-verse.tfx-in[data-enter="type_bloom"] .sv-body{ animation:tfxBodySoften 1.5s ease both; }
+  .stage-verse.tfx-in[data-enter="type_bloom"] .tfx-ch{ animation:tfxCharType .62s ease both; animation-delay:calc(var(--d, 0) * 1ms); }
+  .stage-verse.tfx-in[data-enter="type_bloom"] .sv-ref{ animation:tfxRefIn 1.2s ease 1.1s both; }
+  .stage-verse.tfx-in .sv-ref{ animation:tfxRefIn 1.1s ease .6s both; }
+
+  /* ── 퇴장: 성구 ── */
+  .stage-verse.tfx-out[data-exit="char_by_char"] .tfx-ch{ animation:tfxCharOut .9s ease both; animation-delay:calc(var(--x, 0) * 1ms); }
+  .stage-verse.tfx-out[data-exit="char_by_char"] .sv-ref{ animation:tfxCharOut 1.3s ease .8s both; }
+  .stage-verse.tfx-out[data-exit="eraser_wipe"] .sv-body{ animation:tfxWipeLR 2.0s cubic-bezier(.45,.02,.55,.98) both; }
+  .stage-verse.tfx-out[data-exit="eraser_wipe"][data-dir="rl"] .sv-body{ animation-name:tfxWipeRL; }
+  .stage-verse.tfx-out[data-exit="eraser_wipe"] .sv-ref{ animation:tfxWipeLR 2.0s cubic-bezier(.45,.02,.55,.98) .14s both; }
+  .stage-verse.tfx-out[data-exit="eraser_wipe"][data-dir="rl"] .sv-ref{ animation-name:tfxWipeRL; }
+  .stage-verse.tfx-out[data-exit="mist_dissolve"] .sv-body{ animation:tfxMistOut 2.2s ease-in both; }
+  .stage-verse.tfx-out[data-exit="mist_dissolve"] .sv-ref{ animation:tfxMistOut 2.2s ease-in .1s both; }
+  .stage-verse.tfx-out[data-exit="float_away"] .sv-body{ animation:tfxFloatAway 2.1s ease-in both; }
+  .stage-verse.tfx-out[data-exit="float_away"] .sv-ref{ animation:tfxFloatAway 2.1s ease-in .1s both; }
+  .stage-verse.tfx-out[data-exit="line_sink"] .sv-body{ animation:tfxBodySink 2.15s ease-in both; }
+  .stage-verse.tfx-out[data-exit="line_sink"] .tfx-ch{ animation:tfxCharFade 1.05s ease both; animation-delay:calc(var(--x, 0) * 1ms); }
+  .stage-verse.tfx-out[data-exit="line_sink"] .sv-ref{ animation:tfxCharFade 1.1s ease .55s both; }
+
+  /* ── 퇴장: 상단 캡션·부제·연출 칩 ── */
+  .stage-top.tfx-out[data-exit="char_by_char"] .tfx-ch{ animation:tfxCharOut .85s ease both; animation-delay:calc(var(--x, 0) * 1ms); }
+  .stage-top.tfx-out[data-exit="eraser_wipe"] > *{ animation:tfxWipeLR 1.9s cubic-bezier(.45,.02,.55,.98) both; }
+  .stage-top.tfx-out[data-exit="eraser_wipe"][data-dir="rl"] > *{ animation-name:tfxWipeRL; }
+  .stage-top.tfx-out[data-exit="mist_dissolve"] > *{ animation:tfxMistOut 2.0s ease-in both; }
+  .stage-top.tfx-out[data-exit="float_away"] > *{ animation:tfxFloatAway 2.0s ease-in both; }
+  .stage-top.tfx-out[data-exit="line_sink"] > *{ animation:tfxCharFade 1.4s ease both; }
+  .stage-top.tfx-out[data-exit="line_sink"] > *:nth-child(2){ animation-delay:.1s; }
+  .stage-top.tfx-out[data-exit="line_sink"] > *:nth-child(3){ animation-delay:.2s; }
+
+  /* 퇴장 완료 — 화면 위 글자 0개 (완전한 순수 액자) */
+  .stage-verse.tfx-off, .stage-top.tfx-off{ opacity:0 !important; visibility:hidden !important; }
+
+  @keyframes tfxFloatUp{ from{ opacity:0; transform:translateY(66px) scale(.988); filter:blur(5px); } to{ opacity:1; transform:none; filter:blur(0); } }
+  @keyframes tfxQuietIn{ from{ opacity:0; transform:translateY(7px); filter:blur(3px); } to{ opacity:1; transform:none; filter:blur(0); } }
+  @keyframes tfxCinematicIn{ from{ opacity:0; transform:scale(.952); filter:blur(10px); letter-spacing:.075em; } to{ opacity:1; transform:none; filter:blur(0); letter-spacing:.012em; } }
+  @keyframes tfxDriftSide{ from{ opacity:0; transform:translateX(44px); filter:blur(5px); } to{ opacity:1; transform:none; filter:blur(0); } }
+  @keyframes tfxBodySoften{ from{ filter:blur(3.2px); } to{ filter:blur(0); } }
+  @keyframes tfxBodyMist{ from{ filter:blur(4.2px); } to{ filter:blur(0); } }
+  @keyframes tfxCharMist{ from{ opacity:0; } to{ opacity:1; } }
+  @keyframes tfxCharType{ from{ opacity:0; filter:blur(2.4px); } to{ opacity:1; filter:blur(0); } }
+  @keyframes tfxRefIn{ from{ opacity:0; transform:translateY(5px); } to{ opacity:.86; transform:none; } }
+  @keyframes tfxCharOut{ from{ opacity:1; } to{ opacity:0; } }
+  @keyframes tfxCharFade{ from{ opacity:1; filter:blur(0); } to{ opacity:0; filter:blur(2.2px); } }
+  @keyframes tfxWipeLR{ from{ clip-path:inset(0 0 0 0); -webkit-clip-path:inset(0 0 0 0); } to{ clip-path:inset(0 0 0 100%); -webkit-clip-path:inset(0 0 0 100%); } }
+  @keyframes tfxWipeRL{ from{ clip-path:inset(0 0 0 0); -webkit-clip-path:inset(0 0 0 0); } to{ clip-path:inset(0 100% 0 0); -webkit-clip-path:inset(0 100% 0 0); } }
+  @keyframes tfxMistOut{ from{ opacity:1; filter:blur(0); transform:scale(1); } to{ opacity:0; filter:blur(9px); transform:scale(1.04); } }
+  @keyframes tfxFloatAway{ from{ opacity:1; transform:none; filter:blur(0); } to{ opacity:0; transform:translateY(-40px); filter:blur(6px); } }
+  @keyframes tfxBodySink{ from{ transform:translateY(0); } to{ transform:translateY(9px); } }
+
   @media (prefers-reduced-motion:reduce){
-    .stage-verse .sv-body{ opacity:1; transform:none; animation:none !important; }
+    .stage-verse .sv-body{ opacity:1; transform:none; }
     .stage-verse.on .sv-lines{ animation:none; }
+    .stage-verse.tfx-in .sv-body, .stage-verse.tfx-in .tfx-ch, .stage-verse.tfx-in .sv-ref,
+    .stage-verse.tfx-out .sv-body, .stage-verse.tfx-out .sv-ref, .stage-verse.tfx-out .tfx-ch,
+    .stage-top.tfx-out > *, .stage-top.tfx-out .tfx-ch{ animation-duration:.01s !important; animation-delay:0s !important; }
   }
 </style>
 </head>
@@ -3113,6 +3187,7 @@
     } else if (phase === 'complete') {
       drawArt(1, performance.now());
       startLiving();
+      startTextCycle();
     }
     // 편지지가 화면 위로 완전히 빠져나간 뒤(transition 끝) 편지 화면을 숨긴다 (안전용 1.4초 폴백)
     var myExit = ++stageExitToken;
@@ -3129,6 +3204,7 @@
   // 액자를 즉시 치우고(모달 저장·봉투 복귀 등) 편지 화면으로 돌아갈 준비
   function leaveStageInstant(){
     stageExitToken++;
+    clearTextHidden();
     stageVisible = false;
     if (stageVerseEl){ stageVerseEl.classList.remove('on'); stageVerseEl.hidden = true; }
     if ($('stageFxLabel')) $('stageFxLabel').hidden = true;
@@ -3143,6 +3219,7 @@
   // 📜 편지 다시 보기 — 완성된 손글씨 편지를 다시 펼쳐 보여 준다
   function showLetterReview(){
     stageExitToken++;
+    cancelTextTimers();
     hideCtrlPill();
     if (phase === 'blooming' || phase === 'resting') completeBloom();
     nature.stop();
@@ -3173,7 +3250,7 @@
     document.body.classList.add('stage-live');
     $('screenLetter').classList.remove('active', 'writing', 'exiting');
     $('natureChip').classList.remove('on');
-    if (phase === 'complete') { drawArt(1, performance.now()); startLiving(); }
+    if (phase === 'complete') { drawArt(1, performance.now()); startLiving(); startTextCycle(); }
     syncArtUI();
   }
   // ↺ 처음부터 — 맨 처음 손글씨 쓰기부터 다시
@@ -5459,6 +5536,7 @@
     var token = ++bloomToken;
     clearTimeout(bloomTimer);
     clearTimeout(restTimer);
+    clearTextHidden();     // 새 번짐이 시작되면 상단 글씨(캡션·부제·칩)를 다시 보이게
     cancelAnimationFrame(artRAF);
     stopLiving();
     hideVeil(true);
@@ -5550,6 +5628,8 @@
     syncArtUI();
     // 완성된 그림은 영원히 떠 있는 '살아 있는 액자'가 된다
     if (stageVisible) startLiving();
+    // 글씨 사이클: 등장 연출 → 노래 1회/여운 → 모든 글씨 자동 퇴장 (순수 액자)
+    if (stageVisible) startTextCycle();
   }
 
   function stopBloom(){
@@ -5988,6 +6068,7 @@
     lastObjPos = '';
     applyStageFraming(performance.now(), lt);
     layoutStageVerse();
+    if (stageVerseEl && !stageVerseEl.hidden && !textFx.hidden && !textFx.exiting) measureVerseLines();
   });
 
   /* ══════════════════════ 액자 위에 떠오르는 핵심 성구 (개역한글 · 2~4절만 짧게) ══════════════════════ */
@@ -5998,11 +6079,20 @@
     if (w.verseLines && w.verseLines.length) return w.verseLines;
     return [{ n: '', t: w.verse || '' }];
   }
+  function charsHtml(t){
+    // 성구 본문을 한 자씩 <span class="tfx-ch">로 감싼다 — 글자 단위 등장·퇴장 연출용 (띄어쓰기는 그대로)
+    var out = '';
+    for (var i = 0; i < t.length; i++){
+      var c = t.charAt(i);
+      out += (c === ' ' || c === '\u00a0') ? ' ' : ('<span class="tfx-ch">' + escHtml(c) + '</span>');
+    }
+    return out;
+  }
   function renderStageVerse(){
     var w = currentWork(), lines = currentVerseLines(), html = '<p class="sv-body">';
     for (var i = 0; i < lines.length; i++){
-      var L = lines[i], num = L.n ? '<b class="sv-num">' + escHtml(L.n) + '</b>' : '';
-      html += num + escHtml(L.t) + ' ';
+      var L = lines[i], num = L.n ? '<b class="sv-num tfx-ch">' + escHtml(L.n) + '</b>' : '';
+      html += num + charsHtml(L.t) + ' ';
     }
     html += '</p>';
     stageVerseLinesEl.innerHTML = html;
@@ -6018,37 +6108,355 @@
     var art;
     if (portrait){ var ah = vw * 9 / 16; art = { l: 0, t: (vh - ah) / 2, w: vw, h: ah }; }
     else art = { l: 0, t: 0, w: vw, h: vh };
-    var wfrac = pos.w || 0.92;
-    if (portrait) wfrac = Math.max(wfrac, 0.90);     // 세로: 좁은 단으로 줄이 길어지지 않게 폭을 넓게
+    var mode = textFx.enter, corner = textFx.corner;
+    var wfrac = pos.w || 0.92, a = pos.a || 'tc';
+    var fsBase = portrait ? clamp(vw * 0.0287, 10.2, 12.8) : clamp(vh * 0.0355, 11.2, 15);
+    var fs = fsBase, vert = 'top', vertY = 0, bottomGap = 0;
+    if (mode === 'cinematic_full'){
+      // 그림 전체를 덮는 은은한 큰 타이포 — 위쪽 3분의 1에서 시작해 넓게
+      wfrac = portrait ? 0.94 : 0.90; a = 'tc'; fs = fsBase * (portrait ? 1.26 : 1.46);
+      vert = 'top'; vertY = art.t + Math.max(8, art.h * 0.11);
+    } else if (mode === 'corner_quiet'){
+      // 한쪽 귀퉁이에 조그맣고 고요하게
+      wfrac = portrait ? 0.74 : 0.50; fs = fsBase * 0.94;
+      a = (corner === 'tl' || corner === 'bl') ? 'tl' : 'tr';
+      if (corner === 'bl' || corner === 'br'){
+        vert = 'bottom'; bottomGap = portrait ? 8 : 14;
+      } else {
+        vert = 'top'; vertY = portrait ? (art.t + Math.max(9, art.h * 0.11)) : Math.max(34, vh * 0.15);
+      }
+    } else {
+      if (portrait) wfrac = Math.max(wfrac, 0.90);
+      vert = 'top';
+      if (portrait){
+        vertY = art.t + Math.max(7, art.h * (pos.y != null ? pos.y : 0.04));
+      } else {
+        var topEl = document.querySelector('#stage .stage-top');
+        var tr = topEl ? topEl.getBoundingClientRect() : { bottom: 30 };
+        vertY = Math.max(tr.bottom + 7, vh * 0.105);
+      }
+    }
     var mw = Math.round(art.w * wfrac);
     mw = Math.min(mw, vw - 20);
     stageVerseEl.style.width = mw + 'px';
     stageVerseEl.style.maxWidth = mw + 'px';
-    var a = pos.a || 'tc', lx;
+    var lx;
     if (a === 'tl') lx = portrait ? 14 : 18;
     else if (a === 'tr') lx = vw - mw - (portrait ? 14 : 18);
     else lx = Math.round((vw - mw) / 2);
     lx = Math.max(8, Math.min(vw - mw - 8, lx));
     stageVerseEl.style.left = lx + 'px';
-    var topY;
-    if (portrait){
-      topY = art.t + Math.max(7, art.h * (pos.y != null ? pos.y : 0.04));
+    if (vert === 'bottom'){
+      stageVerseEl.style.top = 'auto';
+      stageVerseEl.style.bottom = Math.round(vh - (art.t + art.h) + bottomGap) + 'px';
     } else {
-      var topEl = document.querySelector('#stage .stage-top');
-      var tr = topEl ? topEl.getBoundingClientRect() : { bottom: 30 };
-      topY = Math.max(tr.bottom + 7, vh * 0.105);
+      stageVerseEl.style.bottom = 'auto';
+      stageVerseEl.style.top = Math.round(vertY) + 'px';
     }
-    stageVerseEl.style.top = Math.round(topY) + 'px';
-    var fs = portrait ? clamp(vw * 0.0287, 10.2, 12.8) : clamp(vh * 0.0355, 11.2, 15);
+    stageVerseEl.style.letterSpacing = (mode === 'cinematic_full') ? '0.012em' : '0.005em';
     stageVerseEl.style.fontSize = fs.toFixed(2) + 'px';
-    var safeBottom = portrait ? (art.t + art.h - 5) : (vh - 42);
-    for (var tries = 0; tries < 10; tries++){
+    var safeTop = (mode === 'corner_quiet' || mode === 'cinematic_full') ? (art.t + 4) : 2;
+    var safeBottom = portrait ? (art.t + art.h - 4) : (vh - 40);
+    if (vert === 'bottom') safeBottom = portrait ? (art.t + art.h - bottomGap + 4) : (vh - bottomGap + 4);
+    for (var tries = 0; tries < 12; tries++){
       var r = stageVerseEl.getBoundingClientRect();
-      if (r.bottom <= safeBottom + 0.5 && r.top >= 2) break;
-      fs -= 0.7;
-      if (fs < 8.6) break;
+      if (r.bottom <= safeBottom + 0.5 && r.top >= safeTop) break;
+      fs -= 0.6;
+      if (fs < 8.2) break;
       stageVerseEl.style.fontSize = fs.toFixed(2) + 'px';
     }
+    textFx.rect = { w: mw, h: stageVerseEl.getBoundingClientRect().height };
+  }
+
+  /* ══════════════════════ 글씨 등장·퇴장 연출 + 자동 무문자 액자 ══════════════════════
+     · 완성(complete) 뒤 노래(MP3)가 한 번 끝나는 시간만큼 기다렸다가(무음 모드면 약 9초),
+       상단 캡션·부제·연출 칩과 성구·출처가 랜덤 연출로 함께 사라져 순수한 액자만 남는다.
+     · 등장 6종 / 퇴장 5종을 완성마다 새로 뽑는다. 검증용은 ?tfx=enter,exit 또는 __LETTER__ 훅. */
+  var TEXT_ENTER_FX = ['float_up_center', 'corner_quiet', 'cinematic_full', 'mist_fade_lines', 'type_bloom', 'drift_side'];
+  var TEXT_EXIT_FX = ['char_by_char', 'eraser_wipe', 'mist_dissolve', 'float_away', 'line_sink'];
+  var TEXT_ENTER_LABEL = { float_up_center: '아래에서 떠오르기', corner_quiet: '귀퉁이에 고요히', cinematic_full: '시네마틱 큰 글씨', mist_fade_lines: '한 줄씩 안개처럼', type_bloom: '한 자 한 자 번지기', drift_side: '옆에서 스며들기' };
+  var TEXT_EXIT_LABEL = { char_by_char: '한 자씩 사라지기', eraser_wipe: '지우개로 쓱', mist_dissolve: '안개처럼 흩어지기', float_away: '떠올라 흐려지기', line_sink: '한 줄씩 가라앉기' };
+  // 성구·상단 글씨가 머무는 안전 구역 (작품별 1280×720 비율 좌표) — 얼굴·깡통·가족을 피한다
+  var TEXT_KEEPOUT = {
+    p1:   [{ x1: .02, x2: .46, y1: .54, y2: .84 }],   // 엄마와 아이·벤치에 앉은 아빠
+    p27:  [{ x1: .55, x2: .77, y1: .26, y2: .58 }],   // 호롱불 든 아주머니 얼굴
+    p104: [{ x1: .01, x2: .46, y1: .84, y2: 1.00 }]   // 바위 위 깡통
+  };
+  var textFx = { enter: 'float_up_center', exit: 'mist_dissolve', corner: 'br', dir: 'lr', forced: null, hidden: false, exiting: false, startedAt: 0, rect: null };
+  var textHideTimer = 0, textHideAt = 0, textExitTimer = 0;
+  var verseLineCount = 1;
+  var TEXT_SILENT_LINGER = 9000;    // 무음(MP3 없음·이미 끝남) 감상 여운
+  var TEXT_AUDIO_LINGER = 4200;     // 노래가 방금 끝난 뒤의 여운
+  var TEXT_MIN_LINGER = 5000, TEXT_MAX_LINGER = 75000;   // 안전 가드 (너무 짧거나 길지 않게)
+  var TEXT_EXIT_MS = 2400;
+
+  function textStageTop(){ return document.querySelector('#stage .stage-top'); }
+  function randPick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+  function shuffleArr(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function stageArtRect(){
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (isPortraitStage()){ var ah = vw * 9 / 16; return { l: 0, t: (vh - ah) / 2, w: vw, h: ah }; }
+    return { l: 0, t: 0, w: vw, h: vh };
+  }
+
+  /* 성구의 '화면상 한 줄' 묶음 — 글자별 실제 y 위치로 줄을 나눈다 (연출 지연 계산용) */
+  function measureVerseLines(){
+    if (!stageVerseLinesEl) return 1;
+    var spans = stageVerseLinesEl.querySelectorAll('.tfx-ch');
+    var prev = null, ln = -1;
+    for (var i = 0; i < spans.length; i++){
+      var t = Math.round(spans[i].getBoundingClientRect().top);
+      if (prev === null || Math.abs(t - prev) > 2){ ln++; prev = t; }
+      spans[i].dataset.ln = ln;
+      spans[i].dataset.col = i;
+    }
+    verseLineCount = Math.max(1, ln + 1);
+    return verseLineCount;
+  }
+
+  /* 상단 캡션·부제·칩을 글자 단위로 쪼갠다 (한 자씩 퇴장용) · 원문은 dataset.txt 에 보관 */
+  function splitElChars(el){
+    if (!el || el.hidden || el.dataset.split === '1') return;
+    var txt = el.textContent;
+    el.dataset.txt = txt;
+    el.dataset.split = '1';
+    var html = '';
+    for (var i = 0; i < txt.length; i++){
+      var c = txt.charAt(i);
+      html += (c === ' ') ? ' ' : ('<span class="tfx-ch">' + escHtml(c) + '</span>');
+    }
+    el.innerHTML = html;
+  }
+  function splitCaptionChars(){
+    splitElChars($('artCaption'));
+    splitElChars($('artCaptionSub'));
+    splitElChars($('stageFxLabel'));
+  }
+  function restoreCaptionText(){
+    ['artCaption', 'artCaptionSub', 'stageFxLabel'].forEach(function(id){
+      var el = $(id);
+      if (!el) return;
+      if (el.dataset.split === '1'){
+        // 글자 span 이 그대로 남아 있을 때만 원문으로 되돌린다 (그새 새 문구로 바뀌었으면 그대로 둔다)
+        if (el.querySelector('.tfx-ch')) el.textContent = el.dataset.txt || el.textContent;
+        el.dataset.split = '0';
+      }
+    });
+  }
+
+  /* ── 자동 퇴장 대기 시간: 노래 1회가 끝나는 시간 (안전 가드 포함) ── */
+  function textLingerMs(){
+    var hasAudio = !!(audioUrl && audioNameStr && audioEl);
+    if (!hasAudio) return TEXT_SILENT_LINGER;
+    var playing = !audioEl.ended && !audioEl.paused && isFinite(audioEl.duration) && audioEl.duration > 0.5;
+    if (playing){
+      var rem = (audioEl.duration - audioEl.currentTime) * 1000;
+      return Math.round(clamp(rem + 1600, TEXT_MIN_LINGER, TEXT_MAX_LINGER));
+    }
+    return TEXT_AUDIO_LINGER;
+  }
+  function scheduleTextHide(){
+    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    if (!stageVisible || phase !== 'complete' || textFx.hidden || textFx.exiting) return;
+    var wait = textLingerMs();
+    textHideAt = Date.now() + wait;
+    textHideTimer = setTimeout(function(){ textHideTimer = 0; beginTextExit(); }, wait);
+    return wait;
+  }
+
+  /* ── 귀퉁이 자리 고르기: 작품별 얼굴·깡통·가족과 겹치지 않는 모서리 ── */
+  function verseKeepoutScore(){
+    var list = TEXT_KEEPOUT[state.work] || [];
+    if (!list.length) return 0;
+    var art = stageArtRect(), r = stageVerseEl.getBoundingClientRect();
+    var bx = { x1: (r.left - art.l) / art.w, x2: (r.right - art.l) / art.w, y1: (r.top - art.t) / art.h, y2: (r.bottom - art.t) / art.h };
+    var score = 0;
+    for (var i = 0; i < list.length; i++){
+      var b = list[i];
+      var ox = Math.min(b.x2, bx.x2) - Math.max(b.x1, bx.x1);
+      var oy = Math.min(b.y2, bx.y2) - Math.max(b.y1, bx.y1);
+      if (ox > 0 && oy > 0) score += ox * oy;
+    }
+    return score;
+  }
+  function chooseTextCorner(){
+    var order = shuffleArr(['br', 'tr', 'bl', 'tl']);
+    var best = order[0], bestScore = Infinity;
+    for (var i = 0; i < order.length; i++){
+      textFx.corner = order[i];
+      layoutStageVerse();
+      var sc = verseKeepoutScore();
+      if (sc < bestScore - 1e-6){ bestScore = sc; best = order[i]; }
+      if (bestScore <= 0) break;
+    }
+    textFx.corner = best;
+    layoutStageVerse();
+    return best;
+  }
+
+  /* ── 등장 연출 ── */
+  function applyEnterFx(){
+    var fx = textFx.enter;
+    var spans = stageVerseLinesEl.querySelectorAll('.tfx-ch');
+    var n = Math.max(1, verseLineCount);
+    var step = 0;
+    if (fx === 'type_bloom') step = clamp(Math.round(1450 / Math.max(1, spans.length)), 12, 44);
+    for (var i = 0; i < spans.length; i++){
+      var s = spans[i], d = 0;
+      if (fx === 'type_bloom') d = i * step;
+      else if (fx === 'mist_fade_lines') d = (+s.dataset.ln || 0) * 420 + (+s.dataset.col || 0) * 9;
+      s.style.setProperty('--d', d);
+    }
+    stageVerseEl.setAttribute('data-enter', fx);
+    void stageVerseEl.offsetWidth;
+    stageVerseEl.classList.add('tfx-in');
+  }
+
+  /* ── 퇴장 연출 ── */
+  function assignExitDelays(fx, dir){
+    var bodySpans = stageVerseLinesEl.querySelectorAll('.tfx-ch');
+    var n = Math.max(1, verseLineCount);
+    var i, s;
+    if (fx === 'char_by_char'){
+      var rev = dir === 'rl';
+      var step = clamp(Math.round(1300 / Math.max(1, bodySpans.length)), 5, 22);
+      for (i = 0; i < bodySpans.length; i++){
+        s = bodySpans[i];
+        s.style.setProperty('--x', (rev ? (bodySpans.length - 1 - i) : i) * step);
+      }
+      var caps = document.querySelectorAll('.stage-top .tfx-ch');
+      for (i = 0; i < caps.length; i++) caps[i].style.setProperty('--x', i * 26);
+    } else if (fx === 'line_sink'){
+      var fromBottom = dir === 'rl';
+      for (i = 0; i < bodySpans.length; i++){
+        s = bodySpans[i];
+        var ln = (+s.dataset.ln) || 0, col = (+s.dataset.col) || 0;
+        s.style.setProperty('--x', (fromBottom ? (n - 1 - ln) : ln) * 330 + col * 7);
+      }
+    }
+  }
+
+  function beginTextExit(opts){
+    opts = opts || {};
+    if (!stageVisible || phase !== 'complete') return false;
+    if (textFx.hidden || textFx.exiting) return false;
+    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    textFx.exiting = true;
+    var fx = textFx.exit;
+    var dir = Math.random() < 0.5 ? 'lr' : 'rl';
+    textFx.dir = dir;
+    var topEl = textStageTop();
+    if (fx === 'char_by_char' || fx === 'line_sink') splitCaptionChars();
+    stageVerseEl.setAttribute('data-exit', fx);
+    stageVerseEl.setAttribute('data-dir', dir);
+    if (topEl){ topEl.setAttribute('data-exit', fx); topEl.setAttribute('data-dir', dir); }
+    // 남아 있는 등장 애니메이션과 겹치지 않게 정리
+    stageVerseEl.classList.remove('tfx-in');
+    stageVerseEl.removeAttribute('data-enter');
+    assignExitDelays(fx, dir);
+    void stageVerseEl.offsetWidth;
+    stageVerseEl.classList.add('tfx-out');
+    if (topEl) topEl.classList.add('tfx-out');
+    clearTimeout(textExitTimer);
+    textExitTimer = setTimeout(finishTextExit, opts.fast ? 700 : TEXT_EXIT_MS);
+    return true;
+  }
+
+  function finishTextExit(){
+    clearTimeout(textExitTimer); textExitTimer = 0;
+    if (!textFx.exiting) return;
+    textFx.exiting = false;
+    textFx.hidden = true;
+    stageVerseEl.classList.add('tfx-off');
+    var topEl = textStageTop();
+    if (topEl) topEl.classList.add('tfx-off');
+  }
+
+  function cancelTextTimers(){
+    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    clearTimeout(textExitTimer); textExitTimer = 0;
+  }
+  function clearTextHidden(){
+    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    clearTimeout(textExitTimer); textExitTimer = 0;
+    textFx.hidden = false; textFx.exiting = false;
+    var topEl = textStageTop();
+    if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); }
+    if (stageVerseEl){
+      stageVerseEl.classList.remove('tfx-off', 'tfx-out', 'tfx-in');
+      stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-enter');
+    }
+    restoreCaptionText();
+  }
+
+  /* 완성 순간의 글씨 사이클: 등장 연출 → 여운 → 자동 퇴장 */
+  function startTextCycle(opts){
+    opts = opts || {};
+    if (!stageVisible) return;
+    clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
+    clearTimeout(textExitTimer); textExitTimer = 0;
+    textFx.hidden = false; textFx.exiting = false;
+    var topEl = textStageTop();
+    if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); topEl.removeAttribute('data-dir'); }
+    stageVerseEl.classList.remove('tfx-off', 'tfx-out', 'tfx-in');
+    stageVerseEl.removeAttribute('data-exit'); stageVerseEl.removeAttribute('data-dir'); stageVerseEl.removeAttribute('data-enter');
+    restoreCaptionText();
+    if (!opts.keepFx){
+      var f = textFx.forced;
+      textFx.enter = (f && f.enter && TEXT_ENTER_LABEL[f.enter]) ? f.enter : randPick(TEXT_ENTER_FX);
+      textFx.exit = (f && f.exit && TEXT_EXIT_LABEL[f.exit]) ? f.exit : randPick(TEXT_EXIT_FX);
+    }
+    renderStageVerse();
+    stageVerseEl.hidden = false;
+    stageVerseEl.classList.add('on');
+    if (textFx.enter === 'corner_quiet') chooseTextCorner(); else layoutStageVerse();
+    measureVerseLines();
+    applyEnterFx();
+    if ($('stageFxLabel') && fxState.label){ $('stageFxLabel').textContent = fxState.label; $('stageFxLabel').hidden = false; }
+    textFx.startedAt = Date.now();
+    scheduleTextHide();
+  }
+
+  /* 화면 위 글씨가 실제로 보이는지 정밀 보고 (검증용) */
+  function textVisibilityReport(){
+    var ids = { cap: 'artCaption', sub: 'artCaptionSub', fx: 'stageFxLabel' };
+    var out = {};
+    Object.keys(ids).forEach(function(k){
+      var el = $(ids[k]);
+      if (!el){ out[k] = null; return; }
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      var op = parseFloat(cs.opacity) || 0;
+      out[k] = {
+        visible: !el.hidden && cs.visibility !== 'hidden' && cs.display !== 'none' && op > 0.02 && r.width > 1 && r.height > 1,
+        opacity: +op.toFixed(3), visibility: cs.visibility, hidden: el.hidden,
+        rect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]
+      };
+    });
+    var verse = { visible: false, opacity: 0, visibility: 'hidden' };
+    if (stageVerseEl){
+      var vs = getComputedStyle(stageVerseEl), vr = stageVerseEl.getBoundingClientRect();
+      var bodyEl = stageVerseLinesEl.querySelector('.sv-body');
+      var bodyVis = true;
+      if (bodyEl){
+        var bs = getComputedStyle(bodyEl);
+        bodyVis = (parseFloat(bs.opacity) || 0) > 0.02 && bs.visibility !== 'hidden';
+      }
+      verse = {
+        visible: !stageVerseEl.hidden && vs.visibility !== 'hidden' && (parseFloat(vs.opacity) || 0) > 0.02 && vr.width > 1 && vr.height > 1 && bodyVis,
+        opacity: +((parseFloat(vs.opacity) || 0)).toFixed(3), visibility: vs.visibility, hidden: stageVerseEl.hidden,
+        on: stageVerseEl.classList.contains('on'), off: stageVerseEl.classList.contains('tfx-off'),
+        rect: [Math.round(vr.left), Math.round(vr.top), Math.round(vr.width), Math.round(vr.height)],
+        fs: parseFloat(getComputedStyle(stageVerseEl).fontSize),
+        lines: verseLineCount
+      };
+    }
+    out.verse = verse;
+    out.anyTextVisible = ['cap', 'sub', 'fx'].some(function(k){ return out[k] && out[k].visible; }) || verse.visible;
+    out.enter = textFx.enter; out.exit = textFx.exit; out.corner = textFx.corner; out.dir = textFx.dir;
+    out.hidden = textFx.hidden; out.exiting = textFx.exiting;
+    out.lingerMs = textLingerMs();
+    out.hideInMs = textHideAt ? Math.max(0, textHideAt - Date.now()) : null;
+    return out;
   }
 
   /* ── 🎲 랜덤 연출 버튼 ── */
@@ -6079,20 +6487,23 @@
     $('pillEdit').hidden = !!arrivedFromLink;
     $('btnToStage').hidden = !(!stageVisible && phase === 'complete');
     $('pillFx').hidden = !!arrivedFromLink;
-    var showVerse = stageVisible && (phase === 'complete' || phase === 'resting') && artReady;
+    var showVerse = stageVisible && !textFx.hidden && !textFx.exiting && (phase === 'complete' || phase === 'resting') && artReady;
     if (stageVerseEl){
       if (showVerse){
         if (stageVerseEl.hidden){ renderStageVerse(); stageVerseEl.hidden = false; layoutStageVerse(); }
         stageVerseEl.classList.add('on');
       } else {
-        stageVerseEl.classList.remove('on');
-        if (!stageVerseEl.hidden) stageVerseEl.hidden = true;
+        if (!(phase === 'complete' && (textFx.hidden || textFx.exiting))){
+          stageVerseEl.classList.remove('on');
+          if (!stageVerseEl.hidden) stageVerseEl.hidden = true;
+        }
       }
     }
-    if ($('stageFxLabel')) $('stageFxLabel').hidden = !(stageVisible && phase !== 'writing' && phase !== 'idle' && fxState.label);
+    if ($('stageFxLabel')) $('stageFxLabel').hidden = !(stageVisible && !textFx.hidden && !textFx.exiting && phase !== 'writing' && phase !== 'idle' && fxState.label);
     syncSoundUI();
 
     var w = currentWork(), n = SEEDS.length;
+    if (textFx.hidden || textFx.exiting) return;   // 무문자 액자 상태: 캡션 글씨를 되살리지 않는다
     if (phase === 'writing' || phase === 'idle') {
       cap.textContent = w.label + ' · 수채화';
       capSub.textContent = '펜촉이 글을 쓰고 있어요';
@@ -6134,6 +6545,16 @@
   audioEl.addEventListener('ended', function(){
     // p104 3단 전환은 2막 여운 → 3막 디졸브까지 bloomLoop 타임라인이 이어서 마무리한다
     if ((phase === 'blooming' || phase === 'resting') && !isThreeStage()) completeBloom();
+    // 완성 뒤 노래가 한 번 끝났다 → 곧 글씨를 거둔다
+    if (phase === 'complete' && stageVisible && !textFx.hidden && !textFx.exiting){
+      clearTimeout(textHideTimer);
+      textHideAt = Date.now() + TEXT_AUDIO_LINGER;
+      textHideTimer = setTimeout(function(){ textHideTimer = 0; beginTextExit(); }, TEXT_AUDIO_LINGER);
+    }
+  });
+  audioEl.addEventListener('play', function(){
+    // 완성된 액자에서 노래를 새로 틀면, 그 노래가 끝날 때까지 글씨를 남긴다
+    if (phase === 'complete' && stageVisible && !textFx.hidden && !textFx.exiting) scheduleTextHide();
   });
 
   $('fileAudio').addEventListener('change', function(e){
@@ -6559,6 +6980,12 @@
     var cardArt = cardM ? resolveWorkId(cardM[1]) : null;
     var qfx = getQueryParam('fx'), qamb = getQueryParam('amb');
     if (qfx && qfx !== 'random') fxQueryForced = { opening: qfx, ambient: qamb ? qamb.split(',') : null };
+    // 글씨 연출 고정(검증용): ?tfx=corner_quiet,eraser_wipe
+    var qtfx = getQueryParam('tfx');
+    if (qtfx){
+      var parts = qtfx.split(',');
+      textFx.forced = { enter: parts[0] || null, exit: parts[1] || null };
+    }
     if (qArt) state.work = qArt;
     if (cardArt) state.work = cardArt;
     SEEDS = currentWork().seeds;
@@ -6567,7 +6994,7 @@
 
     // 디버그 훅 (검증용, 화면에는 보이지 않음)
     window.__LETTER__ = {
-      getState: function(){ return { phase: phase, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
+      getState: function(){ return { phase: phase, text: { enter: textFx.enter, exit: textFx.exit, corner: textFx.corner, dir: textFx.dir, hidden: textFx.hidden, exiting: textFx.exiting, hideInMs: textHideAt ? Math.max(0, textHideAt - Date.now()) : null, lingerMs: textLingerMs() }, bloomP: bloomP, bloomDur: bloomDur, bloomT0: bloomT0, bloomTotal: bloomTotal, bloomLead: bloomLead, petalU: petalU, threeStage: isThreeStage(), finalLayerShown: finalLayerShown, tsHoldMs: TS_HOLD_MS, tsDissolveMs: TS_DISSOLVE_MS, petalActive: !!(petalSet && petalU > 0 && petalU < 1), fx: { opening: fxState.opening, ambient: fxState.ambient.slice(), label: fxState.label, dataKind: openingData ? openingData.kind : null, labelText: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').textContent : '', labelHidden: document.getElementById('stageFxLabel') ? document.getElementById('stageFxLabel').hidden : true, verseVisible: document.getElementById('stageVerse') && !document.getElementById('stageVerse').hidden, verseOn: document.getElementById('stageVerse') && document.getElementById('stageVerse').classList.contains('on') }, audio: audioNameStr, audioPaused: audioEl.paused, audioEnded: audioEl.ended, audioTime: audioEl.currentTime, audioDuration: audioEl.duration, state: JSON.parse(JSON.stringify(state)), artReady: artReady, fromApp: fromApp, recipient: arrivedFromLink, stage: { visible: stageVisible, on: document.getElementById('stage').classList.contains('on'), hidden: document.getElementById('stage').hidden, pillOn: document.getElementById('ctrlPill').classList.contains('on'), pillHidden: document.getElementById('ctrlPill').hidden, letterActive: document.getElementById('screenLetter').classList.contains('active'), letterExiting: document.getElementById('screenLetter').classList.contains('exiting'), scrollTop: Math.round(document.getElementById('letterScroll').scrollTop), scrollHeight: document.getElementById('letterScroll').scrollHeight, clientHeight: document.getElementById('letterScroll').clientHeight }, nature: nature.getState(), living: { active: !!livingRAF, t: livingT0 ? Math.round(performance.now() - livingT0) : 0, motes: (state.work === 'p52' ? gwDustP52.length : (state.work === 'p1' ? gwMotes.length : 0)), sparkles: (state.work === 'p1' ? gwSparkles.length : (state.work === 'p23' ? gwSparklesP23.length : 0)), wisps: (state.work === 'p1' ? gwChaff3.length : 0), mist: 1, waves: state.work === 'p1', petals: 0, still: true, ambient: { work: state.work, period: GW_PERIOD, clockMs: ambientEpoch ? Math.round(performance.now() - ambientEpoch) : 0, zoom: 1, drift: 0 }, ambientFx: fxState.ambient.slice() }, framing: { portrait: isPortraitStage(), x: +stageFramingX.toFixed(2), objPos: artCanvas ? (artCanvas.style.objectPosition || '') : '', focus: 50, panFrom: 50, panTo: 50, periodMs: 0 }, write: { total: writeTotal, t: (phase === 'writing' ? performance.now() - writeT0 : null), tipX: writeProbe.tipX, tipY: writeProbe.tipY, line: writeProbe.line, ci: writeProbe.ci || 0, kind: writeProbe.kind, bound: writeProbe.bound, rot: writeProbe.rot, scale: writeProbe.scale, lifted: writeLifted, segs: writeSegs.length, stroke: writeProbe.stroke || 0, strokes: writeProbe.strokes || 0, cover: writeProbe.cover === undefined ? 1 : writeProbe.cover, glyph: writeProbe.glyph || '', avgCover: (wstate && wstate.glyphs && wstate.glyphs.length ? wstate.glyphs.reduce(function(a, g){ return a + (g.cover || 0); }, 0) / wstate.glyphs.length : 0), glyphCount: (wstate && wstate.glyphs ? wstate.glyphs.length : 0) } }; },
       makeShareUrl: makeShareUrl,
       getNature: nature.getState,
       labelForNature: nature.labelFor,
@@ -6583,6 +7010,16 @@
       renderVerse: renderStageVerse,
       getVerseRect: function(){ var e = document.getElementById('stageVerse'), r = e.getBoundingClientRect(); return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), hidden: e.hidden, on: e.classList.contains('on'), fs: +getComputedStyle(e).fontSize.replace('px','') }; },
       getVerseText: function(){ var body = document.querySelector('#stageVerseLines .sv-body'); var tx = body ? body.textContent.replace(/\s+/g, ' ').trim() : ''; return { ref: document.getElementById('stageVerseRef').textContent, lines: tx ? [tx] : [], text: tx, scrollW: document.getElementById('stageVerse').scrollWidth, clientW: document.getElementById('stageVerse').clientWidth }; },
+      /* ── 글씨 등장·퇴장 연출 훅 (읽기 전용 + 검증용 고정) ── */
+      get verseEnterFx(){ return textFx.enter; },
+      get verseExitFx(){ return textFx.exit; },
+      get textHidden(){ return textFx.hidden; },
+      getTextFx: function(){ return textVisibilityReport(); },
+      textFxList: function(){ return { enter: TEXT_ENTER_FX.slice(), exit: TEXT_EXIT_FX.slice(), enterLabels: TEXT_ENTER_LABEL, exitLabels: TEXT_EXIT_LABEL, keeper: TEXT_KEEPOUT[state.work] || [] }; },
+      setTextFx: function(enter, exit){ textFx.forced = { enter: enter || null, exit: exit || null }; return textFx.forced; },
+      replayTextFx: function(){ if (phase !== 'complete' || !stageVisible) return null; startTextCycle(); return textVisibilityReport(); },
+      hideText: function(fast){ var ok = beginTextExit({ fast: !!fast }); return { started: ok, state: textVisibilityReport() }; },
+      showText: function(){ if (!stageVisible || phase !== 'complete') return null; startTextCycle({ keepFx: true }); return textVisibilityReport(); },
       getSegs: function(){ return writeSegs.map(function(s){ return { type: s.type, start: s.start, dur: s.dur, ch: s.ch || '', li: s.li || 0, ci: s.i || 0, strokes: (s.g ? s.g.strokes.length : 0), cover: (s.g ? s.g.cover : 1) }; }); },
       seekWrite: function(ms){ if (phase === 'writing') writeT0 = performance.now() - Math.max(0, ms); },
       seekBloom: function(ms){ if (bloomT0 && (phase === 'blooming' || phase === 'resting')) bloomT0 = performance.now() - Math.max(0, ms); },

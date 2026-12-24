@@ -113,6 +113,14 @@
     text-overflow: ellipsis;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.wrap {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+    padding: 9px 14px;
+    border-radius: 14px;
+    max-width: min(92%, 360px);
+  }
 
   .modal-card {
     position: absolute;
@@ -407,9 +415,9 @@
   .scroll-track {
     position: absolute;
     left: 50%;
-    top: 0;
+    top: 100%;
     width: min(90%, 640px);
-    transform: translate(-50%, 110%);
+    transform: translate(-50%, 0);
     padding: 0 4px;
     text-align: center;
     color: #fff8e4;
@@ -419,12 +427,34 @@
   .scroll-overlay.active .scroll-track {
     animation: riseScripture var(--scroll-dur, 26s) linear forwards;
   }
+  /* Starts right at the bottom edge of the overlay (top:100%) and rises
+     trackHeight + overlayHeight (+ margin) px — the first verse shows immediately,
+     even when the painting frame is short (portrait phone). */
   @keyframes riseScripture {
-    0%   { transform: translate(-50%, 110%); opacity: 0; }
+    0%   { transform: translate(-50%, 0); opacity: 0; }
     4%   { opacity: 1; }
     92%  { opacity: 1; }
-    100% { transform: translate(-50%, -135%); opacity: 0; }
+    100% { transform: translate(-50%, var(--scroll-travel, -900px)); opacity: 0; }
   }
+  /* 4/4 complete celebration: Psalm 1:1–6 (KJV) floats up clearly above the whole screen */
+  .scroll-overlay.celebrate {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    pointer-events: auto;
+    /* 그림은 은은하게 살아 있게 두고, 글씨가 떠오르는 가운데·아래쪽에만 부드러운 어두운 스크림 */
+    background:
+      radial-gradient(130% 76% at 50% 58%, rgba(10,13,9,0.92) 0%, rgba(10,13,9,0.74) 46%, rgba(10,13,9,0.30) 78%, rgba(10,13,9,0.05) 100%),
+      linear-gradient(180deg, rgba(10,13,9,0.10) 0%, rgba(10,13,9,0.30) 52%, rgba(10,13,9,0.82) 100%);
+  }
+  /* 축하 플로팅 동안에는 하단 버튼·음성 바를 잠시 숨겨 글씨에 온전히 집중 */
+  body.celebrate-scroll .voice-bar,
+  body.celebrate-scroll .bottombar { opacity: 0; pointer-events: none; }
+  .voice-bar, .bottombar { transition: opacity 0.3s ease; }
+  .scroll-overlay.celebrate .scroll-track { width: min(92vw, 640px); }
+  .scroll-overlay.celebrate .scroll-label { font-size: 14px; margin-bottom: 10px; }
+  .scroll-overlay.celebrate .scroll-main { font-size: clamp(15px, 4.4vw, 21px); line-height: 1.52; gap: 6px; }
+  .scroll-overlay.celebrate .scroll-sub { font-size: clamp(12px, 3.4vw, 15px); margin-top: 10px; }
   .scroll-label {
     font-size: 12px;
     font-weight: 800;
@@ -1262,6 +1292,10 @@
     .scroll-label { font-size: 11px; margin-bottom: 5px; }
     .scroll-main { font-size: 14px; line-height: 1.45; gap: 2px; }
     .scroll-sub { font-size: 11.5px; margin-top: 5px; }
+    .scroll-overlay.celebrate .scroll-track { width: min(88vw, 560px); }
+    .scroll-overlay.celebrate .scroll-label { font-size: 12.5px; margin-bottom: 6px; }
+    .scroll-overlay.celebrate .scroll-main { font-size: 15px; line-height: 1.46; gap: 3px; }
+    .scroll-overlay.celebrate .scroll-sub { font-size: 12px; margin-top: 6px; }
     /* 가로 화면: 발견 모달은 그림 아래쪽 위에 반투명 오버레이 — 그림 크기·레이아웃 변동 없음 */
     .modal-card {
       top: auto;
@@ -2397,23 +2431,59 @@
   }
 
   let scrollTimer = null;
-  function triggerScriptureScroll(label, mainHtml, subText) {
+  let scrollDoneCb = null;
+  function triggerScriptureScroll(label, mainHtml, subText, opts) {
+    opts = opts || {};
     scrollLabel.textContent = label;
     scrollMain.innerHTML = mainHtml;
     scrollSub.textContent = subText;
-    scrollOverlay.classList.remove("active");
+    clearTimeout(scrollTimer); scrollTimer = null;
+    scrollDoneCb = null;
+    scrollOverlay.classList.remove("active", "celebrate");
+    document.body.classList.toggle("celebrate-scroll", !!opts.celebrate);
+    if (opts.celebrate) scrollOverlay.classList.add("celebrate");
     // force reflow so repeated taps restart the smooth bottom-to-top scroll
     void scrollTrack.offsetWidth;
-    // 글자 높이에 맞춰 이동 시간을 정해 일정한 읽기 속도(약 22px/s)로 1~6절이 자연스럽게 지나가게 한다
+    // 글자 높이 + 오버레이 높이만큼 올라가므로 첫 절이 바로 화면 아래 가장자리부터 보인다.
+    // (폰 세로처럼 그림 프레임이 짧아도 시작부터 8초 넘게 안 보이던 문제 해결)
     const trackH = scrollTrack.scrollHeight || scrollTrack.offsetHeight || 0;
-    const dur = trackH > 0 ? Math.min(34, Math.max(16, (trackH * 2.45) / 22)) : 26;
+    const overH = scrollOverlay.clientHeight || 0;
+    const travel = Math.max(120, Math.round(trackH + overH + 48));
+    const speed = opts.celebrate ? 26 : 22;   // px/s
+    const dur = Math.min(opts.maxDur || (opts.celebrate ? 38 : 36), Math.max(12, travel / speed));
+    scrollTrack.style.setProperty("--scroll-travel", (-travel) + "px");
     scrollTrack.style.setProperty("--scroll-dur", dur.toFixed(1) + "s");
+    void scrollTrack.offsetWidth;
     scrollOverlay.classList.add("active");
-    clearTimeout(scrollTimer);
+    if (typeof opts.onDone === "function") scrollDoneCb = opts.onDone;
     scrollTimer = setTimeout(() => {
-      scrollOverlay.classList.remove("active");
-    }, Math.round(dur * 1000) + 500);
+      scrollTimer = null;
+      scrollOverlay.classList.remove("active", "celebrate");
+      document.body.classList.remove("celebrate-scroll");
+      const cb = scrollDoneCb; scrollDoneCb = null;
+      if (cb) cb();
+    }, Math.round(dur * 1000) + 650);
+    return dur;
   }
+  // 축하 플로팅을 탭으로 건너뛰거나(→ 완성 카드) 흐름을 깔끔히 정리
+  function finishScriptureScroll(runDone) {
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    const cb = scrollDoneCb; scrollDoneCb = null;
+    scrollOverlay.classList.remove("active", "celebrate");
+    document.body.classList.remove("celebrate-scroll");
+    if (runDone && cb) cb();
+  }
+  function stopScriptureScroll() {
+    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    scrollDoneCb = null;
+    scrollOverlay.classList.remove("active", "celebrate");
+    document.body.classList.remove("celebrate-scroll");
+  }
+  scrollOverlay.addEventListener("click", (e) => {
+    if (!scrollOverlay.classList.contains("celebrate")) return;
+    e.stopPropagation();
+    finishScriptureScroll(true);
+  });
 
   let soundOn = true;
   let audioCtx = null;
@@ -2563,6 +2633,234 @@
   let sketchLoaded = false;
   sketchImg.onload = () => { sketchLoaded = true; };
   sketchImg.src = "./sketch.jpg";
+
+  // 3막 순수 실사 (1280×720, 수채화 bg.jpg와 1:1 같은 구도) — 햇살 번짐으로 수채화 위에 깨어난다
+  const photoImg = new Image();
+  let photoLoaded = false;
+  photoImg.onload = () => { photoLoaded = true; };
+  photoImg.src = "./assets/p1-photo.jpg";
+
+  // ── 유기적 햇살 번짐: 수채화 → 실사 (letter-p1 p1 전환을 1280×720 메인 캔버스용으로 이식) ──
+  // 햇살 발원점(700,200)에서 큰 소프트 블룸 + 곁가지 + 씨앗 덩어리들이 햇살에서 먼 곳일수록
+  // 조금 늦게 깨어나며 물감이 번지듯 실사가 드러난다. (전체 opacity 디졸브가 아니다)
+  const PHOTO_SUN = [700, 200];
+  const PHOTO_SEED_POINTS = [
+    { x: 330, y: 130, r: 225 },  // 큰 나무 윗가지
+    { x: 505, y: 228, r: 190 },  // 사과 열린 가지
+    { x: 360, y: 408, r: 150 },  // 나무 몸통·뿌리
+    { x: 422, y: 452, r: 118 },  // 엄마와 아이
+    { x: 178, y: 446, r: 112 },  // 벤치에 앉은 아빠
+    { x: 78,  y: 486, r: 104 },  // 자전거
+    { x: 122, y: 552, r: 126 },  // 왼쪽 풀숲
+    { x: 505, y: 686, r: 138 },  // 강가의 수련잎
+    { x: 640, y: 548, r: 172 },  // 반짝이는 강 한가운데
+    { x: 920, y: 600, r: 178 },  // 오른쪽 강물 반영
+    { x: 1150, y: 305, r: 200 }, // 오른쪽 큰 나무
+    { x: 1080, y: 432, r: 132 }, // 오른쪽 나무 아래
+    { x: 856, y: 420, r: 108 },  // 강가의 낚시터
+    { x: 760, y: 262, r: 190 }   // 안개 낀 먼 산
+  ];
+  function photoMulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const photoSeeds = PHOTO_SEED_POINTS.map((s, i) => {
+    const rng = photoMulberry32(1013 + i * 977);
+    const lobes = [];
+    for (let j = 0; j < 10; j++) {
+      lobes.push({ ang: (j / 10) * Math.PI * 2 + (rng() - 0.5) * 0.7, dist: 0.46 + rng() * 0.36, rad: 0.20 + rng() * 0.21 });
+    }
+    return Object.assign({}, s, { lobes: lobes });
+  });
+  const photoBloom = (() => {
+    const sun = PHOTO_SUN;
+    let maxDist = 0;
+    for (const c of [[0, 0], [W, 0], [0, H], [W, H]]) {
+      const cd = Math.sqrt(Math.pow(c[0] - sun[0], 2) + Math.pow(c[1] - sun[1], 2));
+      if (cd > maxDist) maxDist = cd;
+    }
+    const rng = photoMulberry32(1013 + 77);
+    const sunLobes = [];
+    for (let j = 0; j < 7; j++) {
+      sunLobes.push({ ang: (j / 7) * Math.PI * 2 + (rng() - 0.5) * 0.55, dist: 0.24 + rng() * 0.20, rad: 0.34 + rng() * 0.18 });
+    }
+    const sched = photoSeeds.map((s, i) => {
+      const dd = Math.sqrt(Math.pow(s.x - sun[0], 2) + Math.pow(s.y - sun[1], 2));
+      const nd = Math.min(1, dd / maxDist);
+      const r2 = photoMulberry32(1013 + 131 + i * 53);
+      return { delay: 0.05 + 0.60 * nd + (r2() - 0.5) * 0.05, dur: 0.34 + 0.10 * nd, scale: 1.26 + r2() * 0.18 };
+    });
+    return { sun: sun, maxDist: maxDist, sunLobes: sunLobes, sched: sched };
+  })();
+  // 번짐 마스크 전용 저해상도 캔버스 (240×135) — 넓고 부드러운 feather라 1/4 해상도로도 충분하고 60fps를 지킨다
+  const PMW = 240, PMH = 135, PMS = PMW / 1280;
+  const bloomMaskCanvas = document.createElement("canvas"); bloomMaskCanvas.width = PMW; bloomMaskCanvas.height = PMH;
+  const bctx = bloomMaskCanvas.getContext("2d", { willReadFrequently: true });
+  const bloomEdgeCanvas = document.createElement("canvas"); bloomEdgeCanvas.width = PMW; bloomEdgeCanvas.height = PMH;
+  const ectx = bloomEdgeCanvas.getContext("2d");
+  let bloomEdgeImg = null, bloomEdgeLastD = -1;
+  const bloomStopsCache = {};
+  const photoTempCanvas = document.createElement("canvas"); photoTempCanvas.width = W; photoTempCanvas.height = H;
+  const photoTempCtx = photoTempCanvas.getContext("2d");
+
+  function bloomStops(strength) {
+    const key = strength.toFixed(2);
+    let c = bloomStopsCache[key];
+    if (c) return c;
+    c = [
+      "rgba(255,255,255," + strength.toFixed(3) + ")",
+      "rgba(255,255,255," + (strength * 0.97).toFixed(3) + ")",
+      "rgba(255,255,255," + (strength * 0.80).toFixed(3) + ")",
+      "rgba(255,255,255," + (strength * 0.44).toFixed(3) + ")",
+      "rgba(255,255,255," + (strength * 0.15).toFixed(3) + ")",
+      "rgba(255,255,255,0)"
+    ];
+    bloomStopsCache[key] = c;
+    return c;
+  }
+  function softPhotoBloom(cx, cy, r, strength) {
+    if (r < 0.3) return;
+    const c = bloomStops(strength);
+    const g = bctx.createRadialGradient(cx, cy, r * 0.05, cx, cy, r);
+    g.addColorStop(0, c[0]);
+    g.addColorStop(0.40, c[1]);
+    g.addColorStop(0.62, c[2]);
+    g.addColorStop(0.80, c[3]);
+    g.addColorStop(0.92, c[4]);
+    g.addColorStop(1, c[5]);
+    bctx.fillStyle = g;
+    bctx.beginPath(); bctx.arc(cx, cy, r, 0, Math.PI * 2); bctx.fill();
+  }
+  function paintPhotoBloomMask(d) {
+    const u = Math.max(0, Math.min(1, d));
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.globalAlpha = 1;
+    bctx.globalCompositeOperation = "source-over";
+    bctx.clearRect(0, 0, PMW, PMH);
+    const bp = photoBloom;
+    const e = Math.pow(u, 1.18);                  // 천천히 시작해 은은하게 퍼지는 곡선
+    const R = bp.maxDist * (0.055 + 1.02 * e) * PMS;
+    const sx = bp.sun[0] * PMS, sy = bp.sun[1] * PMS;
+    // 1) 햇살 발원점에서 번지는 큰 소프트 블룸 (아주 넓은 feather)
+    softPhotoBloom(sx, sy, R, 1);
+    // 2) 가장자리를 유기적으로 물결치게 하는 햇살 곁가지들
+    for (let j = 0; j < bp.sunLobes.length; j++) {
+      const lb = bp.sunLobes[j];
+      softPhotoBloom(
+        sx + Math.cos(lb.ang) * lb.dist * R,
+        sy + Math.sin(lb.ang) * lb.dist * R,
+        R * lb.rad * (0.58 + 0.42 * e),
+        0.90
+      );
+    }
+    // 3) 작품의 씨앗 점들 — 햇살에서 먼 곳일수록 조금 늦게 깨어나 물감 덩어리처럼 번진다
+    for (let i = 0; i < photoSeeds.length; i++) {
+      const s = photoSeeds[i], sc = bp.sched[i];
+      if (!sc) continue;
+      const p = Math.max(0, Math.min(1, (u - sc.delay) / sc.dur));
+      if (p <= 0) continue;
+      const ep = 1 - Math.pow(1 - p, 2.0);
+      const sR = s.r * sc.scale * ep * PMS;
+      if (sR < 0.3) continue;
+      const x = s.x * PMS, y = s.y * PMS;
+      softPhotoBloom(x, y, sR, 0.94);
+      for (let k = 0; k < s.lobes.length; k += 2) {
+        const lob = s.lobes[k];
+        softPhotoBloom(
+          x + Math.cos(lob.ang) * lob.dist * sR,
+          y + Math.sin(lob.ang) * lob.dist * sR,
+          lob.rad * sR * 1.12,
+          0.86
+        );
+      }
+    }
+    // 4) 마무리 wash: 남은 구석까지 전체가 은은하게 물들며 하나의 실사로 안착 (d 0.78 → 1)
+    let wash = Math.max(0, Math.min(1, (u - 0.78) / 0.22));
+    wash = wash * wash * (3 - 2 * wash);
+    if (wash > 0.001) {
+      bctx.fillStyle = "rgba(255,255,255," + wash.toFixed(3) + ")";
+      bctx.fillRect(0, 0, PMW, PMH);
+    }
+  }
+  function drawPhotoBloomRim(c, d) {
+    const u = Math.max(0, Math.min(1, d));
+    if (!bloomEdgeImg) bloomEdgeImg = ectx.createImageData(PMW, PMH);
+    if (Math.abs(u - bloomEdgeLastD) > 0.007 || bloomEdgeLastD < 0) {
+      bloomEdgeLastD = u;
+      const md = bctx.getImageData(0, 0, PMW, PMH).data;
+      const ed = bloomEdgeImg.data;
+      const n = PMW * PMH;
+      for (let i = 0; i < n; i++) {
+        const a = md[i * 4 + 3] / 255;
+        let wgt = 4 * a * (1 - a);
+        wgt = wgt * wgt;                      // 부드러운 경계 띠만 은은하게 추려낸다
+        const q = i * 4;
+        ed[q] = 255; ed[q + 1] = 246; ed[q + 2] = 220;
+        ed[q + 3] = (wgt * 255) | 0;
+      }
+      ectx.putImageData(bloomEdgeImg, 0, 0);
+    }
+    const pulse = Math.pow(Math.sin(Math.PI * u), 0.7) * 0.085 + 0.02;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = "high";
+    c.globalAlpha = pulse;
+    c.drawImage(bloomEdgeCanvas, 0, 0, PMW, PMH, 0, 0, W, H);
+    c.restore();
+  }
+  function drawPhotoBloomGlow(c, d) {
+    const u = Math.max(0, Math.min(1, d));
+    const glow = Math.sin(Math.PI * u);
+    if (glow <= 0.001) return;
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const sx = photoBloom.sun[0], sy = photoBloom.sun[1];
+    const g1 = c.createRadialGradient(sx, sy, 10, sx, sy, 560);
+    g1.addColorStop(0, "rgba(255,240,205," + (0.28 * glow).toFixed(3) + ")");
+    g1.addColorStop(0.36, "rgba(255,230,180," + (0.11 * glow).toFixed(3) + ")");
+    g1.addColorStop(1, "rgba(255,224,170,0)");
+    c.fillStyle = g1; c.fillRect(0, 0, W, H);
+    const g2 = c.createRadialGradient(W * 0.5, H * 0.45, H * 0.12, W * 0.5, H * 0.5, W * 0.74);
+    g2.addColorStop(0, "rgba(255,246,226," + (0.07 * glow).toFixed(3) + ")");
+    g2.addColorStop(1, "rgba(255,246,226,0)");
+    c.fillStyle = g2; c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+  // 실사가 마스크(덩어리)만큼 드러나도록 수채화 위에 합성한다 (c 위에 이미 그려진 배경 위로)
+  function drawPhotoBloomOver(c, d) {
+    paintPhotoBloomMask(d);
+    photoTempCtx.setTransform(1, 0, 0, 1, 0, 0);
+    photoTempCtx.globalAlpha = 1;
+    photoTempCtx.globalCompositeOperation = "source-over";
+    photoTempCtx.clearRect(0, 0, W, H);
+    photoTempCtx.imageSmoothingEnabled = true;
+    photoTempCtx.imageSmoothingQuality = "high";
+    photoTempCtx.drawImage(photoImg, 0, 0, W, H);
+    photoTempCtx.globalCompositeOperation = "destination-in";
+    photoTempCtx.drawImage(bloomMaskCanvas, 0, 0, PMW, PMH, 0, 0, W, H);
+    photoTempCtx.globalCompositeOperation = "source-over";
+    c.drawImage(photoTempCanvas, 0, 0);
+    drawPhotoBloomRim(c, d);
+    drawPhotoBloomGlow(c, d);
+  }
+
+  // 완성(live) 상태: 수채화 100% 완성 후 2.5초 여운 → 20초 유기적 햇살 번짐으로 실사가 깨어나
+  // 이후 살아 숨 쉬는 실사 프레임(숨은 움직임 4개 포함)으로 유지된다.
+  const LIVE_PHOTO_HOLD_MS = 2500;
+  const LIVE_PHOTO_BLOOM_MS = 20000;
+  let livePhotoStart = 0;        // enterLive 시각(performance.now) — 0이면 실사 전환 꺼짐
+  let livePhotoDShown = 0;       // 이번 프레임에 그린 실사 번짐 정도(0..1)
+  function livePhotoProgress(now) {
+    if (phase !== "live" || !photoLoaded || !livePhotoStart) return 0;
+    const el = now - livePhotoStart - LIVE_PHOTO_HOLD_MS;
+    if (el <= 0) return 0;
+    return Math.min(1, el / LIVE_PHOTO_BLOOM_MS);
+  }
 
   const sketchCanvas = document.createElement("canvas");
   sketchCanvas.width = W;
@@ -3538,90 +3836,12 @@
   let liveEpic = null;      // 🎬 실시간 3막 서사시 상태(▶ 전부듣기)
   voiceAudio.loop = false;  // 요소 자체 loop는 끔: 실시간 3막은 3막 완료 후 liveEpic 루프가 1막부터 자동 반복(⏹ 정지로 멈춤)
 
-  // ── 암송 목소리 재생 보정(부드러운 볼륨 + 아주 옅은 따뜻한 룸 리버브) ──
-  //  - Web Audio 체인은 AudioContext가 사용자 클릭(재생 버튼) 안에서 running일 때만 연결한다.
-  //  - 만들기 실패·미지원·상태 미준비면 연결하지 않고 일반 <audio> 그대로 재생(막힘 없는 fallback).
-  const VOICE_FX = {
-    threshold: -22, knee: 22, ratio: 2.6, attack: 0.005, release: 0.22,
-    makeup: 1.45, wet: 0.10, reverbSec: 1.05, reverbDecay: 3.2
-  };
+  // ── 암송 목소리 재생: 이펙트 없이 <audio> 원본 그대로(볼륨 1.0) ──
+  //  (예전에는 DynamicsCompressor + 메이크업 게인 + 룸 리버브를 Web Audio 체인으로 걸었지만,
+  //   녹음·업로드한 MP3/WAV까지 100% 원본 음질 그대로 재생하도록 체인을 완전히 제거했다.)
+  //  voiceGraph는 항상 null — prepareVoiceGraphInGesture()는 아무 것도 연결하지 않는다.
   let voiceGraph = null;
-  let voiceGraphFailed = false;
-
-  function makeRoomImpulse(ac, seconds, decay) {
-    const rate = ac.sampleRate;
-    const len = Math.max(1, Math.floor(rate * seconds));
-    const buf = ac.createBuffer(1, len, rate);
-    const d = buf.getChannelData(0);
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
-      const t = i / len;
-      const white = Math.random() * 2 - 1;
-      lp = lp * 0.7 + white * 0.3;              // 고역을 죽인 따뜻한 방 울림
-      const pre = Math.min(1, i / (rate * 0.014)); // 아주 짧은 초기 지연
-      d[i] = lp * Math.pow(1 - t, decay) * pre * 0.9;
-    }
-    return buf;
-  }
-
-  function buildVoiceGraph() {
-    if (voiceGraph) return voiceGraph;
-    if (voiceGraphFailed || !audioCtx) return null;
-    try {
-      const ac = audioCtx;
-      if (ac.state !== "running") return null;
-      const src = ac.createMediaElementSource(voiceAudio); // <audio> 하나에 한 번만 가능
-      const input = ac.createGain(); input.gain.value = 1.0;
-      const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = VOICE_FX.threshold;
-      comp.knee.value = VOICE_FX.knee;
-      comp.ratio.value = VOICE_FX.ratio;
-      comp.attack.value = VOICE_FX.attack;
-      comp.release.value = VOICE_FX.release;
-      const makeup = ac.createGain(); makeup.gain.value = VOICE_FX.makeup;
-      const dry = ac.createGain(); dry.gain.value = 1.0;
-      const conv = ac.createConvolver();
-      conv.buffer = makeRoomImpulse(ac, VOICE_FX.reverbSec, VOICE_FX.reverbDecay);
-      const wet = ac.createGain(); wet.gain.value = VOICE_FX.wet;
-      const master = ac.createGain(); master.gain.value = 1.0;
-      src.connect(input);
-      input.connect(comp);
-      comp.connect(makeup);
-      makeup.connect(dry); dry.connect(master);
-      makeup.connect(conv); conv.connect(wet); wet.connect(master);
-      master.connect(ac.destination);
-      voiceGraph = { ac, src, input, comp, makeup, dry, conv, wet, master };
-      return voiceGraph;
-    } catch (err) {
-      voiceGraph = null;
-      voiceGraphFailed = true;
-      return null;
-    }
-  }
-
-  // 재생 버튼 클릭(사용자 제스처) 안에서 동기 호출: AudioContext를 깨우고 준비되면 체인 연결
-  function prepareVoiceGraphInGesture() {
-    if (voiceGraph) {
-      if (voiceGraph.ac.state !== "running") { try { voiceGraph.ac.resume().catch(() => {}); } catch (e) {} }
-      return true;
-    }
-    if (voiceGraphFailed) return false;
-    try {
-      if (!audioCtx) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) { voiceGraphFailed = true; return false; }
-        audioCtx = new AC();
-      }
-      if (audioCtx.state !== "running") {
-        try { audioCtx.resume().catch(() => {}); } catch (e) {}
-        return false; // 이번 재생은 일반 <audio>로 그대로, 다음 재생부터 보정 적용
-      }
-      return buildVoiceGraph() !== null;
-    } catch (e) {
-      voiceGraphFailed = true;
-      return false;
-    }
-  }
+  function prepareVoiceGraphInGesture() { return false; }
 
   function updateVoiceButtons() {
     voicePlayBtn.classList.toggle("primary", !(liveEpic || (voicePlaying && playMode === "chain")));
@@ -3737,6 +3957,7 @@
   function playMusicOnly() {
     cancelRecordingIfAny();
     if (liveEpic) endLiveEpic();   // 단일 듣기는 그림 유지 — 진행 중인 서사시만 정리
+    setSongEndedGuide(false);      // 노래가 다시 시작되므로 ‘끝났다’ 안내를 내리고, 다시 끝나면 띄운다
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     try { voiceAudio.pause(); } catch (e) {}
@@ -3772,6 +3993,7 @@
   }
 
   function chainStartMusic() {
+    setSongEndedGuide(false);
     if (!bgmSlotSelected()) {
       pendingChain = true;
       voiceStatus.classList.remove("warn");
@@ -4140,6 +4362,31 @@
     if (tl.tRest > 0 && t >= tl.tStory) return 3;
     return 2;
   }
+  // 3막 서사시: 노래가 끝나고 3막이 시작되면 수채화 완성 여운 2.5초 뒤, 20초 유기적 햇살 번짐으로 실사가 깨어난다
+  const EPIC_PHOTO_HOLD = 2.5;
+  const EPIC_PHOTO_BLOOM = 20;
+  function drawExportPhotoBloom(c, d, sx, sy, sw, sh) {
+    if (!photoLoaded || !exTemp) return;
+    if (d >= 0.9995) {
+      c.imageSmoothingEnabled = true;
+      c.drawImage(photoImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      return;
+    }
+    paintPhotoBloomMask(d);
+    exTempCtx.setTransform(1, 0, 0, 1, 0, 0);
+    exTempCtx.globalAlpha = 1;
+    exTempCtx.globalCompositeOperation = "source-over";
+    exTempCtx.clearRect(0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.imageSmoothingEnabled = true;
+    exTempCtx.imageSmoothingQuality = "high";
+    exTempCtx.drawImage(photoImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.globalCompositeOperation = "destination-in";
+    exTempCtx.drawImage(bloomMaskCanvas, 0, 0, PMW, PMH, 0, 0, EXPORT_W, EXPORT_H);
+    exTempCtx.globalCompositeOperation = "source-over";
+    c.drawImage(exTemp, 0, 0);
+    drawPhotoBloomRim(c, d);
+    drawPhotoBloomGlow(c, d);
+  }
   function exportActLabel(act) {
     return act === 1 ? "1막 스케치" : act === 2 ? "2막 채색" : "3막 감상";
   }
@@ -4328,6 +4575,13 @@
         }
       }
       ambAlpha = act === 2 ? exportSmooth(0.3, 0.95, m2) : 1;
+      // ── 3막 [tStory ~ totalDur]: 수채화 완성 여운 뒤, 햇살 발원점에서 유기적으로 실사가 번져
+      //    살아 숨 쉬는 실사 프레임으로 유지 (티저 MP4는 tRest=0이라 영향 없음) ──
+      if (act === 3 && photoLoaded) {
+        const a3 = Math.max(0, t - tl.tStory);
+        const dPhoto = Math.max(0, Math.min(1, (a3 - EPIC_PHOTO_HOLD) / EPIC_PHOTO_BLOOM));
+        if (dPhoto > 0) drawExportPhotoBloom(c, dPhoto, sx, sy, sw, sh);
+      }
     }
     c.restore();
 
@@ -4345,7 +4599,7 @@
   }
 
   // 오프라인 오디오 믹스 — 티저 타임라인 (1막+2막만, 3막 무음 감상 여백 없음)
-  //  1막: 내 암송(볼륨 보정 + 옅은 룸 리버브) · 2막: CCM 1.5초 페이드인 → 끝 2초 페이드아웃 → 끝 1.4초 페이드아웃으로 종료
+  //  1막: 내 암송(원본 그대로 — 컴프레서·리버브 없음) · 2막: CCM 1.5초 페이드인 → 끝 2초 페이드아웃 → 끝 1.4초 페이드아웃으로 종료
   async function mixExportAudio(voiceAB, bgmAB) {
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OAC) throw new Error("offline-audio-unavailable");
@@ -4369,24 +4623,10 @@
     const frames = Math.ceil(totalDur * EXPORT_SR);
     const ac = new OAC(1, frames, EXPORT_SR);
 
-    // 슬롯 A: 내 암송 — 부드러운 볼륨 보정(DynamicsCompressor + 메이크업 게인) + 아주 옅은 룸 리버브(wet 0.10)
+    // 슬롯 A: 내 암송 — 이펙트 없이 원본 버퍼 그대로(게인 1.0) — 컴프레서·리버브 없음
     const vsrc = ac.createBufferSource();
     vsrc.buffer = voiceBuf;
-    const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = VOICE_FX.threshold;
-    comp.knee.value = VOICE_FX.knee;
-    comp.ratio.value = VOICE_FX.ratio;
-    comp.attack.value = VOICE_FX.attack;
-    comp.release.value = VOICE_FX.release;
-    const makeup = ac.createGain(); makeup.gain.value = VOICE_FX.makeup;
-    const dry = ac.createGain(); dry.gain.value = 1.0;
-    const conv = ac.createConvolver();
-    conv.buffer = makeRoomImpulse(ac, VOICE_FX.reverbSec, VOICE_FX.reverbDecay);
-    const wet = ac.createGain(); wet.gain.value = VOICE_FX.wet;
-    vsrc.connect(comp);
-    comp.connect(makeup);
-    makeup.connect(dry); dry.connect(ac.destination);
-    makeup.connect(conv); conv.connect(wet); wet.connect(ac.destination);
+    vsrc.connect(ac.destination);
     vsrc.start(0);
 
     // 슬롯 B(2막): 배경 음악 — 암송이 끝나는 지점부터 1.5초 페이드인, 2막 끝 2초 페이드아웃(티저 종료)
@@ -4412,17 +4652,15 @@
     const mix = rendered.getChannelData(0);
     // 티저는 1막+2막만 (감상 여백 없음) — 믹스 길이 전체가 피크 정리 대상
     const silentStart = mix.length;
-    // 피크 정리(본편 구간 기준): 너무 크면 살짝 낮추고, 너무 작으면 부드럽게 올린다
+    // 원본 볼륨 그대로 유지 — 아주 작은 소리를 억지로 올리거나 큰 소리를 낮추지 않는다.
+    // (배경 음악과 겹쳐 0 dB를 넘을 때만 클리핑 방지 스케일다운)
     let peak = 0;
     for (let i = 0; i < silentStart; i++) { const a = Math.abs(mix[i]); if (a > peak) peak = a; }
-    if (peak > 0.94) {
-      const g = 0.94 / peak;
-      for (let i = 0; i < silentStart; i++) mix[i] *= g;
-    } else if (peak > 0.001 && peak < 0.55) {
-      const g = Math.min(2.6, 0.85 / peak);
+    if (peak > 1.0) {
+      const g = 0.98 / peak;
       for (let i = 0; i < silentStart; i++) mix[i] *= g;
     }
-    for (let i = 0; i < silentStart; i++) { if (mix[i] > 0.98) mix[i] = 0.98; else if (mix[i] < -0.98) mix[i] = -0.98; }
+    for (let i = 0; i < silentStart; i++) { if (mix[i] > 0.999) mix[i] = 0.999; else if (mix[i] < -0.999) mix[i] = -0.999; }
     return {
       mix, sampleRate: EXPORT_SR,
       voiceDur: tVoice, bgmDur: tBgm,
@@ -4910,14 +5148,12 @@
     liveEpic.restStart = 0;
     liveEpic.act2StartPerf = 0;
     liveEpic.bgmBlocked = !liveEpic.tl.hasBgm;
+    liveEpic.verseShown = false;
+    setSongEndedGuide(false);   // 1막부터 다시 재생되므로 안내를 잠시 내린다(노래가 다시 끝나면 또 뜬다)
     setLiveEpicActUI(1);
     playMode = "epic";
     voicePlaying = true;
     updateVoiceButtons();
-    // 첫 클릭 제스처에서 준비해 둔 Web Audio 체인이 잠시 멈춰 있으면 깨워 둔다 (실패해도 <audio> 재생은 그대로)
-    if (voiceGraph && voiceGraph.ac && voiceGraph.ac.state !== "running") {
-      try { voiceGraph.ac.resume().catch(() => {}); } catch (e) {}
-    }
     const seq = playSeq;
     let p = null;
     try { p = voiceAudio.play(); } catch (e) { p = null; }
@@ -4978,11 +5214,10 @@
     try { bgmAudio.currentTime = 0; } catch (e) {}
     bgmAudio.volume = MUSIC_VOLUME;
     musicToggle.textContent = "▶ 재생";
-    if (modalEl.classList.contains("open")) closeSpotModal(true);
+    if (modalEl.classList.contains("open")) closeSpotModal(true, true);
     resetZoom();
     completeBanner.classList.remove("open");
-    scrollOverlay.classList.remove("active");
-    clearTimeout(scrollTimer);
+    stopScriptureScroll();
     hintSpot = null;
 
     // 타임라인: tVoice = 실제 voiceAudio.duration (최소 1.0초, 실패 시 녹음 당시 길이)
@@ -5005,8 +5240,10 @@
       act: 1,
       restStart: 0,
       act2StartPerf: 0,
-      bgmBlocked: !hasBgm
+      bgmBlocked: !hasBgm,
+      verseShown: false
     };
+    setSongEndedGuide(false);
     document.body.classList.add("epic-on");
     setLiveEpicActUI(1);
     playMode = "epic";
@@ -5079,6 +5316,9 @@
     musicToggle.textContent = "▶ 재생";
     liveEpic.restStart = performance.now();
     setLiveEpicActUI(3);
+    // 노래가 끝나고 3막(실사가 깨어나는 감상 시간)이 시작됐다 — 아직 4/4를 못 찾았다면
+    // "The song has finished! Find all 4 hidden movements..." 안내를 띄운다
+    if (found.size < spots.length) setSongEndedGuide(true, true);
   }
 
   function renderLiveEpic(now) {
@@ -5119,6 +5359,11 @@
       const elapsed = Math.max(0, (now - liveEpic.restStart) / 1000);
       if (elapsed >= tl.tRest) { loopLiveEpic(); return; }  // 3막 완료 → 1막부터 자동 반복
       t = tl.tStory + elapsed;
+      // 실사가 다 깨어난 뒤(4/4를 모두 찾은 상태) KJV 시편 1:1–6 플로팅을 한 번 보여 준다
+      if (!liveEpic.verseShown && found.size >= spots.length && elapsed >= EPIC_PHOTO_HOLD + EPIC_PHOTO_BLOOM + 0.8) {
+        liveEpic.verseShown = true;
+        triggerScriptureScroll("✨ 시편 1편 · 개역한글", psalm16Html(0), "시편 1편 1~6절 (개역한글)", { maxDur: 26 });
+      }
     }
     ctx.clearRect(0, 0, W, H);
     drawExportFrame(ctx, Math.max(0, Math.min(tl.totalDur, t)), tl, liveEpic.meta);
@@ -5225,8 +5470,19 @@
     const ang = t * Math.PI * 2; // exact mist speed!
 
     ctx.clearRect(0, 0, W, H);
+    // 완성(live) 상태의 3막: 수채화 완성 여운 뒤 유기적 햇살 번짐으로 실사가 깨어난다
+    const livePhotoD = livePhotoProgress(now);
+    const livePhotoDone = livePhotoD >= 0.9995;
+    livePhotoDShown = livePhotoD;
+    // 실사가 다 깨어난 뒤에는 숨은 움직임 패치(가지·손·사과·낚시대·물결)도 실사에서 샘플한다
+    const liveArtSrc = livePhotoDone ? photoImg : bgImg;
     if (bgLoaded) {
-      ctx.drawImage(bgImg, 0, 0, W, H);
+      if (livePhotoDone) {
+        ctx.drawImage(photoImg, 0, 0, W, H);
+      } else {
+        ctx.drawImage(bgImg, 0, 0, W, H);
+        if (livePhotoD > 0) drawPhotoBloomOver(ctx, livePhotoD);
+      }
 
       // 1. Subtle branch sway patch (1/3 gentle intensity)
       const swayX = Math.sin(ang) * 1.15;
@@ -5235,7 +5491,7 @@
       ctx.beginPath();
       ctx.ellipse(555, 290, 92, 68, -0.15, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(bgImg, 455, 215, 200, 150, 455 + swayX, 215 + swayY, 200, 150);
+      ctx.drawImage(liveArtSrc, 455, 215, 200, 150, 455 + swayX, 215 + swayY, 200, 150);
       ctx.restore();
 
       // 2. Child's raised hand gently reaching upward (2 smooth reaches per 8s)
@@ -5245,7 +5501,7 @@
       ctx.beginPath();
       ctx.ellipse(437, 405, 13, 15, -0.15, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(bgImg, 422, 388, 30, 34, 422, 388 + handDy, 30, 34);
+      ctx.drawImage(liveArtSrc, 422, 388, 30, 34, 422, 388 + handDy, 30, 34);
       ctx.restore();
 
       // 3. Low red apple gently swinging right above child's hand
@@ -5255,7 +5511,7 @@
       ctx.beginPath();
       ctx.arc(438, 382, 13, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(bgImg, 424, 368, 28, 28, 424 + appDx, 368 + appDy, 28, 28);
+      ctx.drawImage(liveArtSrc, 424, 368, 28, 28, 424 + appDx, 368 + appDy, 28, 28);
       ctx.restore();
 
       // 4. Tiny breathing shimmer over distant angler's fishing rod tip
@@ -5264,7 +5520,7 @@
       ctx.beginPath();
       ctx.arc(845, 405, 24, 0, Math.PI * 2);
       ctx.clip();
-      ctx.drawImage(bgImg, 820, 380, 50, 50, 820 + fishSway * 0.4, 380 + fishSway * 0.6, 50, 50);
+      ctx.drawImage(liveArtSrc, 820, 380, 50, 50, 820 + fishSway * 0.4, 380 + fishSway * 0.6, 50, 50);
       ctx.restore();
 
       // 5. Foreground gentle horizontal water wave slices
@@ -5275,7 +5531,7 @@
         ctx.beginPath();
         ctx.rect(280, sy, W - 280, 6);
         ctx.clip();
-        ctx.drawImage(bgImg, 280, sy, W - 280, 6, 280 + dx, sy, W - 280, 6);
+        ctx.drawImage(liveArtSrc, 280, sy, W - 280, 6, 280 + dx, sy, W - 280, 6);
         ctx.restore();
       }
     }
@@ -5412,11 +5668,13 @@
   }
   requestAnimationFrame(render);
 
-  function showToast(msg) {
+  function showToast(msg, opts) {
+    opts = opts || {};
     toastEl.textContent = msg;
+    toastEl.classList.toggle("wrap", !!opts.wrap);
     toastEl.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), opts.ms || (opts.wrap ? 5200 : 1800));
   }
 
   function zoomTo(spot) {
@@ -5433,13 +5691,26 @@
     activeZoom = false;
   }
 
+  const ALL_FOUND_TEXT = "4곳 모두 발견 완료! 언제든 다시 눌러 감상할 수 있어요.";
+  // 음악(Psalm 1) 또는 3막 서사시가 끝난 뒤, 아직 4/4를 못 찾았다면 숨은 그림 찾기를 안내한다
+  const SONG_ENDED_GUIDE_TEXT = "✨ 노래가 끝났어요! 그림 속 숨은 움직임 4개를 모두 찾아 시편 1편 말씀을 띄워 보세요.";
+  let songEndedGuide = false;
+  function setSongEndedGuide(on, withToast) {
+    if (found.size >= spots.length) on = false;
+    songEndedGuide = !!on;
+    updateUI();
+    if (on && withToast) showToast(SONG_ENDED_GUIDE_TEXT, { wrap: true, ms: 5600 });
+  }
+
   function updateUI() {
     counterEl.textContent = `${found.size} / ${spots.length} 발견`;
     for (let i = 0; i < spots.length; i++) {
       dotsEl[i].classList.toggle("found", found.has(spots[i].id));
     }
     if (found.size === spots.length) {
-      statusText.textContent = "4곳 모두 발견 완료! 언제든 다시 눌러 감상할 수 있어요.";
+      statusText.textContent = ALL_FOUND_TEXT;
+    } else if (songEndedGuide) {
+      statusText.textContent = SONG_ENDED_GUIDE_TEXT;
     } else {
       statusText.textContent = `${spots.length - found.size}군데가 더 숨어 있어요. 살짝 움직이는 곳을 눌러 보세요!`;
     }
@@ -5459,23 +5730,35 @@
     }
   }
 
-  function closeSpotModal(fromPop) {
+  // 4/4 완성: 모달이 닫히면 화면 전체 위로 Psalm 1:1–6 (KJV)가 선명하게 떠오른 뒤 완성 카드가 열린다
+  function startCompleteCelebration() {
+    triggerScriptureScroll(
+      "✨ 숨은 움직임 4개 모두 발견!",
+      psalm16Html(0),
+      "시편 1편 1~6절 (개역한글)",
+      {
+        celebrate: true,
+        onDone: () => {
+          openCompleteBanner(false);
+          playBonusMelody();
+        }
+      }
+    );
+  }
+
+  function closeSpotModal(fromPop, skipComplete) {
     const wasOpen = modalEl.classList.contains("open");
     modalEl.classList.remove("open");
     appEl.classList.remove("spot-open");
-    scrollOverlay.classList.remove("active");
-    clearTimeout(scrollTimer);
     resetZoom();
     if (wasOpen && spotHistoryPushed) {
       spotHistoryPushed = false;
       if (!fromPop) { try { history.back(); } catch (e) {} }
     }
-    if (wasOpen && found.size === spots.length && !completeShown) {
+    // 카드를 닫아도 발견 보상 플로팅은 끝까지 이어진다 (예전에는 닫는 즉시 멈춰서 거의 볼 수 없었다)
+    if (wasOpen && skipComplete !== true && phase === "live" && found.size === spots.length && !completeShown) {
       completeShown = true;
-      setTimeout(() => {
-        openCompleteBanner(false);
-        playBonusMelody();
-      }, 320);
+      startCompleteCelebration();
     }
   }
 
@@ -5629,6 +5912,8 @@
       playMode = null;
       voiceStatus.classList.remove("warn");
       voiceStatus.textContent = "🎵 배경 음악이 끝까지 재생됐어요. 한 번만 들려드리고 멈춰요.";
+      // 노래가 끝났는데 아직 숨은 움직임을 4/4 다 못 찾았다면 → 하단 안내 문구 + 토스트로 찾기를 유도
+      if (phase === "live" && !liveEpic) setSongEndedGuide(true, true);
     }
   });
 
@@ -5675,6 +5960,7 @@
     if (!info) return;
     cancelRecordingIfAny();
     if (liveEpic) endLiveEpic();   // 곡을 새로 고르면 진행 중이던 서사시는 정리
+    setSongEndedGuide(false);
     const seq = ++playSeq;
     clearInterval(bgmFadeTimer); bgmFadeTimer = null;
     if (voicePlaying || playMode) {
@@ -5900,6 +6186,7 @@
   function enterLive() {
     if (phase === "live") return;
     phase = "live";
+    livePhotoStart = performance.now();   // 수채화 완성 여운 뒤 3막 실사가 햇살처럼 번지기 시작
     finalReveal = 1;
     finalAnim = null;
     stageWrap.classList.remove("reciting");
@@ -5995,7 +6282,10 @@
   dragHandle.addEventListener("pointercancel", onDragEnd);
 
   document.getElementById("replaySketch").addEventListener("click", () => {
-    closeSpotModal(true);
+    closeSpotModal(true, true);
+    stopScriptureScroll();
+    setSongEndedGuide(false);
+    livePhotoStart = 0;
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "none";
@@ -6050,7 +6340,9 @@
     resetZoom();
   });
   document.getElementById("resetAll").addEventListener("click", () => {
-    closeSpotModal(true);
+    closeSpotModal(true, true);
+    stopScriptureScroll();
+    setSongEndedGuide(false);
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "";
@@ -6080,7 +6372,7 @@
     // 확대 카드가 열린 채 전체화면으로 들어가면 카드·확대를 먼저 정리(레이아웃 고정 상태 깨끗이 시작)
     if (modalEl.classList.contains("open")) {
       spotHistoryPushed = false;
-      closeSpotModal(true);
+      closeSpotModal(true, true);
     }
     immersiveFull = true;
     document.body.classList.add("immersive-full");
@@ -6693,8 +6985,10 @@
   // ── 🔑 기기 해제 ───────────────────────────────────────────────────
   function resetAppStateForLock() {
     try { stopAllAudio(true); } catch (e) {}
-    try { if (modalEl.classList.contains("open")) closeSpotModal(true); } catch (e) {}
+    try { if (modalEl.classList.contains("open")) closeSpotModal(true, true); } catch (e) {}
     try { if (immersiveFull) exitImmersive(true); } catch (e) {}
+    try { stopScriptureScroll(); setSongEndedGuide(false); } catch (e) {}
+    livePhotoStart = 0;
     found.clear();
     completeShown = false;
     completeBanner.classList.remove("open");

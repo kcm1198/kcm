@@ -6185,7 +6185,7 @@
     p104: [{ x1: .01, x2: .46, y1: .84, y2: 1.00 }]   // 바위 위 깡통
   };
   var textFx = { enter: 'float_up_center', exit: 'mist_dissolve', corner: 'br', dir: 'lr', forced: null, hidden: false, exiting: false, startedAt: 0, rect: null };
-  var textHideTimer = 0, textHideAt = 0, textExitTimer = 0;
+  var textHideTimer = 0, textHideAt = 0, textExitTimer = 0, textEnterTimer = 0;
   var verseLineCount = 1;
   var TEXT_SILENT_LINGER = 9000;    // 무음(MP3 없음·이미 끝남) 감상 여운
   var TEXT_AUDIO_LINGER = 4200;     // 노래가 방금 끝난 뒤의 여운
@@ -6312,6 +6312,19 @@
     stageVerseEl.setAttribute('data-enter', fx);
     void stageVerseEl.offsetWidth;
     stageVerseEl.classList.add('tfx-in');
+    // 등장이 끝나면 애니메이션 클래스를 걷어 낸다 — 확대된 합성 레이어가 남아 글씨가 뿌옇게 보이는 것을 막는다
+    var dur = 1750;
+    if (fx === 'cinematic_full') dur = 2150;
+    else if (fx === 'corner_quiet') dur = 1500;
+    else if (fx === 'mist_fade_lines') dur = (Math.max(1, verseLineCount) - 1) * 420 + 1100;
+    else if (fx === 'type_bloom') dur = spans.length * step + 700;
+    clearTimeout(textEnterTimer);
+    textEnterTimer = setTimeout(function(){
+      textEnterTimer = 0;
+      if (textFx.exiting || textFx.hidden) return;
+      stageVerseEl.classList.remove('tfx-in');
+      stageVerseEl.removeAttribute('data-enter');
+    }, dur + 140);
   }
 
   /* ── 퇴장 연출 ── */
@@ -6370,17 +6383,22 @@
     textFx.exiting = false;
     textFx.hidden = true;
     stageVerseEl.classList.add('tfx-off');
+    stageVerseEl.classList.remove('tfx-out', 'tfx-in');
+    stageVerseEl.removeAttribute('data-exit');
     var topEl = textStageTop();
-    if (topEl) topEl.classList.add('tfx-off');
+    if (topEl){ topEl.classList.add('tfx-off'); topEl.classList.remove('tfx-out'); topEl.removeAttribute('data-exit'); }
+    restoreCaptionText();
   }
 
   function cancelTextTimers(){
     clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
     clearTimeout(textExitTimer); textExitTimer = 0;
+    clearTimeout(textEnterTimer); textEnterTimer = 0;
   }
   function clearTextHidden(){
     clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
     clearTimeout(textExitTimer); textExitTimer = 0;
+    clearTimeout(textEnterTimer); textEnterTimer = 0;
     textFx.hidden = false; textFx.exiting = false;
     var topEl = textStageTop();
     if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); }
@@ -6397,6 +6415,7 @@
     if (!stageVisible) return;
     clearTimeout(textHideTimer); textHideTimer = 0; textHideAt = 0;
     clearTimeout(textExitTimer); textExitTimer = 0;
+    clearTimeout(textEnterTimer); textEnterTimer = 0;
     textFx.hidden = false; textFx.exiting = false;
     var topEl = textStageTop();
     if (topEl){ topEl.classList.remove('tfx-off', 'tfx-out'); topEl.removeAttribute('data-exit'); topEl.removeAttribute('data-dir'); }

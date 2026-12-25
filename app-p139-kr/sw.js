@@ -16,7 +16,9 @@ const CACHE_ASSETS = [
   "./assets/p139-photo.jpg",
   "./icon-192.png",
   "./icon-512.png",
-  "./vendor/mp4-muxer.js"
+  "./vendor/mp4-muxer.js",
+  // 공통서재 목록(2KB JSON)은 오프라인 첫 실행에서도 시트에 보이도록 함께 프리캐시(곡 MP3는 프리캐시하지 않는다)
+  "../audio-kr-library/library.json"
 ];
 
 function cacheOne(cache, url) {

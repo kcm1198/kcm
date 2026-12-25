@@ -408,35 +408,31 @@
     overflow: hidden;
     z-index: 38;
     opacity: 0;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.35s ease;   /* 갑작스러운 정지·리셋 때는 빠르게 정리 */
     background: linear-gradient(180deg, rgba(16,19,14,0.18) 0%, rgba(16,19,14,0.5) 55%, rgba(16,19,14,0.74) 100%);
   }
+  /* Fade In — 서서히 나타난다 (2.0s · cubic-bezier(0.22, 1, 0.36, 1)) */
   .scroll-overlay.active {
     opacity: 1;
+    transition: opacity var(--verse-fade-in, 2s) cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* Fade Out — 머묾이 끝나면 여운을 남기며 서서히 사라진다 (2.0s · cubic-bezier(0.45, 0, 0.55, 1)) */
+  .scroll-overlay.active.leaving {
+    opacity: 0;
+    transition: opacity var(--verse-fade-out, 2s) cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  /* 글자는 가운데에 고요히 머문다 — 떠오름·흐름·여운 이동은 스크립트(Web Animations)가 맡는다 */
   .scroll-track {
     position: absolute;
     left: 50%;
-    top: 100%;
+    top: 50%;
     width: min(90%, 640px);
-    transform: translate(-50%, 0);
+    transform: translate(-50%, -50%);
     padding: 0 4px;
     text-align: center;
     color: #fff8e4;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 22px rgba(245,216,135,0.45);
+    text-shadow: 0 2px 16px rgba(0,0,0,0.95), 0 0 26px rgba(245,216,135,0.5);
     will-change: transform;
-  }
-  .scroll-overlay.active .scroll-track {
-    animation: riseScripture var(--scroll-dur, 26s) linear forwards;
-  }
-  /* Starts right at the bottom edge of the overlay (top:100%) and rises
-     trackHeight + overlayHeight (+ margin) px — the first verse shows immediately,
-     even when the painting frame is short (portrait phone). */
-  @keyframes riseScripture {
-    0%   { transform: translate(-50%, 0); opacity: 0; }
-    4%   { opacity: 1; }
-    92%  { opacity: 1; }
-    100% { transform: translate(-50%, var(--scroll-travel, -900px)); opacity: 0; }
   }
   /* 4/4 complete celebration: 시편 27편 1, 4–5절 (개역한글)가 화면 전체 위로 선명하게 떠오른다 */
   .scroll-overlay.celebrate {
@@ -2531,55 +2527,103 @@
     ).join("");
   }
 
+  // ── 플로팅 성구 연출(민n): 서서히 나타남 → 충분히 머묾 → 부드럽게 사라짐 ──
+  //  · Fade In  2.0s  cubic-bezier(0.22, 1, 0.36, 1) — 아래에서 26px 떠오르며 서서히
+  //  · Hold     글자 수에 비례 12~24s — 한 화면에 다 들어오면 가운데에 머물고,
+  //             그림 프레임보다 길면 머무는 동안 위→아래로 아주 천천히 흘러 끝까지 읽힌다
+  //  · Fade Out 2.0s  cubic-bezier(0.45, 0, 0.55, 1) — 위로 22px 스르르 떠오르며
+  const VERSE_FADE_IN = 2.0;    // 초
+  const VERSE_FADE_OUT = 2.0;   // 초
+  const VERSE_RISE_PX = 26;     // 나타날 때 아래에서 떠오르는 거리(px)
+  const VERSE_LIFT_PX = 22;     // 사라질 때 위로 떠오르는 거리(px)
   let scrollTimer = null;
+  let scrollFadeTimer = null;
   let scrollDoneCb = null;
+  let scrollAnim = null;
+  function verseHoldSeconds(len) {
+    // 기본 8초 + 글자당 0.07초, 최소 12초 ~ 최대 24초
+    return Math.max(12, Math.min(24, Math.round((8 + len * 0.07) * 10) / 10));
+  }
+  function cancelVerseFloat() {
+    if (scrollAnim) { try { scrollAnim.cancel(); } catch (e) {} scrollAnim = null; }
+  }
   function triggerScriptureScroll(label, mainHtml, subText, opts) {
     opts = opts || {};
     scrollLabel.textContent = label;
     scrollMain.innerHTML = mainHtml;
     scrollSub.textContent = subText;
     clearTimeout(scrollTimer); scrollTimer = null;
+    clearTimeout(scrollFadeTimer); scrollFadeTimer = null;
     scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    cancelVerseFloat();
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.toggle("celebrate-scroll", !!opts.celebrate);
     if (opts.celebrate) scrollOverlay.classList.add("celebrate");
-    // force reflow so repeated taps restart the smooth bottom-to-top scroll
+    // force reflow so repeated taps restart the gentle fade-in from the beginning
     void scrollTrack.offsetWidth;
-    // 글자 높이 + 오버레이 높이만큼 올라가므로 첫 절이 바로 화면 아래 가장자리부터 보인다.
-    // (폰 세로처럼 그림 프레임이 짧아도 시작부터 8초 넘게 안 보이던 문제 해결)
+    // 글자가 그림 프레임(오버레이)보다 길면 머무는 동안 위→아래로 아주 천천히 흘러 다 읽히게 하고,
+    // 한 화면에 다 들어오면 가운데에 고요히 머문다.
     const trackH = scrollTrack.scrollHeight || scrollTrack.offsetHeight || 0;
-    const overH = scrollOverlay.clientHeight || 0;
-    const travel = Math.max(120, Math.round(trackH + overH + 48));
-    const speed = opts.celebrate ? 26 : 22;   // px/s
-    const dur = Math.min(opts.maxDur || (opts.celebrate ? 38 : 36), Math.max(12, travel / speed));
-    scrollTrack.style.setProperty("--scroll-travel", (-travel) + "px");
-    scrollTrack.style.setProperty("--scroll-dur", dur.toFixed(1) + "s");
+    const overH = scrollOverlay.clientHeight || scrollOverlay.offsetHeight || 0;
+    const overflow = Math.max(0, Math.round(trackH - (overH - 16)));
+    const restA = overflow / 2;     // 머묾 시작 — 글 첫 줄이 위 여백(8px)에 닿는 위치
+    const restB = -overflow / 2;    // 머묾 끝 — 글 마지막 줄이 아래 여백(8px)에 닿는 위치
+    const textLen = (scrollMain.textContent || "").replace(/\s+/g, " ").trim().length;
+    const fadeIn = VERSE_FADE_IN, fadeOut = VERSE_FADE_OUT;
+    let hold = verseHoldSeconds(textLen);
+    if (opts.maxDur && opts.maxDur > 0 && fadeIn + hold + fadeOut > opts.maxDur) {
+      hold = Math.max(4, opts.maxDur - fadeIn - fadeOut);   // 서사시 등 전체 길이 상한
+    }
+    const total = fadeIn + hold + fadeOut;
+    scrollOverlay.style.setProperty("--verse-fade-in", fadeIn.toFixed(2) + "s");
+    scrollOverlay.style.setProperty("--verse-fade-out", fadeOut.toFixed(2) + "s");
+    const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!reduceMotion && typeof scrollTrack.animate === "function") {
+      scrollAnim = scrollTrack.animate([
+        { offset: 0, transform: "translate(-50%, calc(-50% + " + (restA + VERSE_RISE_PX).toFixed(1) + "px))", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        { offset: fadeIn / total, transform: "translate(-50%, calc(-50% + " + restA.toFixed(1) + "px))", easing: "linear" },
+        { offset: (fadeIn + hold) / total, transform: "translate(-50%, calc(-50% + " + restB.toFixed(1) + "px))", easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
+        { offset: 1, transform: "translate(-50%, calc(-50% + " + (restB - VERSE_LIFT_PX).toFixed(1) + "px))" }
+      ], { duration: Math.round(total * 1000), fill: "forwards" });
+    }
     void scrollTrack.offsetWidth;
     scrollOverlay.classList.add("active");
     if (typeof opts.onDone === "function") scrollDoneCb = opts.onDone;
+    // 머묾이 끝나면 서서히 사라지기 시작 (2.0s 페이드 아웃)
+    scrollFadeTimer = setTimeout(() => {
+      scrollFadeTimer = null;
+      scrollOverlay.classList.add("leaving");
+    }, Math.round((fadeIn + hold) * 1000));
     scrollTimer = setTimeout(() => {
       scrollTimer = null;
-      scrollOverlay.classList.remove("active", "celebrate");
+      cancelVerseFloat();
+      scrollOverlay.classList.remove("active", "leaving", "celebrate");
       document.body.classList.remove("celebrate-scroll");
       const cb = scrollDoneCb; scrollDoneCb = null;
       if (cb) cb();
-    }, Math.round(dur * 1000) + 650);
-    return dur;
+    }, Math.round(total * 1000) + 120);
+    return total;
   }
   // 축하 플로팅을 탭으로 건너뛰거나(→ 완성 카드) 흐름을 깔끔히 정리
   function finishScriptureScroll(runDone) {
     if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    if (scrollFadeTimer) { clearTimeout(scrollFadeTimer); scrollFadeTimer = null; }
+    cancelVerseFloat();
     const cb = scrollDoneCb; scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.remove("celebrate-scroll");
     if (runDone && cb) cb();
   }
   function stopScriptureScroll() {
     if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    if (scrollFadeTimer) { clearTimeout(scrollFadeTimer); scrollFadeTimer = null; }
+    cancelVerseFloat();
     scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.remove("celebrate-scroll");
   }
+  // 검증용 훅: 플로팅 성구를 직접 띄워 타이밍을 확인할 수 있게 열어 둔다(화면 연출 전용)
+  try { window.__verseScroll = triggerScriptureScroll; } catch (e) {}
   scrollOverlay.addEventListener("click", (e) => {
     if (!scrollOverlay.classList.contains("celebrate")) return;
     e.stopPropagation();

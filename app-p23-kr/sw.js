@@ -25,6 +25,67 @@ function cacheOne(cache, url) {
   return cache.add(url).catch(() => cache.add(url).catch(() => {}));
 }
 
+// ── 미디어 파일(MP3) Range 대응 ─────────────────────────────────────
+// <audio>는 보통 Range 요청(bytes=...)을 보내고 서버는 206 조각 응답으로 답한다.
+// 206 응답은 Cache API에 저장할 수 없으므로:
+//  1) 206을 받으면 같은 파일을 Range 없이 한 번만 더 받아 통째(200)로 캐시해 두고,
+//  2) 오프라인에서 캐시로 답할 때는 요청된 Range 범위만 잘라 206으로 돌려준다.
+function isFullOk(res) {
+  return !!(res && res.ok && res.status === 200 && res.type === "basic");
+}
+
+function cacheMediaFull(url) {
+  const key = url.origin + url.pathname;
+  return caches.open(CACHE_NAME).then((cache) =>
+    cache.match(key).then((hit) => {
+      if (hit) return;
+      return fetch(key).then((full) => {
+        if (isFullOk(full)) return cache.put(key, full);
+      }).catch(() => {});
+    })
+  ).catch(() => {});
+}
+
+function parseByteRange(rangeHeader, total) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader || "").trim());
+  if (!m) return null;
+  let start, end;
+  if (m[1] === "") {
+    const n = parseInt(m[2], 10);
+    if (!n) return null;
+    start = Math.max(0, total - n);
+    end = total - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] === "" ? total - 1 : Math.min(parseInt(m[2], 10), total - 1);
+  }
+  if (!isFinite(start) || !isFinite(end) || start < 0 || end < start || start >= total) return null;
+  return { start: start, end: end };
+}
+
+function rangedFromCached(hit, req) {
+  const rangeHeader = req.headers.get("range");
+  if (!rangeHeader) return Promise.resolve(hit);
+  return hit.arrayBuffer().then((buf) => {
+    const total = buf.byteLength;
+    const rg = parseByteRange(rangeHeader, total);
+    if (!rg) {
+      return new Response("", { status: 416, statusText: "Range Not Satisfiable", headers: { "Content-Range": "bytes */" + total } });
+    }
+    const slice = buf.slice(rg.start, rg.end + 1);
+    return new Response(slice, {
+      status: 206,
+      statusText: "Partial Content",
+      headers: {
+        "Content-Type": hit.headers.get("Content-Type") || "application/octet-stream",
+        "Content-Length": String(slice.byteLength),
+        "Content-Range": "bytes " + rg.start + "-" + rg.end + "/" + total,
+        "Accept-Ranges": "bytes"
+      }
+    });
+  });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -57,17 +118,20 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.ok && res.type === "basic") {
+        if (isFullOk(res)) {
           const copy = res.clone();
           caches.open(CACHE_NAME)
             .then((cache) => cache.put(req, copy))
             .catch(() => {});
+        } else if (res && res.status === 206 && req.headers.has("range")) {
+          // 미디어 조각 응답 → 통째 파일을 뒤에서 한 번 캐시해 둔다(오프라인 재생용)
+          cacheMediaFull(url);
         }
         return res;
       })
       .catch(() => caches.match(req, { ignoreSearch: true })
         .then((hit) => {
-          if (hit) return hit;
+          if (hit) return rangedFromCached(hit, req);
           if (req.mode === "navigate") {
             return caches.match("./index.html")
               .then((indexHit) => indexHit || caches.match("./"))

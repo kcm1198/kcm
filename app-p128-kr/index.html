@@ -2249,6 +2249,24 @@
   .kr-library-grid .track-btn { padding: 7px 9px; border-radius: 10px; }
   .kr-library-grid .track-btn b { font-size: 11.5px; line-height: 1.32; word-break: keep-all; }
   .kr-library-grid .track-btn span { font-size: 10px; }
+  /* 🔒 다른 시편 곡(잠금): 목록에는 그대로 보이되 어둡고 흐리게, 골드 하이라이트 없음 */
+  .track-btn.locked,
+  .track-btn.locked:hover,
+  .track-btn.locked:active,
+  .track-btn.locked:focus-visible,
+  .track-btn.locked.active {
+    opacity: 0.48;
+    filter: grayscale(0.6);
+    border-style: dashed;
+    border-color: rgba(245, 216, 135, 0.38);
+    background: rgba(245, 216, 135, 0.10);
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .track-btn.locked b { color: #e6ddc6; }
+  .track-btn.locked span { color: #bcb39e; }
+  /* 잠금 안내 토스트가 열려 있는 완성/공통서재 시트(z-index 90) 위에도 보이도록 */
+  .toast { z-index: 96; }
   .kr-library-empty {
     grid-column: 1 / -1; padding: 8px 6px; font-size: 11.5px; line-height: 1.45;
     color: #d9d0b8; text-align: center;
@@ -6044,6 +6062,8 @@
   // 네트워크가 안 되면 조용히 빈 목록으로 남고, 이 앱의 기존 내장 기본 곡(TRACKS/DEFAULT_TRACK_KEY)은 그대로 재생된다.
   const KR_LIBRARY_URL = "../audio-kr-library/library.json";
   const KR_LIBRARY_KEY_PREFIX = "lib:";
+  // 이 앱이 판매하는 시편: 공통서재에서 이 시편 곡만 활성화(재생)하고, 다른 시편 곡은 목록에 두되 🔒 잠근다.
+  const OWN_PSALM = 128;
   // 이 앱에 이미 내장된 곡(같은 오디오)은 내장 트랙 키로 이어 준다 — 오프라인 내장 자산 재생 + active 표시 일치
   const KR_LIBRARY_ALIAS = { "p128-01": "psalm128" };
   let krLibraryItems = [];        // library.json tracks (이 앱에서 바로 쓸 수 있게 다듬은 목록)
@@ -6051,6 +6071,7 @@
   let krLibraryLoadSeq = 0;
   let krLibraryPendingRestore = "";   // 서버 진행도 복원: 서재를 불러온 뒤 이어 붙일 트랙 키
   let krLibrarySheetTracksOnly = false;
+  let krLibraryTrackPsalm = {};      // 트랙 키 → 시편 번호(잠금 판정용, 서재를 불러올 때 채운다)
 
   function krLibraryTrackKey(id) { return KR_LIBRARY_KEY_PREFIX + id; }
   function krLibraryResolveFile(file) {
@@ -6065,6 +6086,19 @@
   }
   function krLibraryTrackKeyFor(it) {
     return krLibraryAliasKey(it.id) || krLibraryTrackKey(it.id);
+  }
+  // 현재 앱(구매한 시편)의 곡인가 — 아니면 🔒 잠금(목록 표시만, 재생 불가)
+  function krLibraryIsOwn(it) { return Number(it.psalm) === OWN_PSALM; }
+  function krLibraryLockedToast(it) {
+    showToast("🔒 시편 " + ((it && it.psalm) ? it.psalm : "?") + "편을 구매하시면 재생할 수 있어요.");
+  }
+  function krLibraryPsalmForKey(key) {
+    const p = krLibraryTrackPsalm[key];
+    return (typeof p === "number" && isFinite(p)) ? p : null;
+  }
+  function krLibraryKeyLocked(key) {
+    const p = krLibraryPsalmForKey(key);
+    return p !== null && p !== OWN_PSALM;
   }
   function krLibraryCountText() {
     return (krLibraryItems.length || 11) + "곡";
@@ -6093,7 +6127,10 @@
   }
   function krLibraryRegister(items) {
     krLibraryItems = items;
+    krLibraryTrackPsalm = {};
     items.forEach((it) => {
+      const pn = Number(it.psalm);
+      if (isFinite(pn)) krLibraryTrackPsalm[krLibraryTrackKeyFor(it)] = pn;
       if (krLibraryAliasKey(it.id)) return;   // 내장 곡은 기존 TRACKS 정의를 그대로 둔다
       const key = krLibraryTrackKey(it.id);
       const name = krLibraryFullTitle(it);
@@ -6122,18 +6159,29 @@
     }
     krLibraryItems.forEach((it) => {
       const key = krLibraryTrackKeyFor(it);
+      const unlocked = krLibraryIsOwn(it);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "track-btn kr-lib-btn";
+      btn.className = "track-btn kr-lib-btn" + (unlocked ? "" : " locked");
       btn.dataset.track = key;
       btn.dataset.klib = it.id;
+      if (!unlocked) {
+        btn.setAttribute("aria-disabled", "true");
+        btn.dataset.locked = "1";
+        btn.title = "시편 " + it.psalm + "편 구매 시 재생";
+      }
       const b = document.createElement("b");
-      b.textContent = "🎵 " + krLibraryFullTitle(it);
+      b.textContent = (unlocked ? "🎵 " : "🔒 ") + krLibraryFullTitle(it);
       const span = document.createElement("span");
-      span.textContent = it.duration ? ("오리지널 찬양 · " + it.duration) : "오리지널 찬양";
+      if (unlocked) {
+        span.textContent = it.duration ? ("오리지널 찬양 · " + it.duration) : "오리지널 찬양";
+      } else {
+        span.textContent = "시편 " + it.psalm + "편 구매 시 재생" + (it.duration ? (" · " + it.duration) : "");
+      }
       btn.appendChild(b);
       btn.appendChild(span);
-      btn.addEventListener("click", () => playTrack(key));
+      // 잠긴 곡은 클릭해도 재생·audio.src·active/bgm 상태를 절대 건드리지 않고 안내만 한다
+      btn.addEventListener("click", () => { if (unlocked) playTrack(key); else krLibraryLockedToast(it); });
       grid.appendChild(btn);
     });
     updateBgmLabels();
@@ -6145,7 +6193,9 @@
       completeDesc.innerHTML = "공통서재를 불러오지 못했어요.<br/>이 앱의 기본 내장 찬양은 그대로 재생됩니다.";
       return;
     }
-    completeDesc.innerHTML = "오리지널 찬양 <b>" + krLibraryCountText() + "</b> 중에서 골라 들어 보세요.<br/>어느 시편 앱에서든 이 찬양들을 함께 들을 수 있어요.";
+    completeDesc.innerHTML = krLibraryItems.some(krLibraryIsOwn)
+      ? "시편 " + OWN_PSALM + "편 찬양은 바로 재생됩니다.<br/>다른 시편 찬양은 목록으로만 제공돼요."
+      : "시편 " + OWN_PSALM + "편 전용 찬양은 준비 중이에요.<br/>다른 시편 찬양은 목록으로만 제공돼요.";
   }
   function krLibraryRestorePending(key) {
     if (TRACKS[key]) restoreBgmSelection(key);
@@ -6242,6 +6292,11 @@
   function playTrack(key) {
     const info = TRACKS[key];
     if (!info) return;
+    // 🔒 오디오 이중 가드: 다른 시편 곡(공통서재 잠금 트랙)은 어떤 경로로 불려도 재생하지 않는다
+    if (krLibraryKeyLocked(key)) {
+      krLibraryLockedToast({ psalm: krLibraryPsalmForKey(key) });
+      return;
+    }
     cancelRecordingIfAny();
     if (liveEpic) endLiveEpic();   // 곡을 새로 고르면 진행 중이던 서사시는 정리
     setSongEndedGuide(false);
@@ -7065,6 +7120,7 @@
   // ── 서버 진행도 복원 (A 방식) ──────────────────────────────────────
   function restoreBgmSelection(key) {
     if (!TRACKS[key]) return;
+    if (krLibraryKeyLocked(key)) return;   // 🔒 다른 시편 곡은 진행도 복원으로도 불러오지 않는다
     currentTrackKey = key;
     bgmLoadedSrc = TRACKS[key].file;
     bgmAudio.src = TRACKS[key].file;

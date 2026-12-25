@@ -269,7 +269,7 @@
     text-align: center;
     box-shadow: 0 12px 40px rgba(0,0,0,0.45);
     pointer-events: none;
-    touch-action: none;
+    touch-action: pan-y;
     will-change: transform;
   }
   .complete-banner.open .complete-box {
@@ -279,6 +279,7 @@
     padding: 4px 0 8px;
     cursor: grab;
     user-select: none;
+    touch-action: none;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -387,6 +388,9 @@
     font-weight: 700;
     color: #ffe8a8;
     white-space: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .music-bar button {
     padding: 4px 9px;
@@ -1319,7 +1323,7 @@
     .drag-hint { display: none; }
     .complete-box h2 { font-size: 14px; margin-bottom: 2px; }
     .complete-box p { display: none; }
-    .track-grid { margin: 4px 0 6px; gap: 4px; }
+    .track-grid { margin: 4px 0 6px; gap: 4px; display: grid; grid-template-columns: 1fr 1fr; }
     .track-btn { padding: 5px 10px; }
     .track-btn b { font-size: 12.5px; }
     .track-btn span { font-size: 10.5px; }
@@ -2355,12 +2359,32 @@
     <h2 id="completeTitle">✨ 숨은 움직임 4개 모두 발견!</h2>
     <p id="completeDesc">
       축하해요! 완성된 수채화를 보는 동안<br/>
-      <b>시편 23편</b> 찬양이 흘러요.
+      <b>시편 23편</b> 오리지널 찬양 6곡 중에서 골라 들을 수 있어요.
     </p>
     <div class="track-grid">
       <button class="track-btn active" data-track="psalm23">
-        <b>🎵 시편 23편</b>
-        <span>오리지널 찬양 · 3분 38초</span>
+        <b>🎵 1. Grace on repeat (시23)</b>
+        <span>오리지널 찬양 · 3:38</span>
+      </button>
+      <button class="track-btn" data-track="psalm23-02">
+        <b>🎵 2. 여호와는 나의 목자시니 (1)</b>
+        <span>오리지널 찬양 · 3:17</span>
+      </button>
+      <button class="track-btn" data-track="psalm23-03">
+        <b>🎵 3. 여호와 나의 목자</b>
+        <span>오리지널 찬양 · 3:00</span>
+      </button>
+      <button class="track-btn" data-track="psalm23-04">
+        <b>🎵 4. 여호와는 나의 목자시니 (2)</b>
+        <span>오리지널 찬양 · 4:14</span>
+      </button>
+      <button class="track-btn" data-track="psalm23-05">
+        <b>🎵 5. 여호와의 목자</b>
+        <span>오리지널 찬양 · 4:13</span>
+      </button>
+      <button class="track-btn" data-track="psalm23-06">
+        <b>🎵 6. 시편 23편</b>
+        <span>오리지널 찬양 · 3:56</span>
       </button>
     </div>
     <div class="complete-btns">
@@ -3124,7 +3148,7 @@
   function openCompleteBanner(forTracksOnly) {
     if (forTracksOnly && found.size < spots.length) {
       completeTitle.textContent = "🎵 시편 23편 찬양";
-      completeDesc.innerHTML = "기본 배경 음악은 <b>시편 23편</b>이에요.<br/>암송에 이어서 노래가 흘러요.";
+      completeDesc.innerHTML = "오리지널 찬양 <b>6곡</b> 중에서 골라 들어 보세요.<br/>암송에 이어서 노래가 흘러요.";
     } else {
       completeTitle.textContent = DEFAULT_COMPLETE_TITLE;
       completeDesc.innerHTML = DEFAULT_COMPLETE_DESC;
@@ -5936,9 +5960,15 @@
     e.currentTarget.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
   });
 
-  // 내장 배경 음악은 시편 23편 오리지널 찬양 1곡뿐이다. (사용자 내 암송 녹음 슬롯과 📁 파일 바꾸기는 그대로 유지)
+  // 내장 배경 음악은 시편 23편 오리지널 찬양 6곡이다. (사용자 내 암송 녹음 슬롯과 📁 파일 바꾸기는 그대로 유지)
+  // 1번은 Grace on repeat (시23) 3:38 (기존 psalm23.mp3), 2~6번은 클린 마스터링한 신곡 5곡.
   const TRACKS = {
-    "psalm23": { file: "assets/psalm23.mp3", name: "시편 23편", label: "🎵 시편 23편" },
+    "psalm23":    { file: "assets/psalm23.mp3",    name: "Grace on repeat (시23)",      label: "🎵 Grace on repeat (시23)" },
+    "psalm23-02": { file: "assets/psalm23-02.mp3", name: "여호와는 나의 목자시니 (1)", label: "🎵 여호와는 나의 목자시니 (1)" },
+    "psalm23-03": { file: "assets/psalm23-03.mp3", name: "여호와 나의 목자",           label: "🎵 여호와 나의 목자" },
+    "psalm23-04": { file: "assets/psalm23-04.mp3", name: "여호와는 나의 목자시니 (2)", label: "🎵 여호와는 나의 목자시니 (2)" },
+    "psalm23-05": { file: "assets/psalm23-05.mp3", name: "여호와의 목자",              label: "🎵 여호와의 목자" },
+    "psalm23-06": { file: "assets/psalm23-06.mp3", name: "시편 23편",                  label: "🎵 시편 23편" },
   };
   const DEFAULT_TRACK_KEY = "psalm23";
   const bgmAudio = document.getElementById("bgmAudio");
@@ -5947,7 +5977,7 @@
   const musicToggle = document.getElementById("musicToggle");
   const musicOpenBtn = document.getElementById("musicOpenBtn");
   const musicFileInput = document.getElementById("musicFileInput");
-  let currentTrackKey = DEFAULT_TRACK_KEY;   // 슬롯 B: 내장 1곡(시편 23편) 기본 선택
+  let currentTrackKey = DEFAULT_TRACK_KEY;   // 슬롯 B: 내장 6곡 중 기본 선택(1번 Grace on repeat)
   let bgmFile = null;           // 슬롯 B: 유저 오디오 파일 { url, name, dur }
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;

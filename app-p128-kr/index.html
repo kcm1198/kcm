@@ -2281,6 +2281,51 @@
     .kr-library-grid .track-btn span { font-size: 9.5px; }
     .kr-own-label { padding-top: 4px; margin-bottom: 3px; font-size: 10.5px; }
   }
+
+  /* ── 🎤 성구 빈칸 음성 입력 (Web Speech API · 무료·서버 비용 0원) ── */
+  .recite-actions { flex-wrap: wrap; }
+  .recite-mic-btn {
+    flex: 0 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.3;
+    background: rgba(245, 216, 135, 0.10);
+    border: 1.5px solid rgba(245, 216, 135, 0.55);
+    color: #f5d887;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .recite-mic-btn[hidden] { display: none !important; }
+  .recite-mic-btn:active { transform: scale(0.98); }
+  .recite-mic-btn.listening {
+    background: rgba(235, 198, 108, 0.32);
+    border-color: #ffe6a3;
+    color: #fff3cf;
+    animation: micPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes micPulse {
+    0% { box-shadow: 0 0 0 0 rgba(245, 216, 135, 0.55); }
+    70% { box-shadow: 0 0 0 8px rgba(245, 216, 135, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 216, 135, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .recite-mic-btn.listening { animation: none; box-shadow: 0 0 0 3px rgba(245, 216, 135, 0.35); }
+  }
+  /* 진짜 가상 키보드가 열린 동안은 자리 확보를 위해 숨긴다(손가락 타이핑 흐름 그대로) */
+  html.kbd-open .recite-mic-btn { display: none !important; }
+  @media (orientation: landscape) {
+    .recite-mic-btn { padding: 7px 9px; font-size: 12px; }
+  }
+
 </style>
 </head>
 <body class="auth-locked">
@@ -2405,6 +2450,7 @@
       <div class="recite-feedback" id="reciteFeedback"></div>
       <div class="recite-actions" id="reciteActions">
         <button class="recite-hint-btn" id="reciteHintBtn" type="button" aria-pressed="false">💡 첫 글자 힌트</button>
+        <button class="recite-mic-btn" id="reciteMicBtn" type="button" aria-pressed="false" hidden>🎤 말로 채우기</button>
         <button class="recite-cta" id="reciteCta" type="button">첫 빈칸 도전하기 →</button>
       </div>
 
@@ -3618,6 +3664,7 @@
   }
 
   function renderRecitePanel() {
+    syncReciteVoice();
     const hideCount = BLANK_COUNTS[reciteStep];
     const hidden = new Set(blankOrder.slice(0, hideCount));
     clearBlanksAdvTimers();
@@ -5712,7 +5759,7 @@
     });
   }
   recitePanel.addEventListener("click", (e) => {
-    if (e.target.closest(".audio-stage") || e.target.closest("#reciteReset") || e.target.closest("#reciteOrderToggle") || e.target.closest("#reciteCta") || e.target.closest("#reciteHintBtn") || e.target.closest("#kbdPicToggle") || e.target.closest(".blank-input")) return;
+    if (e.target.closest(".audio-stage") || e.target.closest("#reciteReset") || e.target.closest("#reciteOrderToggle") || e.target.closest("#reciteCta") || e.target.closest("#reciteHintBtn") || e.target.closest("#reciteMicBtn") || e.target.closest("#kbdPicToggle") || e.target.closest(".blank-input")) return;
     if (phase === "recite" && reciteStep === 0) advanceReciteStep();
   });
 
@@ -7519,6 +7566,349 @@
     if (ok) await enterApp();
     else showAuthGate();
   }
+
+
+  // ── 🎤 성구 빈칸 음성 입력 (Web Speech API · 무료·서버 비용 0원) ─────────────
+  // 손가락 타이핑 채점 흐름은 그대로 두고, 말로 말한 단어를 현재 빈칸의 정답과
+  // 매칭(한글 자모·발음 유사도 보정 / 영문 레벤슈타인 유사도)해 빈칸을 채운다.
+  const RECITE_VOICE_LANG = "ko-KR";
+  const RECITE_VOICE_IS_KO = RECITE_VOICE_LANG === "ko-KR";
+  const RECITE_VOICE_THRESHOLD = RECITE_VOICE_IS_KO ? 0.72 : 0.75;
+  const RECITE_VOICE_T = {
+    idle: "🎤 말로 채우기",
+    listening: "🔴 듣는 중… (탭하여 중지)",
+    hearing: function (x) { return "🎤 듣는 중… \"" + x + "\""; },
+    ok: function (x) { return "🎤 \"" + x + "\" 인식 → 정답!"; },
+    fixed: function (h, w) { return "🎤 \"" + h + "\" 인식 → \"" + w + "\" 정답!"; },
+    fixedMany: function (h, w, n) { return "🎤 \"" + h + "\" 인식 → \"" + w + "\" 외 " + (n - 1) + "개 정답!"; },
+    multi: function (h, n) { return "🎤 \"" + h + "\" 인식 → 정답 " + n + "개!"; },
+    done: function (x) { return "🎤 \"" + x + "\" 인식 → 정답!"; },
+    nomatch: function (x) { return "🎤 \"" + x + "\" 인식 → 맞는 빈칸이 없어요. 다시 말해 보세요."; },
+    filled: function (c, t) { return "🎤 말로 " + c + "/" + t + "개 채웠어요. 남은 빈칸은 직접 입력하거나 다시 말해 보세요."; },
+    unsupported: "이 브라우저는 음성 인식을 지원하지 않아요. 키보드로 입력해 주세요.",
+    permission: "마이크 권한이 필요해요. 브라우저 설정에서 마이크를 허용해 주세요.",
+    nospeech: "잘 듣지 못했어요. 다시 한 번 말해 주세요.",
+    network: "음성 인식 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.",
+    error: "음성 인식에 문제가 생겼어요. 다시 시도해 주세요."
+  };
+  const VZ_CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  const VZ_JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
+  const VZ_JONG = ["", "ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+  const VZ_CHO_FOLD = { "ㄲ": "ㄱ", "ㅋ": "ㄱ", "ㄸ": "ㄷ", "ㅌ": "ㄷ", "ㅃ": "ㅂ", "ㅍ": "ㅂ", "ㅆ": "ㅅ", "ㅉ": "ㅈ" };
+  const VZ_JUNG_FOLD = { "ㅐ": "ㅔ", "ㅒ": "ㅖ", "ㅙ": "ㅚ", "ㅞ": "ㅚ" };
+  const VZ_JONG_FOLD = { "ㄲ": "ㄱ", "ㅋ": "ㄱ", "ㅅ": "ㄷ", "ㅆ": "ㄷ", "ㅈ": "ㄷ", "ㅊ": "ㄷ", "ㅌ": "ㄷ", "ㅎ": "ㄷ", "ㅍ": "ㅂ", "ㄳ": "ㄱ", "ㄵ": "ㄴ", "ㄶ": "ㄴ", "ㄺ": "ㄱ", "ㄻ": "ㅁ", "ㄼ": "ㄹ", "ㄽ": "ㄹ", "ㄾ": "ㄹ", "ㄿ": "ㅂ", "ㅀ": "ㄹ", "ㅄ": "ㅂ" };
+  const VZ_PARTICLES = ["에게서", "께서", "에서", "으로", "까지", "부터", "에게", "한테", "보다", "처럼", "같이", "마다", "은", "는", "이", "가", "을", "를", "에", "의", "도", "만", "과", "와", "로", "아", "야", "여"];
+
+  let vzRec = null;          // 현재 듣고 있는 SpeechRecognition 인스턴스
+  let vzListening = false;
+  let vzEndTimer = null;
+  let vzGradeTimer = null;
+  let vzGradeStep = -1;
+
+  function vzSupported() {
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+  function vzShorten(s, n) {
+    const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    return t.length > n ? t.slice(0, n) + "…" : t;
+  }
+  function vzSetLabel(listening) {
+    const btn = document.getElementById("reciteMicBtn");
+    if (!btn) return;
+    btn.classList.toggle("listening", !!listening);
+    btn.setAttribute("aria-pressed", listening ? "true" : "false");
+    btn.textContent = listening ? RECITE_VOICE_T.listening : RECITE_VOICE_T.idle;
+    const hint = document.getElementById("reciteHintBtn");
+    if (hint) {
+      if (listening) hint.style.display = "none";
+      else if (phase === "recite" && reciteStep >= 1 && !stepLocked && !closeupMode) hint.style.display = "";
+    }
+  }
+  function syncReciteVoice() {
+    const btn = document.getElementById("reciteMicBtn");
+    if (!btn) return;
+    const show = phase === "recite" && reciteStep >= 1 && !closeupMode && !stepLocked;
+    btn.hidden = !show;
+    if (!show && vzListening) {
+      const rec = vzRec;
+      vzRec = null; vzListening = false;
+      if (rec) { try { rec.onresult = null; rec.onend = null; rec.onerror = null; rec.abort(); } catch (e) {} }
+      clearTimeout(vzEndTimer); vzEndTimer = null;
+      vzSetLabel(false);
+    }
+  }
+  function vzJamo(str, fold) {
+    const out = [];
+    const s = String(str || "").normalize("NFC");
+    for (let i = 0; i < s.length; i++) {
+      const code = s.charCodeAt(i);
+      if (code >= 0xAC00 && code <= 0xD7A3) {
+        const idx = code - 0xAC00;
+        let cho = VZ_CHO.charAt(Math.floor(idx / 588));
+        let jung = VZ_JUNG.charAt(Math.floor((idx % 588) / 28));
+        let jong = VZ_JONG[idx % 28];
+        if (fold) {
+          cho = VZ_CHO_FOLD[cho] || cho;
+          jung = VZ_JUNG_FOLD[jung] || jung;
+          jong = VZ_JONG_FOLD[jong] || jong;
+        }
+        out.push(cho);
+        out.push(jung);
+        if (jong) out.push(jong);
+      } else if (/[a-z0-9]/i.test(s.charAt(i))) {
+        out.push(s.charAt(i).toLowerCase());
+      }
+    }
+    return out;
+  }
+  function vzLev(a, b) {
+    const n = a.length, m = b.length;
+    if (!n) return m;
+    if (!m) return n;
+    let prev = new Array(m + 1), cur = new Array(m + 1);
+    for (let j = 0; j <= m; j++) prev[j] = j;
+    for (let i = 1; i <= n; i++) {
+      cur[0] = i;
+      for (let j = 1; j <= m; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        const d1 = prev[j] + 1, d2 = cur[j - 1] + 1, d3 = prev[j - 1] + cost;
+        cur[j] = d1 < d2 ? (d1 < d3 ? d1 : d3) : (d2 < d3 ? d2 : d3);
+      }
+      const tmp = prev; prev = cur; cur = tmp;
+    }
+    return prev[m];
+  }
+  function vzKoStem(word) {
+    for (let i = 0; i < VZ_PARTICLES.length; i++) {
+      const p = VZ_PARTICLES[i];
+      if (word.length > p.length && word.slice(word.length - p.length) === p) {
+        const stem = word.slice(0, word.length - p.length);
+        if (Array.from(stem).length >= 2) return stem;
+      }
+    }
+    return null;
+  }
+  function vzSimilarity(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    let score;
+    if (!RECITE_VOICE_IS_KO) {
+      const ca = Array.from(a), cb = Array.from(b);
+      score = Math.max(0, 1 - vzLev(ca, cb) / Math.max(ca.length, cb.length));   // 영문: 레벤슈타인 유사도 ≥ 0.75
+    } else {
+      const ap = vzJamo(a, false), bp = vzJamo(b, false);
+      const af = vzJamo(a, true), bf = vzJamo(b, true);
+      const simP = ap.length && bp.length ? Math.max(0, 1 - vzLev(ap, bp) / Math.min(ap.length, bp.length)) : 0;
+      const simF = af.length && bf.length ? Math.max(0, 1 - vzLev(af, bf) / Math.min(af.length, bf.length)) : 0;
+      const as = Array.from(a), bs = Array.from(b);
+      const simS = Math.max(0, 1 - vzLev(as, bs) / Math.min(as.length, bs.length));
+      score = Math.max(simP, simF, simS);
+    }
+    const amin = Math.min(a.length, b.length), amax = Math.max(a.length, b.length);
+    if (amin >= (RECITE_VOICE_IS_KO ? 2 : 3) && amin / amax >= 0.5) {
+      if (a.indexOf(b) === 0 || b.indexOf(a) === 0) score = Math.max(score, 0.8);
+    }
+    return score;
+  }
+  function vzExtractTokens(transcript) {
+    const cleaned = String(transcript || "").normalize("NFC").replace(/[…—–\-~`^_+=|\\/@#$%&*<>\[\]{}]/g, " ");
+    const parts = cleaned.split(/\s+/);
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const t = cleanToken(parts[i]);
+      if (t) out.push(t);
+    }
+    return out;
+  }
+  function vzBestMatch(answer, tokens, used, fromIdx) {
+    let best = null;
+    const ans = RECITE_VOICE_IS_KO ? answer.replace(/\s+/g, "") : answer;
+    const stem = RECITE_VOICE_IS_KO ? vzKoStem(ans) : null;
+    for (let i = fromIdx; i < tokens.length; i++) {
+      if (used[i]) continue;
+      const cand = RECITE_VOICE_IS_KO ? tokens[i].replace(/\s+/g, "") : tokens[i];
+      let score = vzSimilarity(cand, ans);
+      if (stem) {
+        const st = vzSimilarity(cand, stem);
+        if (st > score) score = st;
+      }
+      if (score >= RECITE_VOICE_THRESHOLD) {
+        if (!best || score > best.score + 1e-6) best = { idx: i, score: score };
+      }
+    }
+    return best;
+  }
+  function vzFillBlank(b) {
+    if (!b || !b.el || b.el.classList.contains("correct")) return;
+    const answer = cleanToken(b.word);
+    if (b.advTimer) { clearTimeout(b.advTimer); b.advTimer = null; }
+    b.el.classList.remove("wrong", "shake");
+    b.el.value = answer;
+    b.el.readOnly = true;
+    b.el.tabIndex = -1;
+    b.el.setAttribute("inputmode", "none");
+    b.el.classList.add("correct");
+    b.lastVal = b.el.value;
+    b.lastAutoVal = b.el.value;
+    try { b.el.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) {}
+  }
+  function vzApplyTranscript(raw) {
+    if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return 0;
+    const open = [];
+    for (let i = 0; i < blankInputs.length; i++) {
+      if (!blankInputs[i].el.classList.contains("correct")) open.push(blankInputs[i]);
+    }
+    if (!open.length) return 0;
+    const tokens = vzExtractTokens(raw);
+    if (!tokens.length) return 0;
+    const used = new Array(tokens.length).fill(false);
+    const picks = [];
+    let cursor = 0;
+    for (let i = 0; i < open.length; i++) {
+      const b = open[i];
+      const answer = cleanToken(b.word);
+      if (!answer) continue;
+      const best = vzBestMatch(answer, tokens, used, cursor);
+      if (best) {
+        used[best.idx] = true;
+        cursor = best.idx + 1;
+        picks.push({ b: b, heard: tokens[best.idx] });
+      }
+    }
+    if (!picks.length) return 0;
+    for (let i = 0; i < picks.length; i++) vzFillBlank(picks[i].b);
+    let correctCount = 0;
+    for (let i = 0; i < blankInputs.length; i++) if (blankInputs[i].el.classList.contains("correct")) correctCount++;
+    updateReciteRound(correctCount);
+    const shown = vzShorten(raw, 22);
+    let firstFixed = "";
+    let fixedCount = 0;
+    for (let i = 0; i < picks.length; i++) {
+      if (cleanToken(picks[i].heard) !== cleanToken(picks[i].b.word)) {
+        fixedCount++;
+        if (!firstFixed) firstFixed = cleanToken(picks[i].b.word);
+      }
+    }
+    const total = blankInputs.length;
+    if (correctCount >= total) {
+      const doneMsg = (fixedCount > 0 && picks.length === 1) ? RECITE_VOICE_T.fixed(shown, firstFixed) : RECITE_VOICE_T.done(shown);
+      showToast(doneMsg, { ms: 1500 });
+      vzGradeStep = reciteStep;
+      clearTimeout(vzGradeTimer);
+      vzGradeTimer = setTimeout(function () {
+        vzGradeTimer = null;
+        if (phase === "recite" && reciteStep === vzGradeStep && !stepLocked && !closeupMode) gradeBlanks();
+      }, 900);
+      return picks.length;
+    }
+    if (fixedCount > 0) {
+      const msg = picks.length === 1
+        ? RECITE_VOICE_T.fixed(shown, firstFixed)
+        : RECITE_VOICE_T.fixedMany(shown, firstFixed, picks.length);
+      showToast(msg, { wrap: msg.length > 30, ms: 2600 });
+    } else if (picks.length === 1) {
+      showToast(RECITE_VOICE_T.ok(shown), { ms: 2000 });
+    } else {
+      showToast(RECITE_VOICE_T.multi(shown, picks.length), { ms: 2200 });
+    }
+    return picks.length;
+  }
+  function vzStop() {
+    const rec = vzRec;
+    if (!rec) { vzListening = false; vzSetLabel(false); return; }
+    try { rec.stop(); } catch (e) { vzRec = null; vzListening = false; vzSetLabel(false); }
+  }
+  function vzStart() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec;
+    try { rec = new SR(); } catch (e) { showToast(RECITE_VOICE_T.error, { wrap: true, ms: 3200 }); return; }
+    let finalText = "";
+    let interimText = "";
+    let errCode = "";
+    const alts = [];
+    vzRec = rec;
+    vzListening = true;
+    vzSetLabel(true);
+    rec.lang = RECITE_VOICE_LANG;
+    rec.continuous = false;
+    rec.interimResults = true;
+    try { rec.maxAlternatives = 3; } catch (e) {}
+    rec.onstart = function () { if (vzRec === rec) vzSetLabel(true); };
+    rec.onresult = function (ev) {
+      if (vzRec !== rec) return;
+      const res = (ev && ev.results) || [];
+      let addFinal = "";
+      let addInterim = "";
+      for (let i = (ev && ev.resultIndex) || 0; i < res.length; i++) {
+        const r = res[i];
+        if (!r || !r.length) continue;
+        const t = (r[0] && r[0].transcript) || "";
+        if (r.isFinal) {
+          addFinal += (addFinal ? " " : "") + t;
+          for (let j = 1; j < r.length; j++) {
+            const alt = r[j] && r[j].transcript;
+            if (alt) alts.push(alt);
+          }
+        } else {
+          addInterim += (addInterim ? " " : "") + t;
+        }
+      }
+      if (addFinal) finalText = (finalText ? finalText + " " : "") + addFinal;
+      interimText = addInterim;
+      if (addInterim) showToast(RECITE_VOICE_T.hearing(vzShorten(addInterim, 22)), { ms: 1000 });
+    };
+    rec.onerror = function (ev) { errCode = (ev && ev.error) || "unknown"; };
+    rec.onend = function () {
+      if (vzRec !== rec) return;
+      vzRec = null;
+      vzListening = false;
+      clearTimeout(vzEndTimer); vzEndTimer = null;
+      vzSetLabel(false);
+      const heard = (finalText || interimText || "").trim();
+      if (!heard) {
+        if (errCode === "not-allowed" || errCode === "service-not-allowed") showToast(RECITE_VOICE_T.permission, { wrap: true, ms: 3600 });
+        else if (errCode === "no-speech") showToast(RECITE_VOICE_T.nospeech, { wrap: true, ms: 2800 });
+        else if (errCode === "network") showToast(RECITE_VOICE_T.network, { wrap: true, ms: 3200 });
+        else if (errCode === "aborted") { /* user tapped to stop */ }
+        else if (errCode) showToast(RECITE_VOICE_T.error, { wrap: true, ms: 3200 });
+        return;
+      }
+      if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
+      let matched = vzApplyTranscript(heard);
+      for (let i = 0; i < alts.length && !matched; i++) matched = vzApplyTranscript(alts[i]);
+      if (!matched) showToast(RECITE_VOICE_T.nomatch(vzShorten(heard, 22)), { wrap: true, ms: 2800 });
+    };
+    try { rec.start(); } catch (e) {
+      vzRec = null; vzListening = false; vzSetLabel(false);
+      showToast(RECITE_VOICE_T.error, { wrap: true, ms: 3200 });
+      return;
+    }
+    clearTimeout(vzEndTimer);
+    vzEndTimer = setTimeout(function () {   // 최대 1회 발화(최대 12초) 후 자동 종료
+      if (vzRec === rec) { try { rec.stop(); } catch (e) {} }
+    }, 12000);
+  }
+  (function bindReciteVoice() {
+    const btn = document.getElementById("reciteMicBtn");
+    if (!btn) return;
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (phase !== "recite" || reciteStep < 1 || stepLocked || closeupMode) return;
+      if (vzListening) { vzStop(); return; }
+      if (!vzSupported()) { showToast(RECITE_VOICE_T.unsupported, { wrap: true, ms: 3600 }); return; }
+      let hasOpen = false;
+      for (let i = 0; i < blankInputs.length; i++) if (!blankInputs[i].el.classList.contains("correct")) { hasOpen = true; break; }
+      if (!hasOpen) return;
+      const ae = document.activeElement;
+      if (ae && ae !== btn && typeof ae.blur === "function") ae.blur();
+      vzStart();
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden" && vzListening) vzStop();
+    });
+  })();
+  syncReciteVoice();
 
   // 초기 상태 반영
   rememberBaseHeight();

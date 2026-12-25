@@ -2194,6 +2194,40 @@
   @media (orientation: landscape) and (max-height: 520px) {
     .release-btn { font-size: 10px; padding: 2px 7px; }
   }
+
+  /* ── 🎼 시편의 한글판 공통서재 (한글판 11개 앱 공용) ── */
+  .kr-library { margin: 0 0 4px; }
+  .kr-library-head {
+    display: flex; align-items: baseline; justify-content: center;
+    flex-wrap: wrap; gap: 2px 6px; margin: 2px 0 6px;
+  }
+  .kr-library.kr-titled .kr-library-head { display: none; }
+  .kr-library-title { font-size: 13.5px; font-weight: 800; color: #f8dfa0; letter-spacing: -0.01em; }
+  .kr-library-sub { font-size: 11px; color: #d9d0b8; }
+  .kr-library-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 0 0 10px;
+  }
+  .kr-library-grid .track-btn { padding: 7px 9px; border-radius: 10px; }
+  .kr-library-grid .track-btn b { font-size: 11.5px; line-height: 1.32; word-break: keep-all; }
+  .kr-library-grid .track-btn span { font-size: 10px; }
+  .kr-library-empty {
+    grid-column: 1 / -1; padding: 8px 6px; font-size: 11.5px; line-height: 1.45;
+    color: #d9d0b8; text-align: center;
+  }
+  .kr-own-label {
+    margin: 0 0 5px; padding-top: 8px;
+    border-top: 1px solid rgba(245, 216, 135, 0.28);
+    font-size: 11.5px; font-weight: 700; color: rgba(248, 223, 160, 0.9);
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .kr-library-head { margin: 0 0 3px; }
+    .kr-library-title { font-size: 12px; }
+    .kr-library-grid { grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: 0 0 6px; }
+    .kr-library-grid .track-btn { padding: 4px 6px; }
+    .kr-library-grid .track-btn b { font-size: 10.5px; }
+    .kr-library-grid .track-btn span { font-size: 9.5px; }
+    .kr-own-label { padding-top: 4px; margin-bottom: 3px; font-size: 10.5px; }
+  }
 </style>
 </head>
 <body class="auth-locked">
@@ -2357,6 +2391,14 @@
       축하해요! 완성된 수채화를 보는 동안<br/>
       <b>📁 배경 음악 올리기</b>로 좋아하는 노래를 더해 보세요.
     </p>
+    <div class="kr-library" id="krLibrary">
+      <div class="kr-library-head">
+        <span class="kr-library-title">🎼 시편의 한글판 공통서재</span>
+        <span class="kr-library-sub" id="krLibrarySub">오리지널 찬양 불러오는 중…</span>
+      </div>
+      <div class="track-grid kr-library-grid" id="krLibraryGrid"></div>
+    </div>
+    <div class="kr-own-label" id="krOwnLabel">내 기기의 음악 올려 듣기</div>
     <div class="track-grid">
       <button class="track-btn" id="addMusicBtn" type="button">
         <b>📁 배경 음악 올리기</b>
@@ -3121,14 +3163,17 @@
   let fsHintTimer = null;
 
   function openCompleteBanner(forTracksOnly) {
-    if (forTracksOnly && found.size < spots.length) {
-      completeTitle.textContent = "🎵 배경 음악 올리기";
-      completeDesc.innerHTML = "이 작품에는 기본 내장 음악이 없어요.<br/><b>📁 배경 음악 올리기</b>(또는 음성 바의 <b>📁 파일 바꾸기</b>)로 내 기기의 음악 파일을 골라 주세요.";
+    krLibrarySheetTracksOnly = !!(forTracksOnly && found.size < spots.length);
+    const krLibBox = document.getElementById("krLibrary");
+    if (krLibBox) krLibBox.classList.toggle("kr-titled", krLibrarySheetTracksOnly);
+    if (krLibrarySheetTracksOnly) {
+      krLibraryApplyBannerText();
     } else {
       completeTitle.textContent = DEFAULT_COMPLETE_TITLE;
       completeDesc.innerHTML = DEFAULT_COMPLETE_DESC;
     }
     completeBanner.classList.add("open");
+    krLibraryLoad();
   }
 
   let phase = "sketch";
@@ -5949,6 +5994,151 @@
   let bgmLoadedSrc = "";        // bgmAudio에 지금 물린 소스
   let musicMetaTimer = null;
 
+  // ── 🎼 시편의 한글판 공통서재 (한글판 11개 앱 공용) ─────────────────────
+  // ../audio-kr-library/library.json 하나만 고치면 한글판 11개 앱의 찬양 선택 시트에 모두 반영된다.
+  // 네트워크가 안 되면 조용히 빈 목록으로 남고, 이 앱의 기존 내장 기본 곡(TRACKS/DEFAULT_TRACK_KEY)은 그대로 재생된다.
+  const KR_LIBRARY_URL = "../audio-kr-library/library.json";
+  const KR_LIBRARY_KEY_PREFIX = "lib:";
+  // 이 앱에 이미 내장된 곡(같은 오디오)은 내장 트랙 키로 이어 준다 — 오프라인 내장 자산 재생 + active 표시 일치
+  const KR_LIBRARY_ALIAS = {};
+  let krLibraryItems = [];        // library.json tracks (이 앱에서 바로 쓸 수 있게 다듬은 목록)
+  let krLibraryState = "idle";    // idle | loading | ready | error
+  let krLibraryLoadSeq = 0;
+  let krLibraryPendingRestore = "";   // 서버 진행도 복원: 서재를 불러온 뒤 이어 붙일 트랙 키
+  let krLibrarySheetTracksOnly = false;
+
+  function krLibraryTrackKey(id) { return KR_LIBRARY_KEY_PREFIX + id; }
+  function krLibraryResolveFile(file) {
+    try {
+      const base = new URL(KR_LIBRARY_URL, location.href);
+      return new URL(file, base).href;
+    } catch (e) { return file; }
+  }
+  function krLibraryAliasKey(id) {
+    const k = KR_LIBRARY_ALIAS[id];
+    return (k && TRACKS[k]) ? k : "";
+  }
+  function krLibraryTrackKeyFor(it) {
+    return krLibraryAliasKey(it.id) || krLibraryTrackKey(it.id);
+  }
+  function krLibraryCountText() {
+    return (krLibraryItems.length || 11) + "곡";
+  }
+  function krLibraryParse(data) {
+    const raw = Array.isArray(data) ? data : (data && Array.isArray(data.tracks) ? data.tracks : []);
+    const out = [];
+    raw.forEach((it) => {
+      if (!it || typeof it.id !== "string" || !it.id || typeof it.file !== "string" || !it.file) return;
+      const psalm = (typeof it.psalm === "number" || typeof it.psalm === "string") ? String(it.psalm) : "";
+      out.push({
+        id: it.id,
+        psalm: psalm,
+        title: typeof it.title === "string" ? it.title : "",
+        duration: typeof it.duration === "string" ? it.duration : "",
+        file: it.file
+      });
+    });
+    return out;
+  }
+  function krLibraryFullTitle(it) {
+    if (!it.title) return it.psalm ? ("시편 " + it.psalm + "편") : "찬양";
+    // library.json의 title이 이미 "시편 N편 · …" 꼴이면 그대로 쓴다(예: "시편 23편 · 여")
+    if (it.title.indexOf("시편 ") === 0) return it.title;
+    return (it.psalm ? ("시편 " + it.psalm + "편 · ") : "") + it.title;
+  }
+  function krLibraryRegister(items) {
+    krLibraryItems = items;
+    items.forEach((it) => {
+      if (krLibraryAliasKey(it.id)) return;   // 내장 곡은 기존 TRACKS 정의를 그대로 둔다
+      const key = krLibraryTrackKey(it.id);
+      const name = krLibraryFullTitle(it);
+      TRACKS[key] = { file: krLibraryResolveFile(it.file), name: name, label: "🎵 " + name };
+    });
+  }
+  function krLibrarySubText() {
+    if (krLibraryItems.length) return "오리지널 찬양 " + krLibraryItems.length + "곡";
+    if (krLibraryState === "error") return "지금은 불러올 수 없어요 · 내장 찬양은 그대로 재생돼요";
+    return "오리지널 찬양 불러오는 중…";
+  }
+  function krLibraryRender() {
+    const grid = document.getElementById("krLibraryGrid");
+    const sub = document.getElementById("krLibrarySub");
+    if (!grid) return;
+    if (sub) sub.textContent = krLibrarySubText();
+    grid.innerHTML = "";
+    if (!krLibraryItems.length) {
+      const empty = document.createElement("div");
+      empty.className = "kr-library-empty";
+      empty.textContent = krLibraryState === "error"
+        ? "공통서재를 불러오지 못했어요. 이 앱의 기본 내장 찬양은 그대로 재생됩니다."
+        : "시편의 한글판 공통서재를 불러오는 중이에요…";
+      grid.appendChild(empty);
+      return;
+    }
+    krLibraryItems.forEach((it) => {
+      const key = krLibraryTrackKeyFor(it);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "track-btn kr-lib-btn";
+      btn.dataset.track = key;
+      btn.dataset.klib = it.id;
+      const b = document.createElement("b");
+      b.textContent = "🎵 " + krLibraryFullTitle(it);
+      const span = document.createElement("span");
+      span.textContent = it.duration ? ("오리지널 찬양 · " + it.duration) : "오리지널 찬양";
+      btn.appendChild(b);
+      btn.appendChild(span);
+      btn.addEventListener("click", () => playTrack(key));
+      grid.appendChild(btn);
+    });
+    updateBgmLabels();
+  }
+  function krLibraryApplyBannerText() {
+    if (!krLibrarySheetTracksOnly) return;
+    completeTitle.textContent = "🎼 시편의 한글판 공통서재";
+    if (krLibraryState === "error" && !krLibraryItems.length) {
+      completeDesc.innerHTML = "공통서재를 불러오지 못했어요.<br/>이 앱의 기본 내장 찬양은 그대로 재생됩니다.";
+      return;
+    }
+    completeDesc.innerHTML = "오리지널 찬양 <b>" + krLibraryCountText() + "</b> 중에서 골라 들어 보세요.<br/>어느 시편 앱에서든 이 찬양들을 함께 들을 수 있어요.";
+  }
+  function krLibraryRestorePending(key) {
+    if (TRACKS[key]) restoreBgmSelection(key);
+    else krLibraryPendingRestore = key;
+  }
+  function krLibraryLoad() {
+    const seq = ++krLibraryLoadSeq;
+    if (!krLibraryItems.length) {
+      krLibraryState = "loading";
+      krLibraryRender();
+    }
+    fetch(KR_LIBRARY_URL, { cache: "no-cache" })
+      .then((res) => {
+        if (!res || !res.ok) throw new Error("library http " + (res && res.status));
+        return res.json();
+      })
+      .then((data) => {
+        if (seq !== krLibraryLoadSeq) return;
+        const items = krLibraryParse(data);
+        if (!items.length) throw new Error("library empty");
+        krLibraryState = "ready";
+        krLibraryRegister(items);
+        krLibraryRender();
+        krLibraryApplyBannerText();
+        if (krLibraryPendingRestore && TRACKS[krLibraryPendingRestore]) {
+          const pending = krLibraryPendingRestore;
+          krLibraryPendingRestore = "";
+          restoreBgmSelection(pending);
+        }
+      })
+      .catch(() => {
+        if (seq !== krLibraryLoadSeq) return;
+        krLibraryState = "error";
+        krLibraryRender();
+        krLibraryApplyBannerText();
+      });
+  }
+
   // 배경 음악 요소는 loop=false(음악만 듣기는 끝나면 정지). 실시간 3막은 3막 완료 후 liveEpic 루프가 1막부터 자동 반복한다(⏹ 정지로 멈춤).
   bgmAudio.loop = false;
   bgmAudio.addEventListener("ended", () => {
@@ -6849,6 +7039,7 @@
       if (added) updateUI();
     }
     if (typeof p.bgm === "string" && TRACKS[p.bgm]) restoreBgmSelection(p.bgm);
+    else if (typeof p.bgm === "string" && p.bgm.indexOf(KR_LIBRARY_KEY_PREFIX) === 0) krLibraryRestorePending(p.bgm);
     if (p.completed === true && phase === "sketch") {
       revealCur = MAIN_REVEAL_FULL; revealTarget = MAIN_REVEAL_FULL; revealAnim = null;
       finalReveal = 1; finalAnim = null; lastPct = -1;
@@ -7188,6 +7379,7 @@
   applyPhaseClasses();
   updateBgmLabels();
   updateKeyboardMode();
+  krLibraryLoad();
   initAuth();
 })();
 </script>

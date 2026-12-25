@@ -1,0 +1,84 @@
+{
+  "name": "시편의 한글판 공통서재",
+  "version": 2,
+  "updated": "2026-12-25",
+  "tracks": [
+    {
+      "id": "p01-01",
+      "psalm": 1,
+      "title": "복받은 사람의 신앙생활",
+      "duration": "2:42",
+      "file": "../audio-kr-library/p01-01.mp3"
+    },
+    {
+      "id": "p23-03",
+      "psalm": 23,
+      "title": "시편 23편 · 여",
+      "duration": "3:00",
+      "file": "../audio-kr-library/p23-03.mp3"
+    },
+    {
+      "id": "p23-02",
+      "psalm": 23,
+      "title": "시편 23편 · 여호",
+      "duration": "3:17",
+      "file": "../audio-kr-library/p23-02.mp3"
+    },
+    {
+      "id": "p23-01",
+      "psalm": 23,
+      "title": "시편 23편 · 여호와",
+      "duration": "3:38",
+      "file": "../audio-kr-library/p23-01.mp3"
+    },
+    {
+      "id": "p23-06",
+      "psalm": 23,
+      "title": "시편 23편 · 여호와는",
+      "duration": "3:56",
+      "file": "../audio-kr-library/p23-06.mp3"
+    },
+    {
+      "id": "p23-05",
+      "psalm": 23,
+      "title": "시편 23편 · 여호와는 나",
+      "duration": "4:13",
+      "file": "../audio-kr-library/p23-05.mp3"
+    },
+    {
+      "id": "p23-04",
+      "psalm": 23,
+      "title": "시편 23편 · 여호와는 나의",
+      "duration": "4:14",
+      "file": "../audio-kr-library/p23-04.mp3"
+    },
+    {
+      "id": "p52-01",
+      "psalm": 52,
+      "title": "시편 52편 원곡",
+      "duration": "2:08",
+      "file": "../audio-kr-library/p52-01.mp3"
+    },
+    {
+      "id": "p52-02",
+      "psalm": 52,
+      "title": "시편 52편 리믹스 (클린)",
+      "duration": "3:49",
+      "file": "../audio-kr-library/p52-02.mp3"
+    },
+    {
+      "id": "p104-01",
+      "psalm": 104,
+      "title": "여호와는 광대하시다",
+      "duration": "3:38",
+      "file": "../audio-kr-library/p104-01.mp3"
+    },
+    {
+      "id": "p128-01",
+      "psalm": 128,
+      "title": "여호와는 나의 분깃을 지키시나이다",
+      "duration": "3:36",
+      "file": "../audio-kr-library/p128-01.mp3"
+    }
+  ]
+}

@@ -2326,6 +2326,69 @@
     .recite-mic-btn { padding: 7px 9px; font-size: 12px; }
   }
 
+
+  /* ═══════════════════════════════════════════════════════════════
+     🔁 1단계 빈칸 암송 상단 바 (현n 2026-12-26)
+     - "암송 N단계 · 빈칸 N개" 라벨(#reciteRound)은 숨긴다 (JS 호환 위해 DOM은 유지)
+     - [힌트] [말로 채우기] [확인] 버튼을 성구 위쪽 .recite-head 로 올린다
+     - 오른쪽 [처음부터] 는 그대로 두고, 좁은 화면에서는 자연스럽게 줄바꿈
+     ═══════════════════════════════════════════════════════════════ */
+  #reciteRound, .recite-round { display: none !important; }
+  .recite-head {
+    align-items: stretch;
+    gap: 5px 6px;
+    flex-wrap: wrap;
+  }
+  .recite-head .recite-actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 5px;
+  }
+  .recite-head .recite-head-btns {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .recite-head .recite-hint-btn {
+    padding: 8px 9px;
+    font-size: 12.5px;
+    border-radius: 11px;
+  }
+  .recite-head .recite-mic-btn {
+    padding: 8px 9px;
+    font-size: 12.5px;
+    border-radius: 11px;
+    gap: 3px;
+  }
+  .recite-head .recite-cta {
+    padding: 8px 10px;
+    font-size: 15px;
+    border-radius: 11px;
+    white-space: nowrap;
+  }
+  .recite-head .recite-reset {
+    font-size: 11.5px;
+    padding: 4px 8px;
+    align-self: center;
+  }
+  /* 가로 폰 (낮은 높이) — 컴팩트 유지 */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .recite-head { gap: 4px; margin-bottom: 3px; }
+    .recite-head .recite-hint-btn { padding: 5px 8px; font-size: 11.5px; border-radius: 9px; }
+    .recite-head .recite-mic-btn { padding: 5px 8px; font-size: 11.5px; border-radius: 9px; }
+    .recite-head .recite-cta { padding: 5px 9px; font-size: 12.5px; border-radius: 9px; }
+    .recite-head .recite-reset { font-size: 10.5px; padding: 3px 7px; }
+  }
+  /* 가상 키보드 열림 — 기존 슬림 규칙 유지 */
+  html.kbd-open .recite-head .recite-actions { gap: 5px; }
+  html.kbd-open .recite-head .recite-hint-btn { padding: 6px 9px; font-size: 12px; border-radius: 10px; }
+  html.kbd-open .recite-head .recite-cta { padding: 7px 10px; font-size: 14px; border-radius: 10px; }
+  html.kbd-open .recite-head .recite-reset { font-size: 11px; padding: 3px 8px; }
+  @media (orientation: landscape) {
+    html.kbd-open .recite-head .recite-hint-btn { padding: 4px 8px; font-size: 11.5px; border-radius: 8px; }
+    html.kbd-open .recite-head .recite-cta { padding: 4px 10px; font-size: 13.5px; border-radius: 8px; }
+  }
 </style>
 </head>
 <body class="auth-locked">
@@ -2369,6 +2432,7 @@
       <button class="voice-btn primary" id="voicePlayBtn" type="button">▶ 전부듣기</button>
       <button class="voice-btn" id="voiceStopBtn" type="button">⏹ 정지</button>
       <button class="voice-btn" id="voiceRerecord" type="button">↺ 다시 녹음</button>
+      <button class="voice-btn" id="voiceReviewBtn" type="button">↩ 다시 암송</button>
       <label class="voice-btn" for="musicFileInput">📁 파일 바꾸기</label>
       <button class="voice-btn export" id="exportVideoBtn" type="button">🎬 티저 MP4</button>
     </div>
@@ -2437,7 +2501,12 @@
 
     <div class="recite-panel" id="recitePanel">
       <div class="recite-head">
-        <div class="recite-round" id="reciteRound">암송 시작 · 전체 글씨</div>
+        <div class="recite-round" id="reciteRound" hidden>암송 시작 · 전체 글씨</div>
+        <div class="recite-actions" id="reciteActions">
+          <button class="recite-hint-btn" id="reciteHintBtn" type="button" aria-pressed="false">💡 힌트</button>
+          <button class="recite-mic-btn" id="reciteMicBtn" type="button" aria-pressed="false" hidden>🎤 말로 채우기</button>
+          <button class="recite-cta" id="reciteCta" type="button">첫 빈칸 도전하기 →</button>
+        </div>
         <div class="recite-head-btns">
           <button class="recite-reset kbd-pic-toggle" id="kbdPicToggle" type="button">🖼 그림 숨기기</button>
           <button class="recite-reset" id="reciteReset" type="button">↩ 처음부터</button>
@@ -2448,12 +2517,6 @@
       <div class="recite-bar"><div class="recite-bar-fill" id="reciteBarFill"></div></div>
       <div class="recite-sub" id="reciteSub">글씨가 전부 보여요. 소리 내어 읽은 뒤 아래 버튼을 눌러 주세요.</div>
       <div class="recite-feedback" id="reciteFeedback"></div>
-      <div class="recite-actions" id="reciteActions">
-        <button class="recite-hint-btn" id="reciteHintBtn" type="button" aria-pressed="false">💡 첫 글자 힌트</button>
-        <button class="recite-mic-btn" id="reciteMicBtn" type="button" aria-pressed="false" hidden>🎤 말로 채우기</button>
-        <button class="recite-cta" id="reciteCta" type="button">첫 빈칸 도전하기 →</button>
-      </div>
-
       <div class="audio-stage" id="audioStage">
         <div class="audio-title">🌿 마지막 암송을 한 번 녹음해 주세요</div>
         <div class="audio-desc">남은 한 조각은 마지막 암송을 녹음하거나<br/>오디오 파일을 올리면 칠해져요.</div>
@@ -3287,6 +3350,7 @@
   const musicOnlyBtn = document.getElementById("musicOnlyBtn");
   const voiceStopBtn = document.getElementById("voiceStopBtn");
   const voiceRerecord = document.getElementById("voiceRerecord");
+  const voiceReviewBtn = document.getElementById("voiceReviewBtn");
   const bgmTitleEl = document.getElementById("bgmTitle");
   const closeupGuide = document.getElementById("closeupGuide");
   const closeupProgressFill = document.getElementById("closeupProgressFill");
@@ -3583,7 +3647,7 @@
     hintOn = !!on;
     reciteHintBtn.classList.toggle("on", hintOn);
     reciteHintBtn.setAttribute("aria-pressed", hintOn ? "true" : "false");
-    reciteHintBtn.textContent = hintOn ? "💡 첫 글자 힌트 켜짐" : "💡 첫 글자 힌트";
+    reciteHintBtn.textContent = "💡 힌트";
     applyHintPlaceholders();
   }
 
@@ -3683,7 +3747,7 @@
     hintOn = false;
     reciteHintBtn.classList.remove("on");
     reciteHintBtn.setAttribute("aria-pressed", "false");
-    reciteHintBtn.textContent = "💡 첫 글자 힌트";
+    reciteHintBtn.textContent = "💡 힌트";
     if (reciteStep === 0) {
       reciteVerse.classList.remove("grid4");
       reciteVerse.innerHTML = VERSE_WORDS.map(w => `<span class="word">${w}</span>`).join(" ");
@@ -4152,6 +4216,63 @@
     stopAllAudio(true);
     beginRecording("rerecord", voiceRerecord);
   });
+
+  // 2단계(숨은 움직임 찾기·액자 감상)에서 1단계 빈칸 암송으로 되돌아가 다시 연습한다.
+  // 녹음(recAudioUrl·IndexedDB)과 서버 진행 기록(completed·spots)은 지우지 않고 화면 단계만 전환한다.
+  function reviewRecitation() {
+    if (phase !== "live") return;
+    if (recording) stopRecording();
+    stopAllAudio(true);
+    stopScriptureScroll();
+    if (modalEl.classList.contains("open")) closeSpotModal(true, true);
+    if (exportRunning) closeExportUI(true);
+    setSongEndedGuide(false);
+    completeBanner.classList.remove("open");
+    resetZoom();
+    hintSpot = null;
+    clearTimeout(stepAdvanceTimer); stepAdvanceTimer = null;
+    stepLocked = false;
+    closeupMode = false; closeupNext = null; closeupDone = false;
+    document.body.classList.remove("reveal-closeup");
+    clearKbdClasses();
+    voiceBar.classList.remove("show");
+    musicBar.classList.remove("open");
+    musicOpenBtn.style.display = "none";
+    stageWrap.classList.add("reciting");
+    paintOverlay.classList.add("hidden");
+    phase = "recite";
+    reciteStep = 1;
+    blankOrder = buildBlankOrder();
+    revealCur = 0; revealTarget = 0; revealAnim = null;
+    finalReveal = 0; finalAnim = null; lastPct = -1;
+    reciteBarFill.style.width = "0%";
+    recitePct.textContent = "그림 0% 물듦";
+    reciteActions.style.display = "";
+    reciteCta.style.display = "";
+    reciteSub.style.display = "";
+    reciteVerse.style.display = "";
+    reciteBar.style.display = "";
+    audioStage.classList.remove("show");
+    audioBtns.style.display = "";
+    audioFileInput.disabled = false;
+    audioFileInput.value = "";
+    recordBtn.disabled = false;
+    recordBtn.classList.remove("recording");
+    recordBtn.textContent = "🎙 녹음 시작";
+    audioStatus.textContent = "";
+    audioStatus.classList.remove("warn");
+    voiceStatus.classList.remove("warn");
+    voiceStatus.textContent = "";
+    renderRecitePanel();
+    applyPhaseClasses();
+    updateUI();
+    recitePanel.classList.remove("panel-in");
+    void recitePanel.offsetWidth;
+    recitePanel.classList.add("panel-in");
+    playChime([523.25, 659.25, 783.99, 1046.5]);
+    showToast("↩ 빈칸 암송으로 돌아왔어요. 다시 연습해 보세요!");
+  }
+  if (voiceReviewBtn) voiceReviewBtn.addEventListener("click", reviewRecitation);
 
   // 파일명 속 숫자(녹음_20261222_1548 등)를 삼성 갤럭시 브라우저가 날짜/전화번호로
   // 자동 인식해 어둡게 링크하지 못하도록, 표시용 문자열의 연속 숫자 사이에 zero-width space를 끼운다.

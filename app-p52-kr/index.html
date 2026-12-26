@@ -2631,11 +2631,11 @@
     <div class="install-title" id="installTitle">📲 앱으로 저장하는 방법</div>
     <ul class="install-list">
       <li><span class="install-badge">안드로이드 크롬</span><span>우상단 <b>⋮</b> → <b>설치 및 바로가기 만들기</b> → <b>설치</b>(앱) 또는 <b>바로가기 만들기</b>(홈 화면 아이콘)</span></li>
-      <li><span class="install-badge">이미 설치됨</span><span><b>앱이 이미 설치되어 있습니다</b> → 눌러서 앱 열기 (홈 화면·앱 목록의 <b>시편 52편 원곡</b>)</span></li>
+      <li><span class="install-badge">이미 설치됨</span><span><b>앱이 이미 설치되어 있습니다</b> → 눌러서 앱 열기 (홈 화면·앱 목록의 <b data-shortcut-name>시편 52편 원곡</b>)</span></li>
       <li><span class="install-badge">아이폰 사파리</span><span>하단 <b>공유</b> → <b>홈 화면에 추가</b></span></li>
       <li><span class="install-badge">카톡 · 인앱 브라우저</span><span><b>크롬</b> 또는 <b>사파리</b>로 열기</span></li>
     </ul>
-    <p class="install-note">💡 바로가기 이름은 <b>시편 52편 원곡</b> 그대로 두고 <b>추가</b>를 누르면 돼요. 홈 화면 아이콘 이름도 <b>시편 52편 원곡</b> 그대로예요.<br/>🎵 이 앱에는 곡이 여러 개 있어요. 원하면 다른 곡 이름으로 바꿔 추가 가능해요.</p>
+    <p class="install-note">💡 바로가기 이름은 <b data-shortcut-name>시편 52편 원곡</b> 그대로 두고 <b>추가</b>를 누르면 돼요. 홈 화면 아이콘 이름도 <b data-shortcut-name>시편 52편 원곡</b> 그대로예요.<br/>🎵 지금 고른 곡(<b data-shortcut-name>시편 52편 원곡</b>)으로 <b>바로가기 만들기</b>를 누르면 아이콘이 따로 저장돼요!<br/>🎵 이 앱에는 곡이 여러 개 있어요. 원하면 다른 곡 이름으로 바꿔 추가 가능해요.</p>
     <button class="install-close" id="installClose" type="button">닫기</button>
   </div>
 </div>
@@ -6519,7 +6519,120 @@
         krLibraryState = "error";
         krLibraryRender();
         krLibraryApplyBannerText();
+        if (urlTrackKey && !TRACKS[urlTrackKey]) {   // 서재를 못 불러오면 기본 곡 이름으로 되돌린다
+          krLibraryPendingRestore = "";
+          urlTrackKey = "";
+          currentTrackKey = DEFAULT_TRACK_KEY;
+          updateBgmLabels();
+          syncShortcutIdentity(DEFAULT_TRACK_KEY);
+        }
       });
+  }
+
+  // ── 🔖 (현N 2026-12-26) 다곡 앱: 지금 고른 곡을 바로가기(아이콘) 이름으로 자동 부여 ──
+  // 곡을 고를 때마다 document.title · apple-mobile-web-app-title · 동적 manifest(Blob URL)를
+  // 그 곡의 바로가기 이름으로 갱신하고, start_url에 ?track={곡key}를 넣어 그 곡으로 바로 열리게 한다.
+  // 기본 manifest.json은 정적 폴백으로 그대로 둔다(오프라인/제한 환경에서도 에러 0건).
+  const SHORTCUT_NAMES = {
+    "psalm52":     "시 52편 원곡",
+    "lib:p52-02":  "시 52편 리믹스",
+  };
+  const DEFAULT_SHORTCUT_NAME = "시편 52편 원곡";   // 정적 manifest.json 폴백과 같은 이름
+
+  const MANIFEST_LINK_EL = document.querySelector('link[rel="manifest"]');
+  let urlTrackKey = "";          // ?track= 으로 들어온 곡 키(기본 선택 곡으로 자동 적용)
+  let shortcutTrackKey = "";     // 지금 바로가기에 반영된 곡 키
+  let shortcutManifestUrl = "";  // 지금 동적 manifest Blob URL
+
+  function shortcutNameFor(key) {
+    if (key && SHORTCUT_NAMES[key]) return SHORTCUT_NAMES[key];
+    const info = key ? TRACKS[key] : null;
+    if (!info) return DEFAULT_SHORTCUT_NAME;
+    return String(info.name || "")
+      .replace(/^시편\s+/, "시 ")
+      .replace(/\s*·\s*/g, " ")
+      .replace(/\s*\(클린\)\s*$/, "")
+      .trim() || DEFAULT_SHORTCUT_NAME;
+  }
+  function buildShortcutManifest(name, key) {
+    let absScope = location.href;
+    try { absScope = new URL("./", location.href).href; } catch (e) {}
+    let startUrl = absScope + "?track=" + encodeURIComponent(key);
+    try { startUrl = new URL("?track=" + encodeURIComponent(key), absScope).href; } catch (e) {}
+    function absIcon(file) { try { return new URL(file, absScope).href; } catch (e) { return file; } }
+    return {
+      name: name,
+      short_name: name,
+      start_url: startUrl,
+      scope: absScope,
+      display: "standalone",
+      orientation: "any",
+      background_color: "#000000",
+      theme_color: "#1b1d19",
+      icons: [
+        { src: absIcon("icon-192.png"), sizes: "192x192", type: "image/png", purpose: "any" },
+        { src: absIcon("icon-512.png"), sizes: "512x512", type: "image/png", purpose: "any" }
+      ]
+    };
+  }
+  function syncShortcutIdentity(key) {
+    const k = (key && (TRACKS[key] || SHORTCUT_NAMES[key])) ? key : "";
+    if (!k) return;   // 곡이 아닌(내 파일 등) 상태에서는 직전 이름을 유지
+    const name = shortcutNameFor(k);
+    try { document.title = name; } catch (e) {}
+    try {
+      const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+      if (meta) meta.setAttribute("content", name);
+    } catch (e) {}
+    try {
+      document.querySelectorAll("[data-shortcut-name]").forEach((el) => { el.textContent = name; });
+    } catch (e) {}
+    if (shortcutTrackKey === k && shortcutManifestUrl) return;
+    try {
+      if (!MANIFEST_LINK_EL) return;
+      const json = JSON.stringify(buildShortcutManifest(name, k));
+      let url = "";
+      try { url = URL.createObjectURL(new Blob([json], { type: "application/manifest+json" })); } catch (e) { url = ""; }
+      if (!url) url = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(json);
+      const prev = shortcutManifestUrl;
+      MANIFEST_LINK_EL.setAttribute("href", url);
+      shortcutManifestUrl = url;
+      shortcutTrackKey = k;
+      if (prev && prev !== url) { try { URL.revokeObjectURL(prev); } catch (e) {} }
+    } catch (e) {}
+  }
+  function getUrlTrackRaw() {
+    try { return (new URLSearchParams(location.search).get("track") || "").trim(); } catch (e) { return ""; }
+  }
+  function resolveTrackKey(raw) {
+    if (!raw) return "";
+    if (TRACKS[raw]) return raw;
+    if (KR_LIBRARY_ALIAS[raw] && TRACKS[KR_LIBRARY_ALIAS[raw]]) return KR_LIBRARY_ALIAS[raw];
+    if (raw.indexOf(KR_LIBRARY_KEY_PREFIX) === 0) {
+      const id = raw.slice(KR_LIBRARY_KEY_PREFIX.length);
+      if (KR_LIBRARY_ALIAS[id] && TRACKS[KR_LIBRARY_ALIAS[id]]) return KR_LIBRARY_ALIAS[id];
+      return raw;
+    }
+    if (/^p\d+-\d+$/.test(raw)) {
+      if (KR_LIBRARY_ALIAS[raw] && TRACKS[KR_LIBRARY_ALIAS[raw]]) return KR_LIBRARY_ALIAS[raw];
+      return KR_LIBRARY_KEY_PREFIX + raw;
+    }
+    return "";
+  }
+  function isForeignLibraryKey(key) {
+    const m = /^lib:p(\d+)-/.exec(key || "");
+    return !!(m && Number(m[1]) !== OWN_PSALM);
+  }
+  function initUrlTrack() {
+    const key = resolveTrackKey(getUrlTrackRaw());
+    if (key && !isForeignLibraryKey(key)) {
+      urlTrackKey = key;
+      if (TRACKS[key] && !krLibraryKeyLocked(key)) restoreBgmSelection(key);
+      else krLibraryPendingRestore = key;   // 공통서재를 불러온 뒤 그 곡으로 자동 선택
+      syncShortcutIdentity(key);
+      return;
+    }
+    syncShortcutIdentity(currentTrackKey);
   }
 
   // 배경 음악 요소는 loop=false(음악만 듣기는 끝나면 정지). 실시간 3막은 3막 완료 후 liveEpic 루프가 1막부터 자동 반복한다(⏹ 정지로 멈춤).
@@ -6599,6 +6712,7 @@
     pendingChain = false;
     clearBgmFile();
     currentTrackKey = key;
+    syncShortcutIdentity(key);
     queueProgressPatch({ bgm: key });
     bgmLoadedSrc = info.file;
     bgmAudio.src = info.file;
@@ -7417,6 +7531,7 @@
     bgmAudio.volume = MUSIC_VOLUME;
     try { bgmAudio.load(); } catch (e) {}
     updateBgmLabels();
+    syncShortcutIdentity(key);
   }
 
   function applyServerProgress(progress) {
@@ -7430,8 +7545,10 @@
       });
       if (added) updateUI();
     }
-    if (typeof p.bgm === "string" && TRACKS[p.bgm]) restoreBgmSelection(p.bgm);
-    else if (typeof p.bgm === "string" && p.bgm.indexOf(KR_LIBRARY_KEY_PREFIX) === 0) krLibraryRestorePending(p.bgm);
+    if (!urlTrackKey) {   // 🔖 ?track= 바로가기로 들어온 곡이 있으면 그 곡을 유지한다
+      if (typeof p.bgm === "string" && TRACKS[p.bgm]) restoreBgmSelection(p.bgm);
+      else if (typeof p.bgm === "string" && p.bgm.indexOf(KR_LIBRARY_KEY_PREFIX) === 0) krLibraryRestorePending(p.bgm);
+    }
     if (p.completed === true && phase === "sketch") {
       revealCur = MAIN_REVEAL_FULL; revealTarget = MAIN_REVEAL_FULL; revealAnim = null;
       finalReveal = 1; finalAnim = null; lastPct = -1;
@@ -7699,6 +7816,7 @@
     paintOverlay.classList.remove("hidden");
     statusText.textContent = "버튼을 눌러 시편 52편 8–9절을 암송하며 수채화를 물들여 보세요!";
     currentTrackKey = DEFAULT_TRACK_KEY;
+    syncShortcutIdentity(DEFAULT_TRACK_KEY);
     clearBgmFile();
     bgmLoadedSrc = "";
     try { bgmAudio.pause(); bgmAudio.removeAttribute("src"); } catch (e) {}
@@ -8182,6 +8300,7 @@
   applyPhaseClasses();
   updateBgmLabels();
   updateKeyboardMode();
+  initUrlTrack();   // 🔖 ?track={곡key} 자동 선택 + 기본 곡 바로가기 이름 반영
   krLibraryLoad();
   initAuth();
 })();

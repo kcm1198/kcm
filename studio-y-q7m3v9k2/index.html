@@ -407,35 +407,31 @@
     overflow: hidden;
     z-index: 38;
     opacity: 0;
-    transition: opacity 0.35s ease;
+    transition: opacity 0.35s ease;   /* 갑작스러운 정지·리셋 때는 빠르게 정리 */
     background: linear-gradient(180deg, rgba(16,19,14,0.18) 0%, rgba(16,19,14,0.5) 55%, rgba(16,19,14,0.74) 100%);
   }
+  /* Fade In — 서서히 나타난다 (2.0s · cubic-bezier(0.22, 1, 0.36, 1)) */
   .scroll-overlay.active {
     opacity: 1;
+    transition: opacity var(--verse-fade-in, 2s) cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* Fade Out — 머묾이 끝나면 여운을 남기며 서서히 사라진다 (2.0s · cubic-bezier(0.45, 0, 0.55, 1)) */
+  .scroll-overlay.active.leaving {
+    opacity: 0;
+    transition: opacity var(--verse-fade-out, 2s) cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  /* 글자는 가운데에 고요히 머문다 — 떠오름·흐름·여운 이동은 스크립트(Web Animations)가 맡는다 */
   .scroll-track {
     position: absolute;
     left: 50%;
-    top: 100%;
+    top: 50%;
     width: min(90%, 640px);
-    transform: translate(-50%, 0);
+    transform: translate(-50%, -50%);
     padding: 0 4px;
     text-align: center;
     color: #fff8e4;
-    text-shadow: 0 2px 14px rgba(0,0,0,0.9), 0 0 22px rgba(245,216,135,0.45);
+    text-shadow: 0 2px 16px rgba(0,0,0,0.95), 0 0 26px rgba(245,216,135,0.5);
     will-change: transform;
-  }
-  .scroll-overlay.active .scroll-track {
-    animation: riseScripture var(--scroll-dur, 26s) linear forwards;
-  }
-  /* Starts right at the bottom edge of the overlay (top:100%) and rises
-     trackHeight + overlayHeight (+ margin) px — the first verse shows immediately,
-     even when the painting frame is short (portrait phone). */
-  @keyframes riseScripture {
-    0%   { transform: translate(-50%, 0); opacity: 0; }
-    4%   { opacity: 1; }
-    92%  { opacity: 1; }
-    100% { transform: translate(-50%, var(--scroll-travel, -900px)); opacity: 0; }
   }
   /* 4/4 complete celebration: Psalm 1:1–6 (KJV) floats up clearly above the whole screen */
   .scroll-overlay.celebrate {
@@ -1315,7 +1311,7 @@
     .stage-wrap { gap: 2px; padding-top: 2px; }
     .viewport {
       width: auto;
-      height: calc(100dvh - 140px);
+      height: calc(100dvh - 174px);
       max-width: 100vw;
       aspect-ratio: 16 / 9;
       border-radius: 6px;
@@ -1407,7 +1403,7 @@
     /* 가로 시작 화면: 그림을 세로 가용 높이에 맞춰 최대한 크게 + 시작 버튼은 하단 가장자리(그림 밖)로 */
     body.p-sketch .stage-wrap { padding: 2px 6px 2px; gap: 4px; }
     body.p-sketch .viewport {
-      height: calc(100dvh - 24px - 33px - 8px - 44px);
+      height: calc(100dvh - 24px - 33px - 8px - 61px);
       max-width: calc(100vw - 12px);
     }
     body.p-sketch .paint-overlay {
@@ -2629,6 +2625,78 @@
     .fx-chip.quick b { font-size: 11.5px; }
   }
 
+  /* ── 🖼 3막 / 실사 단계 줄 (컨트롤 패널 맨 위 · 가로·세로 한눈에) ── */
+  .studio-stage {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+  }
+  .studio-stage::-webkit-scrollbar { display: none; }
+  .stage-head { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .stage-label {
+    flex: 0 0 auto;
+    font-size: 11px;
+    font-weight: 800;
+    color: #f5d887;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .stage-state {
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(245, 216, 135, 0.4);
+    color: #f5d887;
+    white-space: nowrap;
+  }
+  .st-btn.stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .st-btn.stage.on {
+    background: linear-gradient(180deg, rgba(248, 220, 151, 0.42), rgba(206, 160, 74, 0.36));
+    border-color: #f5d887;
+    color: #fff6dd;
+    box-shadow: 0 0 10px rgba(245, 216, 135, 0.22) inset;
+  }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .studio-stage { margin-bottom: 3px; gap: 4px; }
+    .stage-label { font-size: 10px; }
+    .stage-state { font-size: 9.5px; padding: 0 6px; }
+    .st-btn.stage { padding: 2px 9px; font-size: 10.5px; }
+  }
+  @media (orientation: portrait) {
+    .studio-stage {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      margin: -10px -10px 7px;
+      padding: 9px 10px 7px;
+      background: linear-gradient(180deg, rgba(17,21,15,0.99) 76%, rgba(17,21,15,0));
+      flex-wrap: wrap;
+      overflow: visible;
+      row-gap: 6px;
+    }
+    .stage-head { flex: 1 1 100%; }
+    .stage-label { font-size: 12px; }
+    .stage-state { font-size: 10.5px; }
+    .st-btn.stage { flex: 1 1 0; min-height: 38px; padding: 6px 3px; font-size: 12.5px; border-radius: 12px; }
+  }
+
   /* 몰입(꽉 찬) 액자 화면에서는 스튜디오 패널 숨김 — HUD만 남는다 */
   body.immersive-full .studio-panel { display: none !important; }
   html.kbd-open .studio-panel { display: none !important; }
@@ -2765,6 +2833,14 @@
 
   <!-- 🎛 오프라인 스튜디오 컨트롤 패널 (가로: 컴팩트 2줄 / 세로: 카드형 3열 그리드) -->
   <div class="studio-panel" id="studioPanel" aria-label="오프라인 스튜디오 컨트롤">
+    <!-- 🖼 3막 / 실사 단계 버튼 (실시간 화면 + 전곡 MP4 모두에 적용) -->
+    <div class="studio-stage" id="studioStage" role="group" aria-label="🖼 3막 / 실사">
+      <div class="stage-head"><span class="stage-label" id="stageLabel">🖼 3막 / 실사</span><span class="stage-state" id="stageState">자동 3막</span></div>
+      <button class="st-btn stage on" id="stageAutoBtn" type="button" data-stage="auto" aria-pressed="true">🎬 3막 자동</button>
+      <button class="st-btn stage" id="stageSketchBtn" type="button" data-stage="sketch" aria-pressed="false">✏️ 스케치</button>
+      <button class="st-btn stage" id="stageWaterBtn" type="button" data-stage="watercolor" aria-pressed="false">🎨 수채화</button>
+      <button class="st-btn stage" id="stagePhotoBtn" type="button" data-stage="photo" aria-pressed="false">📷 실사</button>
+    </div>
     <div class="studio-grid" id="studioGrid">
       <button class="st-btn primary" id="studioExportBtn" type="button">🎬 전곡 MP4</button>
       <button class="st-btn" id="artPickBtn" type="button">🖼 그림 선택</button>
@@ -2911,55 +2987,103 @@
     ).join("");
   }
 
+  // ── 플로팅 성구 연출(민n): 서서히 나타남 → 충분히 머묾 → 부드럽게 사라짐 ──
+  //  · Fade In  2.0s  cubic-bezier(0.22, 1, 0.36, 1) — 아래에서 26px 떠오르며 서서히
+  //  · Hold     글자 수에 비례 12~24s — 한 화면에 다 들어오면 가운데에 머물고,
+  //             그림 프레임보다 길면 머무는 동안 위→아래로 아주 천천히 흘러 끝까지 읽힌다
+  //  · Fade Out 2.0s  cubic-bezier(0.45, 0, 0.55, 1) — 위로 22px 스르르 떠오르며
+  const VERSE_FADE_IN = 2.0;    // 초
+  const VERSE_FADE_OUT = 2.0;   // 초
+  const VERSE_RISE_PX = 26;     // 나타날 때 아래에서 떠오르는 거리(px)
+  const VERSE_LIFT_PX = 22;     // 사라질 때 위로 떠오르는 거리(px)
   let scrollTimer = null;
+  let scrollFadeTimer = null;
   let scrollDoneCb = null;
+  let scrollAnim = null;
+  function verseHoldSeconds(len) {
+    // 기본 8초 + 글자당 0.07초, 최소 12초 ~ 최대 24초
+    return Math.max(12, Math.min(24, Math.round((8 + len * 0.07) * 10) / 10));
+  }
+  function cancelVerseFloat() {
+    if (scrollAnim) { try { scrollAnim.cancel(); } catch (e) {} scrollAnim = null; }
+  }
   function triggerScriptureScroll(label, mainHtml, subText, opts) {
     opts = opts || {};
     scrollLabel.textContent = label;
     scrollMain.innerHTML = mainHtml;
     scrollSub.textContent = subText;
     clearTimeout(scrollTimer); scrollTimer = null;
+    clearTimeout(scrollFadeTimer); scrollFadeTimer = null;
     scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    cancelVerseFloat();
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.toggle("celebrate-scroll", !!opts.celebrate);
     if (opts.celebrate) scrollOverlay.classList.add("celebrate");
-    // force reflow so repeated taps restart the smooth bottom-to-top scroll
+    // force reflow so repeated taps restart the gentle fade-in from the beginning
     void scrollTrack.offsetWidth;
-    // 글자 높이 + 오버레이 높이만큼 올라가므로 첫 절이 바로 화면 아래 가장자리부터 보인다.
-    // (폰 세로처럼 그림 프레임이 짧아도 시작부터 8초 넘게 안 보이던 문제 해결)
+    // 글자가 그림 프레임(오버레이)보다 길면 머무는 동안 위→아래로 아주 천천히 흘러 다 읽히게 하고,
+    // 한 화면에 다 들어오면 가운데에 고요히 머문다.
     const trackH = scrollTrack.scrollHeight || scrollTrack.offsetHeight || 0;
-    const overH = scrollOverlay.clientHeight || 0;
-    const travel = Math.max(120, Math.round(trackH + overH + 48));
-    const speed = opts.celebrate ? 26 : 22;   // px/s
-    const dur = Math.min(opts.maxDur || (opts.celebrate ? 38 : 36), Math.max(12, travel / speed));
-    scrollTrack.style.setProperty("--scroll-travel", (-travel) + "px");
-    scrollTrack.style.setProperty("--scroll-dur", dur.toFixed(1) + "s");
+    const overH = scrollOverlay.clientHeight || scrollOverlay.offsetHeight || 0;
+    const overflow = Math.max(0, Math.round(trackH - (overH - 16)));
+    const restA = overflow / 2;     // 머묾 시작 — 글 첫 줄이 위 여백(8px)에 닿는 위치
+    const restB = -overflow / 2;    // 머묾 끝 — 글 마지막 줄이 아래 여백(8px)에 닿는 위치
+    const textLen = (scrollMain.textContent || "").replace(/\s+/g, " ").trim().length;
+    const fadeIn = VERSE_FADE_IN, fadeOut = VERSE_FADE_OUT;
+    let hold = verseHoldSeconds(textLen);
+    if (opts.maxDur && opts.maxDur > 0 && fadeIn + hold + fadeOut > opts.maxDur) {
+      hold = Math.max(4, opts.maxDur - fadeIn - fadeOut);   // 서사시 등 전체 길이 상한
+    }
+    const total = fadeIn + hold + fadeOut;
+    scrollOverlay.style.setProperty("--verse-fade-in", fadeIn.toFixed(2) + "s");
+    scrollOverlay.style.setProperty("--verse-fade-out", fadeOut.toFixed(2) + "s");
+    const reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!reduceMotion && typeof scrollTrack.animate === "function") {
+      scrollAnim = scrollTrack.animate([
+        { offset: 0, transform: "translate(-50%, calc(-50% + " + (restA + VERSE_RISE_PX).toFixed(1) + "px))", easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        { offset: fadeIn / total, transform: "translate(-50%, calc(-50% + " + restA.toFixed(1) + "px))", easing: "linear" },
+        { offset: (fadeIn + hold) / total, transform: "translate(-50%, calc(-50% + " + restB.toFixed(1) + "px))", easing: "cubic-bezier(0.45, 0, 0.55, 1)" },
+        { offset: 1, transform: "translate(-50%, calc(-50% + " + (restB - VERSE_LIFT_PX).toFixed(1) + "px))" }
+      ], { duration: Math.round(total * 1000), fill: "forwards" });
+    }
     void scrollTrack.offsetWidth;
     scrollOverlay.classList.add("active");
     if (typeof opts.onDone === "function") scrollDoneCb = opts.onDone;
+    // 머묾이 끝나면 서서히 사라지기 시작 (2.0s 페이드 아웃)
+    scrollFadeTimer = setTimeout(() => {
+      scrollFadeTimer = null;
+      scrollOverlay.classList.add("leaving");
+    }, Math.round((fadeIn + hold) * 1000));
     scrollTimer = setTimeout(() => {
       scrollTimer = null;
-      scrollOverlay.classList.remove("active", "celebrate");
+      cancelVerseFloat();
+      scrollOverlay.classList.remove("active", "leaving", "celebrate");
       document.body.classList.remove("celebrate-scroll");
       const cb = scrollDoneCb; scrollDoneCb = null;
       if (cb) cb();
-    }, Math.round(dur * 1000) + 650);
-    return dur;
+    }, Math.round(total * 1000) + 120);
+    return total;
   }
   // 축하 플로팅을 탭으로 건너뛰거나(→ 완성 카드) 흐름을 깔끔히 정리
   function finishScriptureScroll(runDone) {
     if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    if (scrollFadeTimer) { clearTimeout(scrollFadeTimer); scrollFadeTimer = null; }
+    cancelVerseFloat();
     const cb = scrollDoneCb; scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.remove("celebrate-scroll");
     if (runDone && cb) cb();
   }
   function stopScriptureScroll() {
     if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+    if (scrollFadeTimer) { clearTimeout(scrollFadeTimer); scrollFadeTimer = null; }
+    cancelVerseFloat();
     scrollDoneCb = null;
-    scrollOverlay.classList.remove("active", "celebrate");
+    scrollOverlay.classList.remove("active", "leaving", "celebrate");
     document.body.classList.remove("celebrate-scroll");
   }
+  // 검증용 훅: 플로팅 성구를 직접 띄워 타이밍을 확인할 수 있게 열어 둔다(화면 연출 전용)
+  try { window.__verseScroll = triggerScriptureScroll; } catch (e) {}
   scrollOverlay.addEventListener("click", (e) => {
     if (!scrollOverlay.classList.contains("celebrate")) return;
     e.stopPropagation();
@@ -3346,13 +3470,122 @@
   const LIVE_PHOTO_BLOOM_MS = 20000;
   let livePhotoStart = 0;        // enterLive 시각(performance.now) — 0이면 실사 전환 꺼짐
   let livePhotoDShown = 0;       // 이번 프레임에 그린 실사 번짐 정도(0..1)
+  let livePhotoDoneLock = false; // 🎬 3막 자동 해 시퀀스 완료 → 실사 유지
+
+  // ── 🖼 3막 / 실사 단계 모드 (실시간 화면 + 🎬 전곡 MP4 공용) ──
+  //   auto       : 3막 자동 — 연필 스케치 → 수채화 → 실사(3막) 순차 전환 (선택한 전환 효과 10종 적용)
+  //   sketch     : ✏️ 스케치 고정
+  //   watercolor : 🎨 수채화 고정
+  //   photo      : 📷 실사 고정
+  const LS_STAGE = "studio-y-stage-v1";
+  const STAGE_DEFS = [
+    { key: "auto", name: "3막 자동", badge: "자동 3막" },
+    { key: "sketch", name: "스케치", badge: "✏️ 스케치" },
+    { key: "watercolor", name: "수채화", badge: "🎨 수채화" },
+    { key: "photo", name: "실사", badge: "📷 실사" }
+  ];
+  let stageMode = "auto";
+  let liveAuto = null;           // 🎬 3막 자동 해 시퀀스 { start, kind, tm }
+  const LIVE_AUTO_SKETCH_MS = 2600;
+  function stageName(k) {
+    const d = STAGE_DEFS.find((s) => s.key === k);
+    return d ? d.name : "3막 자동";
+  }
+  function stageBadge(k) {
+    const d = STAGE_DEFS.find((s) => s.key === k);
+    return d ? d.badge : "자동 3막";
+  }
+  function liveAutoTimings(kind) {
+    return {
+      t1: LIVE_AUTO_SKETCH_MS,                       // 1막 스케치
+      d1: (kind === "bloom" ? 5000 : 2800),          // 1막 → 2막 수채화 전환
+      hold: 1400,                                    // 수채화 머무름
+      d2: (kind === "bloom" ? 8000 : 5000)           // 2막 → 3막 실사 전환
+    };
+  }
   function livePhotoProgress(now) {
-    if (phase !== "live" || !photoLoaded || !livePhotoStart) return 0;
+    if (phase !== "live" || !photoLoaded) return 0;
+    if (livePhotoDoneLock) return 1;
+    if (!livePhotoStart) return 0;
     const el = now - livePhotoStart - LIVE_PHOTO_HOLD_MS;
     if (el <= 0) return 0;
     // ② 햇살 유기적 번짐(기본)은 원작처럼 20초 동안, 나머지 전환 효과는 6초 동안
     const dur = (typeof transKind === "function" && transKind() === "bloom") ? LIVE_PHOTO_BLOOM_MS : 6000;
     return Math.min(1, el / dur);
+  }
+
+  // 실시간 화면의 한 프레임을 그린다 — 현재 단계(또는 3막 자동 진행)에 맞는 그림을 돌려준다(효과 17종의 모션 패치 원본)
+  function liveStageRender(now) {
+    if (phase !== "live") {
+      // 암송·채색 단계: 수채화를 바탕에 깔고 그 위에 스케치 마스크 연출(applySketchRevealOverlay)이 덮인다
+      if (bgLoaded) ctx.drawImage(bgImg, 0, 0, W, H);
+      return bgImg;
+    }
+    if (liveAuto) {
+      const a = Math.max(0, now - liveAuto.start);
+      const tm = liveAuto.tm;
+      const kind = liveAuto.kind;
+      if (a < tm.t1) {
+        if (sketchLoaded) ctx.drawImage(sketchImg, 0, 0, W, H);
+        else if (bgLoaded) ctx.drawImage(bgImg, 0, 0, W, H);
+        return sketchLoaded ? sketchImg : bgImg;
+      }
+      if (a < tm.t1 + tm.d1) {
+        const p = (a - tm.t1) / tm.d1;
+        drawLiveStageTransition(ctx, sketchLoaded ? sketchImg : bgImg, bgImg, p, kind);
+        return p < 0.5 ? (sketchLoaded ? sketchImg : bgImg) : bgImg;
+      }
+      if (a < tm.t1 + tm.d1 + tm.hold) {
+        if (bgLoaded) ctx.drawImage(bgImg, 0, 0, W, H);
+        return bgImg;
+      }
+      if (a < tm.t1 + tm.d1 + tm.hold + tm.d2) {
+        const p = (a - tm.t1 - tm.d1 - tm.hold) / tm.d2;
+        drawLivePhotoTransition(ctx, p, kind);
+        return p < 0.5 ? bgImg : photoImg;
+      }
+      // 3막 자동 완료 → 실사 유지
+      liveAuto = null;
+      livePhotoDoneLock = true;
+      if (photoLoaded) { ctx.drawImage(photoImg, 0, 0, W, H); return photoImg; }
+      if (bgLoaded) ctx.drawImage(bgImg, 0, 0, W, H);
+      return bgImg;
+    }
+    if (stageMode === "photo" && photoLoaded) { ctx.drawImage(photoImg, 0, 0, W, H); return photoImg; }
+    if (stageMode === "watercolor" && bgLoaded) { ctx.drawImage(bgImg, 0, 0, W, H); return bgImg; }
+    if (stageMode === "sketch" && sketchLoaded) { ctx.drawImage(sketchImg, 0, 0, W, H); return sketchImg; }
+    // auto(기본): 완성 수채화 → (여운 후) 실사가 햇살처럼 번진다
+    const livePhotoD = livePhotoProgress(now);
+    const livePhotoDone = livePhotoD >= 0.9995;
+    livePhotoDShown = livePhotoD;
+    if (bgLoaded) {
+      if (livePhotoDone && photoLoaded) ctx.drawImage(photoImg, 0, 0, W, H);
+      else if (livePhotoD > 0 && photoLoaded) drawLivePhotoTransition(ctx, livePhotoD, transKind());
+      else ctx.drawImage(bgImg, 0, 0, W, H);
+    }
+    return (livePhotoDone && photoLoaded) ? photoImg : bgImg;
+  }
+  function setStageMode(key, opts) {
+    if (!STAGE_DEFS.some((s) => s.key === key)) return;
+    opts = opts || {};
+    stageMode = key;
+    try { localStorage.setItem(LS_STAGE, key); } catch (e) {}
+    if (liveEpic) endLiveEpic();
+    if (phase !== "live") skipToLive(true);
+    liveAuto = null;
+    livePhotoDoneLock = false;
+    livePhotoStart = 0;
+    if (key === "auto") {
+      // 🎬 3막 자동 — 스케치부터 다시: 스케치 → (선택한 전환 효과) → 수채화 → 실사
+      liveAuto = { start: performance.now(), kind: transKind(), tm: liveAutoTimings(transKind()) };
+    }
+    updateStudioBadges();
+    if (!opts.silent) {
+      const msg = key === "auto"
+        ? ("🎬 3막 자동 — 스케치 → 수채화 → 실사 (전환: " + transName(transKind()) + ")")
+        : ("🖼 " + stageBadge(key) + " 고정 — 액자·MP4 모두 이 단계로");
+      showToast(msg, { wrap: true, ms: 2400 });
+    }
   }
 
   const sketchCanvas = document.createElement("canvas");
@@ -4657,7 +4890,7 @@
     return new Promise((resolve) => {
       const start = performance.now();
       const tick = () => {
-        if ((bgLoaded && sketchLoaded) || performance.now() - start > ms) resolve();
+        if ((bgLoaded && sketchLoaded && photoLoaded) || performance.now() - start > ms) resolve();
         else setTimeout(tick, 80);
       };
       tick();
@@ -4702,8 +4935,8 @@
   }
 
   // 앱 화면과 같은 스튜디오 효과(효과 17종 · 원작 모션·겨·물결) — 내보내기 캔버스에도 똑같이 그린다
-  function drawExportAmbient(c, t) {
-    drawStudioFx(c, studioFxTime(t), 1, bgLoaded ? bgImg : null);
+  function drawExportAmbient(c, t, src) {
+    drawStudioFx(c, studioFxTime(t), 1, src !== undefined ? src : (bgLoaded ? bgImg : null));
   }
 
   function roundRectPath(c, x, y, w, h, r) {
@@ -4829,7 +5062,34 @@
     c.restore();
   }
 
+  // 🎬 전곡 MP4 = 음악 전체 길이에 비례한 3막 타임라인 (full3)
+  //   0 ~ 20%  : 1막 — 연필 스케치가 화선지에 새겨진다
+  //   20 ~ 55% : 2막 — 선택한 전환 효과로 스케치 → 수채화
+  //   55 ~ 100%: 3막 — 선택한 전환 효과로 수채화 → 실사 + 플로팅 성구
+  // (고정 모드 ✏️/🎨/📷 는 전 구간 해당 단계 그대로)
+  const EXPORT_ACT1_RATIO = 0.20;
+  const EXPORT_ACT2_RATIO = 0.55;
+  function computeExportStageTimeline(totalDur, mode) {
+    const D = Math.max(0.6, totalDur);
+    const kind = transKind();
+    const act1End = D * EXPORT_ACT1_RATIO;
+    const act2End = D * EXPORT_ACT2_RATIO;
+    // 전환 창 길이 — 음악 길이에 비례 (짧은 곡은 1.2s 안팎, 긴 곡은 최대 20s/12s)
+    const tr1Dur = Math.max(1.0, Math.min((act2End - act1End) * 0.28, 12));
+    const tr2Dur = kind === "bloom"
+      ? Math.max(1.3, Math.min(D * 0.14, EPIC_PHOTO_BLOOM))
+      : Math.max(1.2, Math.min(D * 0.14, 8));
+    return { stageMode: mode || "auto", kind, act1End, act2End, tr1Dur, tr2Dur };
+  }
   function exportActAt(t, tl) {
+    if (tl && tl.full3) {
+      if (tl.stageMode === "sketch") return 1;
+      if (tl.stageMode === "watercolor") return 2;
+      if (tl.stageMode === "photo") return 3;
+      if (t < tl.act1End) return 1;
+      if (t < tl.act2End) return 2;
+      return 3;
+    }
     if (t < tl.tVoice) return 1;
     if (tl.tRest > 0 && t >= tl.tStory) return 3;
     return 2;
@@ -4860,13 +5120,13 @@
     drawPhotoBloomGlow(c, d);
   }
   function exportActLabel(act) {
-    return act === 1 ? "1막 스케치" : act === 2 ? "2막 채색" : "3막 감상";
+    return act === 1 ? "1막 스케치" : act === 2 ? "2막 수채화" : "3막 실사";
   }
 
   // ── 화면 위 글자: 1막(밝은 화선지)은 잉크빛 글씨, 2·3막(수채화)은 크림빛 글씨 ──
   function drawExportText(c, t, tl, meta) {
     const totalDur = tl.totalDur;
-    const tVoice = tl.tVoice, tStory = tl.tStory;
+    const tVoice = tl.full3 ? tl.act1End : tl.tVoice, tStory = tl.tStory;
 
     // 1) 1막 타이틀 (0.45초 ~ tVoice 초반) — 밝은 화선지 위라 잉크빛 글씨
     const titleEnd = Math.min(Math.max(tVoice * 0.30, 2.2), 4.4);
@@ -4992,7 +5252,234 @@
     }
   }
 
+  function exportEaseOutCubic(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - x, 3); }
+  function exportEaseInOutCubic(x) { x = Math.max(0, Math.min(1, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+
+  // 🎬 MP4 내보내기: 수채화(배경) → 실사(photo) 전환 — 선택한 전환 효과 10종 그대로 적용 (켄번즈 크롭 유지)
+  function drawExportPhotoTransition(c, sx, sy, sw, sh, p, kind) {
+    if (!photoLoaded || !bgLoaded) return;
+    if (kind === "bloom") { drawExportPhotoBloom(c, p, sx, sy, sw, sh); return; }
+    ensureTransitionCanvases();
+    trBc.setTransform(1, 0, 0, 1, 0, 0); trBc.globalAlpha = 1; trBc.globalCompositeOperation = "source-over";
+    trBc.clearRect(0, 0, W, H); trBc.imageSmoothingEnabled = true; trBc.imageSmoothingQuality = "high";
+    trBc.drawImage(photoImg, sx, sy, sw, sh, 0, 0, W, H);
+    trAc.setTransform(1, 0, 0, 1, 0, 0); trAc.globalAlpha = 1; trAc.globalCompositeOperation = "source-over";
+    trAc.clearRect(0, 0, W, H); trAc.imageSmoothingEnabled = true;
+    trAc.drawImage(bgImg, sx, sy, sw, sh, 0, 0, W, H);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    if (kind === "zoom") {
+      const sc = 1.12 - 0.12 * p;
+      c.drawImage(trB, (W - W * sc) / 2, (H - H * sc) / 2, W * sc, H * sc);
+    } else {
+      c.drawImage(trB, 0, 0, W, H);
+    }
+    c.restore();
+    overlayOld(c, trA, p, kind);
+  }
+
+  // ── 🎬 MP4 캔버스 플로팅 성구 (민n 스펙: Fade In 2.0s → Hold 12~24s → Fade Out 2.0s) ──
+  //   화면의 .scroll-overlay 와 같은 글자·배경·움직임을 1280×720 프레임에 그대로 그린다.
+  function exportVerseWindow(tl) {
+    const mode = tl.stageMode || "auto";
+    const e = tl.totalDur - EXPORT_END_FADE;
+    if (mode === "photo") {
+      const s = Math.max(0.5, tl.totalDur * 0.06);
+      return (e - s >= 0.45) ? { start: s, end: e } : null;
+    }
+    if (mode !== "auto") return null;
+    const s = tl.act2End + tl.tr2Dur + Math.max(0.12, tl.tr2Dur * 0.08);
+    return (e - s >= 0.45) ? { start: s, end: e } : null;
+  }
+  function exportWrapText(c, text, maxW) {
+    const out = [];
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    let line = "";
+    for (let i = 0; i < words.length; i++) {
+      const cand = line ? (line + " " + words[i]) : words[i];
+      if (c.measureText(cand).width <= maxW || !line) line = cand;
+      else { out.push(line); line = words[i]; }
+    }
+    if (line) out.push(line);
+    return out;
+  }
+  function drawExportFloatingScripture(c, t, tl, meta) {
+    const w = exportVerseWindow(tl);
+    if (!w || t <= w.start || t >= w.end) return;
+    const verses = (meta && meta.verses && meta.verses.length) ? meta.verses : (CURRENT_VERSES || []);
+    if (!verses.length) return;
+    const avail = w.end - w.start;
+    // 민n 스펙: Fade In 2.0s → Hold 12~24s(글자 수 비례) → Fade Out 2.0s
+    //  · 남은 3막 시간이 충분하면 스펙 그대로 한 번 떠올랐다가 사라진 뒤 실사가 이어진다.
+    //  · 짧은 곡은 남은 시간에 맞춰 비례해서 압축
+    let textLen = 0;
+    for (let i = 0; i < verses.length; i++) textLen += String(verses[i][1] || "").length + 1;
+    const fullTotal = VERSE_FADE_IN + verseHoldSeconds(textLen) + VERSE_FADE_OUT;
+    const total = Math.min(avail, fullTotal);
+    const fadeIn = Math.min(VERSE_FADE_IN, total * 0.30);
+    const fadeOut = Math.min(VERSE_FADE_OUT, total * 0.30);
+    const hold = Math.max(0, total - fadeIn - fadeOut);
+    const lt = t - w.start;
+    if (lt > fadeIn + hold + fadeOut) return;
+    let alpha = 1;
+    if (lt < fadeIn) alpha = exportEaseOutCubic(lt / Math.max(0.001, fadeIn));
+    else if (lt > fadeIn + hold) alpha = 1 - exportEaseInOutCubic(Math.min(1, (lt - fadeIn - hold) / Math.max(0.001, fadeOut)));
+    if (alpha <= 0.004) return;
+
+    const FW = Math.min(1000, EXPORT_W - 180);
+    const bx = (EXPORT_W - FW) / 2;
+    const verseFont = `700 27px ${EXPORT_SERIF}`;
+    const numFont = `900 27px ${EXPORT_SERIF}`;
+    const labelFont = `800 21px ${EXPORT_SANS}`;
+    const subFont = `700 18px ${EXPORT_SANS}`;
+    const lineH = 41, verseGap = 8, numW = 42;
+    const labelText = (meta && meta.scrollLabel) || (art && art.scrollLabel) || "✨ 시편 1편 · 개역한글";
+    const subText = (meta && meta.scrollSub) || (art && art.scrollSub) || "시편 1편 1~6절 (개역한글)";
+    const labelH = 30, labelGap = 14, subH = 26, subGap = 14;
+
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.font = verseFont;
+    c.textAlign = "left";
+    const blocks = verses.map((v) => ({ n: v[0], lines: exportWrapText(c, v[1], FW - numW) }));
+    let bodyH = 0;
+    for (let i = 0; i < blocks.length; i++) bodyH += blocks[i].lines.length * lineH + verseGap;
+    bodyH -= verseGap;
+    const blockH = labelH + labelGap + bodyH + subGap + subH;
+    const overflow = Math.max(0, blockH - (EXPORT_H - 28));
+    const restA = overflow / 2, restB = -overflow / 2;   // 글자가 화면보다 길면 머무는 동안 천천히 흐른다
+    let yoff;
+    if (lt < fadeIn) yoff = restA + (1 - exportEaseOutCubic(lt / Math.max(0.001, fadeIn))) * 36;
+    else if (lt <= fadeIn + hold) yoff = restA + (restB - restA) * ((lt - fadeIn) / Math.max(0.001, hold));
+    else yoff = restB - 30 * Math.min(1, (lt - fadeIn - hold) / Math.max(0.001, fadeOut));
+    const top = EXPORT_H / 2 - blockH / 2 + yoff;
+
+    c.globalAlpha = alpha;
+    // 화면의 .scroll-overlay 와 같은 어두운 스크림 (아래로 갈수록 깊게 — 글자 가독성)
+    const sg = c.createLinearGradient(0, 0, 0, EXPORT_H);
+    sg.addColorStop(0, "rgba(16,19,14,0.20)");
+    sg.addColorStop(0.55, "rgba(16,19,14,0.52)");
+    sg.addColorStop(1, "rgba(16,19,14,0.78)");
+    c.fillStyle = sg;
+    c.fillRect(0, 0, EXPORT_W, EXPORT_H);
+
+    c.shadowColor = "rgba(0,0,0,0.95)";
+    c.shadowBlur = 14;
+    c.shadowOffsetY = 2;
+    c.textBaseline = "middle";
+    // 라벨
+    c.font = labelFont; c.fillStyle = "#f5d887"; c.textAlign = "center";
+    c.fillText(labelText, EXPORT_W / 2, top + labelH / 2);
+    // 절 번호 + 본문 (어절 단위 줄바꿈 · 절 번호는 금색)
+    let y = top + labelH + labelGap;
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      for (let j = 0; j < b.lines.length; j++) {
+        const cy = y + lineH / 2;
+        if (j === 0 && b.n !== "" && b.n != null) {
+          c.textAlign = "left"; c.font = numFont; c.fillStyle = "#f5d887";
+          c.fillText(String(b.n), bx, cy);
+        }
+        c.textAlign = "left"; c.font = verseFont; c.fillStyle = "#fff8e4";
+        c.fillText(b.lines[j], bx + numW, cy);
+        y += lineH;
+      }
+      y += verseGap;
+    }
+    // 아래 출처
+    c.font = subFont; c.fillStyle = "#f3e6c2"; c.textAlign = "center";
+    c.fillText(subText, EXPORT_W / 2, top + labelH + labelGap + bodyH + subGap + subH / 2);
+    c.restore();
+  }
+
+  // 🎬 전곡 MP4 3막 프레임 (음악 길이에 비례: 스케치 0~20% → 수채화 20~55% → 실사 55~100%)
+  function drawExportFrameFull3(c, t, tl, meta) {
+    const totalDur = Math.max(0.001, tl.totalDur);
+    const kind = tl.kind || transKind();
+    const mode = tl.stageMode || "auto";
+    c.save();
+    // 켄번즈: 아주 천천히 다가가며 숨쉬듯 미세하게 흔들린다
+    const p = Math.max(0, Math.min(1, t / totalDur));
+    const zoom = 1.02 + 0.05 * p + 0.004 * Math.sin(t * 0.52);
+    const sw = EXPORT_W / zoom, sh = EXPORT_H / zoom;
+    const panX = Math.sin(t * 0.19) * EXPORT_W * 0.007 * p;
+    const panY = Math.cos(t * 0.15) * EXPORT_H * 0.007 * p;
+    const sx = Math.max(0, Math.min(EXPORT_W - sw, (EXPORT_W - sw) / 2 + panX));
+    const sy = Math.max(0, Math.min(EXPORT_H - sh, (EXPORT_H - sh) / 2 + panY));
+    c.imageSmoothingEnabled = true;
+    const paper = buildExportPaper();
+    const sketchLayer = sketchLoaded ? buildExportSketchLayer() : null;
+
+    let ambAlpha = 0;
+    let ambSrc = bgImg;
+
+    if (mode === "sketch") {
+      // ✏️ 스케치 고정 — 전 구간 화선지 위 연필 스케치
+      c.drawImage(paper, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      if (sketchLayer) drawExportSketchOnPaper(c, sketchLayer, sx, sy, sw, sh, 1);
+      ambAlpha = 1; ambSrc = sketchImg;
+    } else if (mode === "watercolor") {
+      // 🎨 수채화 고정
+      if (bgLoaded) c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      ambAlpha = 1; ambSrc = bgImg;
+    } else if (mode === "photo") {
+      // 📷 실사 고정
+      if (photoLoaded) c.drawImage(photoImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      else if (bgLoaded) c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      ambAlpha = 1; ambSrc = photoLoaded ? photoImg : bgImg;
+    } else if (t < tl.act1End) {
+      // ── 1막 [0 ~ 20%]: 화선지 → 연필 스케치가 마스크로 새겨지고, 다 새겨지면 잠시 머문다 ──
+      c.drawImage(paper, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      const revealDur = Math.max(0.35, tl.act1End * 0.72);
+      const pv = Math.max(0, Math.min(1, t / revealDur));
+      const m1 = 0.5 - 0.5 * Math.cos(Math.PI * pv);
+      if (sketchLayer) drawExportSketchOnPaper(c, sketchLayer, sx, sy, sw, sh, m1);
+      ambAlpha = 0; ambSrc = sketchImg;
+    } else if (t < tl.act2End) {
+      // ── 2막 [20 ~ 55%]: 선택한 전환 효과로 스케치 → 수채화, 이후 수채화 유지(효과 17종 포함) ──
+      const p2 = Math.max(0, Math.min(1, (t - tl.act1End) / Math.max(0.01, tl.tr1Dur)));
+      if (p2 < 0.9995) {
+        drawExportTransition(c, sketchLayer, sx, sy, sw, sh, p2, kind);
+      } else if (bgLoaded) {
+        c.imageSmoothingEnabled = true;
+        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      }
+      ambAlpha = exportSmooth(0.25, 0.95, p2);
+      ambSrc = bgImg;
+    } else {
+      // ── 3막 [55 ~ 100%]: 선택한 전환 효과로 수채화 → 실사, 이후 실사 유지 + 플로팅 성구 ──
+      const p3 = Math.max(0, Math.min(1, (t - tl.act2End) / Math.max(0.01, tl.tr2Dur)));
+      if (p3 < 0.9995) {
+        drawExportPhotoTransition(c, sx, sy, sw, sh, p3, kind);
+      } else if (photoLoaded) {
+        c.imageSmoothingEnabled = true;
+        c.drawImage(photoImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      } else if (bgLoaded) {
+        c.drawImage(bgImg, sx, sy, sw, sh, 0, 0, EXPORT_W, EXPORT_H);
+      }
+      ambAlpha = 1;
+      ambSrc = (p3 > 0.5 && photoLoaded) ? photoImg : bgImg;
+    }
+    c.restore();
+
+    if (ambAlpha > 0.01) {
+      c.save();
+      c.globalAlpha = ambAlpha;
+      drawExportAmbient(c, t, ambSrc);
+      c.restore();
+    }
+
+    c.save();
+    drawExportText(c, t, tl, meta);
+    c.restore();
+
+    // 플로팅 성구는 글자 연출 중 맨 위에 (3막 실사 위 · 고정 📷 실사 모드에도)
+    drawExportFloatingScripture(c, t, tl, meta);
+  }
+
   function drawExportFrame(c, t, tl, meta) {
+    if (tl && tl.full3) { drawExportFrameFull3(c, t, tl, meta); return; }
     const storyDur = Math.max(0.001, tl.tStory);
     c.save();
     // 켄번즈: 1·2막(본편) 동안 아주 천천히 다가가고, 3막(감상 여백)은 완성 그림을 숨 쉬듯 미세하게만 유지
@@ -5142,11 +5629,16 @@
       for (let i = 0; i < mix.length; i++) mix[i] *= g;
     }
     for (let i = 0; i < mix.length; i++) { if (mix[i] > 0.999) mix[i] = 0.999; else if (mix[i] < -0.999) mix[i] = -0.999; }
+    // 🎬 전곡 MP4 는 음악 전체 길이에 비례한 3막(스케치 0~20% → 수채화 20~55% → 실사 55~100%) 타임라인으로 그린다.
+    // (📷 실사·🎨 수채화·✏️ 스케치 고정 모드를 골랐으면 그 단계로 고정 녹화)
+    const tf = computeExportStageTimeline(totalDur, stageMode);
     return {
       mix, sampleRate: EXPORT_SR,
       voiceDur: tVoice, bgmDur: tBgm,
       tVoice, tBgm, tStory, tRest, totalDur,
-      hasBgm: hasBgm, hasVoice: !!voiceBuf
+      hasBgm: hasBgm, hasVoice: !!voiceBuf,
+      full3: true, stageMode: tf.stageMode, kind: tf.kind,
+      act1End: tf.act1End, act2End: tf.act2End, tr1Dur: tf.tr1Dur, tr2Dur: tf.tr2Dur
     };
   }
 
@@ -5296,7 +5788,8 @@
         voiceSec: audio.tVoice,
         bgmSec: audio.tBgm,
         storySec: audio.tStory,
-        restSec: audio.tRest
+        restSec: audio.tRest,
+        stageMode: audio.stageMode
       };
     } catch (err) {
       cleanup();
@@ -5406,7 +5899,8 @@
       voiceSec: audio.tVoice,
       bgmSec: audio.tBgm,
       storySec: audio.tStory,
-      restSec: audio.tRest
+      restSec: audio.tRest,
+      stageMode: audio.stageMode
     };
   }
 
@@ -5449,7 +5943,8 @@
     const sizeText = mb >= 1 ? mb.toFixed(1) + "MB" : Math.max(1, Math.round(result.blob.size / 1024)) + "KB";
     const durText = fmtDur(result.durationSec) || (result.durationSec.toFixed(1) + "초");
     const fmtShort = result.ext === "mp4" ? "MP4" : result.formatLabel;
-    setExportBox(true, `✅ 전곡 저장 완료 · ${result.fileName} · ${sizeText} · ${durText}${result.bgmSec ? " (2막 " + fmtDur(result.bgmSec) + " 전곡)" : ""} · ${fmtShort}`, 100, false);
+    const stageTag = result.stageMode && result.stageMode !== "auto" ? ("고정 " + stageBadge(result.stageMode)) : "3막 스케치→수채화→실사";
+    setExportBox(true, `✅ 전곡 저장 완료 · ${result.fileName} · ${sizeText} · ${durText} · ${stageTag} · ${fmtShort}`, 100, false);
     try { exportResave.click(); } catch (e) {}
     voiceStatus.classList.remove("warn");
     voiceStatus.textContent = `🎬 전곡 영상 저장 완료(${sizeText} · ${durText} · ${result.formatLabel}). 안 되면 [⬇ 다시 저장]을 눌러 주세요.`;
@@ -5460,6 +5955,9 @@
       bgmLabel: bgmLabel || "",
       kicker: (art && art.exportKicker) || "",
       verseLines: (art && art.verseLines) || null,
+      verses: (art && art.verses) || CURRENT_VERSES || null,
+      scrollLabel: (art && art.scrollLabel) || "",
+      scrollSub: (art && art.scrollSub) || "",
       footer: (art && art.exportFooter) || "",
       psalm: art ? art.psalm : 1
     };
@@ -6018,22 +6516,10 @@
     const ang = t * Math.PI * 2; // exact mist speed!
 
     ctx.clearRect(0, 0, W, H);
-    // 완성(live) 상태의 3막: 수채화 완성 여운 뒤 유기적 햇살 번짐으로 실사가 깨어난다
-    const livePhotoD = livePhotoProgress(now);
-    const livePhotoDone = livePhotoD >= 0.9995;
-    livePhotoDShown = livePhotoD;
+    // 🖼 3막 / 실사 단계에 맞는 그림 한 프레임 — auto 는 수채화 완성 여운 뒤 실사가 번지고,
+    // 🎬 3막 자동 해 시퀀스는 스케치 → 수채화 → 실사를 차례로, ✏️ 스케치 / 🎨 수채화 / 📷 실사 고정 모드는 그 단계를 그대로 보여 준다.
     // 실사가 다 깨어난 뒤에는 숨은 움직임 패치(가지·손·사과·낚시대·물결)도 실사에서 샘플한다
-    const liveArtSrc = livePhotoDone ? photoImg : bgImg;
-    if (bgLoaded) {
-      if (livePhotoDone) {
-        ctx.drawImage(photoImg, 0, 0, W, H);
-      } else if (livePhotoD > 0) {
-        drawLivePhotoTransition(ctx, livePhotoD, transKind());
-      } else {
-        ctx.drawImage(bgImg, 0, 0, W, H);
-      }
-
-    }
+    const liveArtSrc = liveStageRender(now);
 
     // 6~9. 스튜디오 효과 17종 + 원작 모션·겨·물결 — 실시간 캔버스 화면
     drawStudioFx(ctx, studioFxTime(sec), 1, liveArtSrc);
@@ -6802,6 +7288,8 @@
     if (phase === "live") return;
     phase = "live";
     livePhotoStart = performance.now();   // 수채화 완성 여운 뒤 3막 실사가 햇살처럼 번지기 시작
+    livePhotoDoneLock = false;
+    liveAuto = null;
     finalReveal = 1;
     finalAnim = null;
     stageWrap.classList.remove("reciting");
@@ -6901,6 +7389,8 @@
     stopScriptureScroll();
     setSongEndedGuide(false);
     livePhotoStart = 0;
+    livePhotoDoneLock = false;
+    liveAuto = null;
     bgmAudio.pause();
     musicBar.classList.remove("open");
     musicOpenBtn.style.display = "none";
@@ -8610,6 +9100,15 @@
     c.restore();
     overlayOld(c, oldCv, p, kind);
   }
+  // 실시간 3막: 두 그림 사이를 선택한 전환 효과로 잇는다 (스케치→수채화 등)
+  function drawLiveStageTransition(c, oldImg, newImg, d, kind) {
+    if (!oldImg || !newImg) return;
+    ensureTransitionCanvases();
+    trBc.setTransform(1, 0, 0, 1, 0, 0); trBc.globalAlpha = 1; trBc.globalCompositeOperation = "source-over";
+    trBc.clearRect(0, 0, W, H); trBc.imageSmoothingEnabled = true;
+    trBc.drawImage(newImg, 0, 0, W, H);
+    drawOldOverNew(c, oldImg, trB, d, kind);
+  }
   // 실시간 3막: 수채화 → 실사 전환 (선택한 전환 효과 적용)
   function drawLivePhotoTransition(c, d, kind) {
     if (kind === "bloom") {
@@ -8617,11 +9116,7 @@
       drawPhotoBloomOver(c, d);
       return;
     }
-    ensureTransitionCanvases();
-    trBc.setTransform(1, 0, 0, 1, 0, 0); trBc.globalAlpha = 1; trBc.globalCompositeOperation = "source-over";
-    trBc.clearRect(0, 0, W, H); trBc.imageSmoothingEnabled = true;
-    trBc.drawImage(photoImg, 0, 0, W, H);
-    drawOldOverNew(c, bgImg, trB, d, kind);
+    drawLiveStageTransition(c, bgImg, photoImg, d, kind);
   }
   // 전곡 MP4 내보내기: 화선지+연필 스케치 → 수채화 (선택한 전환 효과 적용, 켄번즈 크롭 유지)
   function drawExportTransition(c, sketchLayer, sx, sy, sw, sh, p, kind) {
@@ -9031,6 +9526,15 @@
     set("transBadge", transShort(transKind()));
     renderStudioQuick();
     set("playSettingsBadge", playSummary());
+    // 🖼 3막 / 실사 단계 버튼 활성 표시
+    const stBtns = document.querySelectorAll("#studioStage [data-stage]");
+    for (let i = 0; i < stBtns.length; i++) {
+      const k = stBtns[i].getAttribute("data-stage");
+      const on = k === stageMode;
+      stBtns[i].classList.toggle("on", on);
+      stBtns[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    set("stageState", stageBadge(stageMode));
     const bb = document.getElementById("burstBtn");
     if (bb) { bb.classList.toggle("on", fxBurst); bb.setAttribute("aria-pressed", fxBurst ? "true" : "false"); }
     const sb = document.getElementById("burstSoundBtn");
@@ -9201,6 +9705,12 @@
     on("fxAllOnBtn", "click", () => setAllFx(true));
     on("fxAllOffBtn", "click", () => setAllFx(false));
     on("studioExportBtn", "click", () => runExportClick());
+    const stageRow = document.getElementById("studioStage");
+    if (stageRow) stageRow.addEventListener("click", (e) => {
+      const el = e.target.closest ? e.target.closest("[data-stage]") : null;
+      if (!el) return;
+      setStageMode(el.getAttribute("data-stage"));
+    });
     on("stSheetX", "click", closeStSheet);
     const quick = document.getElementById("studioQuick");
     if (quick) quick.addEventListener("click", (e) => {
@@ -9245,6 +9755,9 @@
     }
     let savedArt = "";
     try { savedArt = localStorage.getItem(LS_ART) || ""; } catch (e) {}
+    let savedStage = "";
+    try { savedStage = localStorage.getItem(LS_STAGE) || ""; } catch (e) {}
+    if (STAGE_DEFS.some((s) => s.key === savedStage)) stageMode = savedStage;
     (STUDIO.order || []).forEach((id) => ensureFxSpots(id));
     ensureFxSpots("1");
     bindStudioEvents();
@@ -9264,6 +9777,7 @@
         bgmAudioPaused: bgmAudio.paused, bgmAudioDur: bgmAudio.duration, bgmSrc: bgmAudio.currentSrc || bgmAudio.src,
         fx17: Object.assign({}, fx17), chaff: fxChaff, wave: fxWave, spotsFx: ensureFxSpots(curArtId),
         transition: transKind(), burst: fxBurst, burstSound: fxBurstSound, speed: fxSpeed, tOffset: fxTOffset,
+        stageMode: stageMode, liveAuto: !!liveAuto, livePhotoDoneLock: livePhotoDoneLock,
         petals: petalBursts.length,
         settings: Object.assign({}, playSettings),
         hud: (document.getElementById("playHud") || {}).textContent || "",
@@ -9280,6 +9794,11 @@
       };
     },
     estimate: estimateFullExportDuration,
+    exportTimeline: function (totalDur) {
+      const D = Math.max(0.6, Number(totalDur) || 12);
+      const tf = computeExportStageTimeline(D, stageMode);
+      return Object.assign({ totalDur: D, tVoice: 0, tBgm: D, tStory: D, tRest: 0, full3: true, hasBgm: true, hasVoice: false }, tf);
+    },
     drawExportFrameAt: function (t, tl, meta) {
       ensureTransitionCanvases();
       if (!exCanvas) initExportCanvases();

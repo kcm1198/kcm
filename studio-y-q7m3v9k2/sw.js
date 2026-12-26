@@ -3,7 +3,7 @@
 // (온라인일 때는 항상 최신 파일을 받고, 받은 응답으로 캐시를 갱신하므로 업데이트된 파일이 구버전에 갇히지 않는다)
 // 캐시 이름은 오프라인 스튜디오 전용(studio-y-offline-v*)으로 분리해 다른 앱 캐시와 절대 충돌하지 않는다.
 const CACHE_PREFIX = "studio-y-offline-";
-const CACHE_NAME = CACHE_PREFIX + "v2";
+const CACHE_NAME = CACHE_PREFIX + "v3";
 // 프리캐시: HTML·매니페스트·기본 그림 3막(시편 1편)·기본 음악·핵심 UI·공통서재 목록.
 // 다른 시편 그림(../app-pXX-kr/*.jpg)과 공통서재 곡(../audio-kr-library/*.mp3)은
 // 처음 불러올 때 아래 fetch 핸들러가 통째(200)로 캐시에 넣는다(다음부터는 오프라인에서도 로드·재생).

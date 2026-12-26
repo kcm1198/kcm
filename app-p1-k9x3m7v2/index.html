@@ -2414,6 +2414,11 @@
     white-space: nowrap; text-decoration: none; cursor: pointer; touch-action: manipulation;
   }
   .shop-link:active { transform: scale(0.96); }
+  /* 🛍️ (현N 2026-12-26) 좁은 화면(≤560px): '다른 시편 고르기' 버튼이 하단 줄 왼쪽의 빈 공간까지 길게 채우고, ⛶ 전체화면 버튼과 나란히 */
+  @media (max-width: 560px) {
+    .bottombar .btns { width: 100%; }
+    .bottombar .btns > .shop-link { flex: 1 1 auto; min-height: 34px; padding: 8px 12px; font-size: 12px; gap: 4px; }
+  }
   .toast.has-link { pointer-events: auto; }
   .toast-link {
     display: inline-block; margin: 4px 0 1px 2px; padding: 4px 10px; border-radius: 999px;
@@ -2583,7 +2588,7 @@
       <button id="appSaveBtn" class="app-save-btn" type="button" aria-label="앱으로 저장">📲 앱 저장</button>
       <button id="cardSendBtn" class="card-send-btn" type="button" aria-label="손글씨 음악 편지 카드로 보내기">💌 카드로 보내기</button>
       <button id="fullscreenBtn" type="button" aria-label="꽉 찬 화면으로 보기" title="그림만 꽉 찬 화면으로 보기"><span class="fs-ico">⛶</span><span class="fs-label"> 꽉 찬 화면</span></button>
-      <a class="shop-link" id="shopMorePsalms" href="https://gracewatercolor.gumroad.com/?section=KK8wgrIAhHlgmi1xr1bYYQ==#KK8wgrIAhHlgmi1xr1bYYQ==" target="_blank" rel="noopener noreferrer" aria-label="다른 시편 보러 가기 (새 탭)">🛍️ 다른 시편</a>
+      <a class="shop-link" id="shopMorePsalms" href="https://gracewatercolor.gumroad.com/?section=KK8wgrIAhHlgmi1xr1bYYQ==#KK8wgrIAhHlgmi1xr1bYYQ==" target="_blank" rel="noopener noreferrer" aria-label="다른 시편 고르기 (새 탭)">🛍️ 다른 시편 고르기</a>
     </div>
   </div>
 </div>

@@ -2340,6 +2340,11 @@
     white-space: nowrap; text-decoration: none; cursor: pointer; touch-action: manipulation;
   }
   .shop-link:active { transform: scale(0.96); }
+  /* 🛍️ (현N 2026-12-26) 좁은 화면(≤560px): '다른 시편 고르기' 버튼이 하단 줄 왼쪽의 빈 공간까지 길게 채우고, ⛶ 전체화면 버튼과 나란히 */
+  @media (max-width: 560px) {
+    .bottombar .btns { width: 100%; }
+    .bottombar .btns > .shop-link { flex: 1 1 auto; min-height: 34px; padding: 8px 12px; font-size: 12px; gap: 4px; }
+  }
   .toast.has-link { pointer-events: auto; }
   .toast-link {
     display: inline-block; margin: 4px 0 1px 2px; padding: 4px 10px; border-radius: 999px;
@@ -2509,7 +2514,7 @@
       <button id="appSaveBtn" class="app-save-btn" type="button" aria-label="Save as App">📲 Save App</button>
       <button id="cardSendBtn" class="card-send-btn" type="button" aria-label="Send as a Handwritten Music Letter Card">💌 Send as Card</button>
       <button id="fullscreenBtn" type="button" aria-label="View full screen" title="View the painting edge to edge"><span class="fs-ico">⛶</span><span class="fs-label"> Full Screen</span></button>
-      <a class="shop-link" id="shopMorePsalms" href="https://gracewatercolor.gumroad.com/?section=2AA_yDyroAOEp71v3M0ELQ==#2AA_yDyroAOEp71v3M0ELQ==" target="_blank" rel="noopener noreferrer" aria-label="See more Psalms (opens in a new tab)">🛍️ More Psalms</a>
+      <a class="shop-link" id="shopMorePsalms" href="https://gracewatercolor.gumroad.com/?section=2AA_yDyroAOEp71v3M0ELQ==#2AA_yDyroAOEp71v3M0ELQ==" target="_blank" rel="noopener noreferrer" aria-label="Explore more Psalms (opens in a new tab)">🛍️ Explore More Psalms</a>
     </div>
   </div>
 </div>

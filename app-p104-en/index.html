@@ -7582,20 +7582,45 @@
     }
     return out;
   }
+  // 🎤 (현n 2026-12-26) 음성 인식 띄어쓰기 무시 매칭 — 연속 1~4토큰을 공백 없이 붙인 슬라이딩 윈도우
+  const VZ_MAX_SPAN = 4;   // 연속 토큰을 공백 없이 붙여 비교할 최대 토큰 수 (1~4토큰)
+  // 연속 토큰을 붙인 후보와 정답(공백 제거 정규화본) 비교 점수.
+  //  - 기존과 같은 자모/발음·레벤슈타인 유사도 기준 유지 (vzSimilarity)
+  //  - 한글은 여러 토큰이 음절 경계가 어긋나게 붙어 인식된 경우("물가 으로" → "물가으로" 안에 "가으로")를 위해
+  //    붙인 구간(2토큰 이상) 안에 정답이 통째로 들어 있고 길이비가 0.5를 넘으면 0.8까지 인정 (기존 접두 규칙의 확장, 1토큰은 기존 기준 그대로)
+  function vzSpanScore(cand, ans, stem, span) {
+    let score = vzSimilarity(cand, ans);
+    if (stem) {
+      const st = vzSimilarity(cand, stem);
+      if (st > score) score = st;
+    }
+    if (RECITE_VOICE_IS_KO && span > 1 && score < 0.8 && ans) {
+      const amin = Array.from(ans).length, amax = Array.from(cand).length;
+      if (amin >= 2 && amax > 0 && amin / amax > 0.5 && cand.indexOf(ans) !== -1) score = 0.8;
+    }
+    return score;
+  }
   function vzBestMatch(answer, tokens, used, fromIdx) {
     let best = null;
     const ans = RECITE_VOICE_IS_KO ? answer.replace(/\s+/g, "") : answer;
     const stem = RECITE_VOICE_IS_KO ? vzKoStem(ans) : null;
     for (let i = fromIdx; i < tokens.length; i++) {
       if (used[i]) continue;
-      const cand = RECITE_VOICE_IS_KO ? tokens[i].replace(/\s+/g, "") : tokens[i];
-      let score = vzSimilarity(cand, ans);
-      if (stem) {
-        const st = vzSimilarity(cand, stem);
-        if (st > score) score = st;
-      }
-      if (score >= RECITE_VOICE_THRESHOLD) {
-        if (!best || score > best.score + 1e-6) best = { idx: i, score: score };
+      let cand = "";
+      for (let k = 1; k <= VZ_MAX_SPAN && i + k <= tokens.length; k++) {
+        if (used[i + k - 1]) break;                       // 이미 소비된 토큰이 끼면 더 긴 구간은 건너뛴다
+        const part = RECITE_VOICE_IS_KO ? tokens[i + k - 1].replace(/\s+/g, "") : tokens[i + k - 1];
+        if (!part) continue;
+        cand += part;                                     // tokens.slice(i, i+k).join("")
+        const score = vzSpanScore(cand, ans, stem, k);
+        if (score >= RECITE_VOICE_THRESHOLD) {
+          // 점수가 높은 쪽 우선. 동점이면 먼저 나온 위치·짧은 구간 유지(스캔 순서), 같은 시작 위치에서
+          // 1토큰이 조사 어간 일치로 동점인데 2토큰이 정확 일치("여호와"+"는")면 정확 일치 쪽을 고른다
+          if (!best || score > best.score + 1e-6 ||
+              (Math.abs(score - best.score) <= 1e-6 && i === best.idx && cand === ans && !best.exact)) {
+            best = { idx: i, span: k, score: score, exact: (cand === ans) };
+          }
+        }
       }
     }
     return best;
@@ -7632,9 +7657,9 @@
       if (!answer) continue;
       const best = vzBestMatch(answer, tokens, used, cursor);
       if (best) {
-        used[best.idx] = true;
-        cursor = best.idx + 1;
-        picks.push({ b: b, heard: tokens[best.idx] });
+        for (let j = 0; j < best.span; j++) used[best.idx + j] = true;   // (현n 2026-12-26) 연속 구간 [i, i+k) 소비
+        cursor = best.idx + best.span;
+        picks.push({ b: b, heard: tokens.slice(best.idx, best.idx + best.span).join("") });
       }
     }
     if (!picks.length) return 0;

@@ -2320,8 +2320,8 @@
   @media (prefers-reduced-motion: reduce) {
     .recite-mic-btn.listening { animation: none; box-shadow: 0 0 0 3px rgba(245, 216, 135, 0.35); }
   }
-  /* 진짜 가상 키보드가 열린 동안은 자리 확보를 위해 숨긴다(손가락 타이핑 흐름 그대로) */
-  html.kbd-open .recite-mic-btn { display: none !important; }
+  /* 🎤 (현n 2026-12-26) 가상 키보드가 열려 있어도 [🎤 말로 채우기] 버튼은 숨기지 않는다 — 언제든 말로 채울 수 있게 항상 표시 */
+  html.kbd-open .recite-mic-btn { display: inline-flex; }
   @media (orientation: landscape) {
     .recite-mic-btn { padding: 7px 9px; font-size: 12px; }
   }
@@ -2388,6 +2388,13 @@
   @media (orientation: landscape) {
     html.kbd-open .recite-head .recite-hint-btn { padding: 4px 8px; font-size: 11.5px; border-radius: 8px; }
     html.kbd-open .recite-head .recite-cta { padding: 4px 10px; font-size: 13.5px; border-radius: 8px; }
+  }
+  /* 🎤 (현n 2026-12-26) 가상 키보드 열림(kbd-open)에서도 [힌트][말로 채우기][확인][↩ 처음부터]가 항상 보이고 클릭 가능 */
+  html.kbd-open .recite-head { flex-wrap: wrap; gap: 4px 5px; }
+  html.kbd-open .recite-head .recite-mic-btn { display: inline-flex; padding: 6px 8px; font-size: 12px; border-radius: 10px; gap: 3px; }
+  @media (orientation: landscape) {
+    html.kbd-open .recite-head { gap: 3px 4px; }
+    html.kbd-open .recite-head .recite-mic-btn { padding: 4px 7px; font-size: 11.5px; border-radius: 8px; }
   }
 </style>
 </head>
@@ -3962,8 +3969,9 @@
     recitePanel.classList.add("panel-in");
     playChime([392.0, 493.88, 587.33]);
     showToast(`빈칸 ${BLANK_COUNTS[reciteStep]}개 도전!`);
-    const firstInput = blankInputs.find(b => !b.el.readOnly);
-    if (firstInput) firstInput.el.focus({ preventScroll: true });
+    // 🎤 (현n 2026-12-26) 2~5단계 진입 시 자동 포커스 제거 — 가상 키보드가 저절로 올라와 화면을 가리지 않게 한다.
+    //    사용자가 빈칸을 직접 탭하면 언제든 키보드가 열려 타이핑 채점이 그대로 동작한다.
+    syncReciteVoice();   // 단계 전환 직후 [🎤 말로 채우기] 버튼 표시 상태를 다시 맞춘다
   }
 
   // 0단계 → 1단계(첫 빈칸 도전)
@@ -3976,6 +3984,7 @@
     showToast(`빈칸 ${BLANK_COUNTS[1]}개 도전! 빈칸에 알맞은 단어를 직접 타이핑해 보세요.`);
     const firstInput = blankInputs.find(b => !b.el.readOnly);
     if (firstInput) firstInput.el.focus({ preventScroll: true });
+    syncReciteVoice();   // 🎤 (현n 2026-12-26) 1단계 진입 직후 [🎤 말로 채우기] 표시 상태 갱신
   }
 
   function enterAudioStage() {
@@ -3991,6 +4000,7 @@
     audioStatus.classList.remove("warn");
     audioStatus.textContent = "";
     applyPhaseClasses();
+    syncReciteVoice();   // 🎤 (현n 2026-12-26) 녹음 단계에서는 마이크 버튼 숨김
   }
 
   function resetRecitation() {
@@ -5863,6 +5873,13 @@
   [reciteHintBtn, reciteCta].forEach((btn) => {
     if (btn) btn.addEventListener("mousedown", (e) => e.preventDefault());
   });
+  // 🎤 (현n 2026-12-26) 마이크 버튼도 같은 이유로 mousedown 에서 포커스를 뺄지 않는다 —
+  //    탭하는 순간 kbd-open 레이아웃이 접혀 버튼이 손가락 밑에서 움직이면 탭이 씹힌다.
+  //    실제 가상 키보드 내리기(blur·clearKbdClasses)는 click 핸들러에서 음성 인식 시작 직전에 한 번에 처리한다.
+  (function () {
+    const mb = document.getElementById("reciteMicBtn");
+    if (mb) mb.addEventListener("mousedown", (e) => e.preventDefault());
+  })();
   if (reciteOrderToggle) {
     reciteOrderToggle.addEventListener("mousedown", (e) => e.preventDefault());
     reciteOrderToggle.addEventListener("click", (e) => {
@@ -8021,8 +8038,11 @@
       let hasOpen = false;
       for (let i = 0; i < blankInputs.length; i++) if (!blankInputs[i].el.classList.contains("correct")) { hasOpen = true; break; }
       if (!hasOpen) return;
+      // 🎤 (현n 2026-12-26) 열려 있는 입력칸(가상 키보드)을 먼저 자연스럽게 내린 뒤 음성 인식을 깨끗하게 시작한다
       const ae = document.activeElement;
-      if (ae && ae !== btn && typeof ae.blur === "function") ae.blur();
+      if (ae && typeof ae.blur === "function") ae.blur();
+      if (document.activeElement && typeof document.activeElement.blur === "function") document.activeElement.blur();
+      if (document.documentElement.classList.contains("kbd-open")) { clearKbdClasses(); updateKeyboardMode(); }
       vzStart();
     });
     document.addEventListener("visibilitychange", function () {

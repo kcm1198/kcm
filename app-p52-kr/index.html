@@ -2396,6 +2396,35 @@
     html.kbd-open .recite-head { gap: 3px 4px; }
     html.kbd-open .recite-head .recite-mic-btn { padding: 4px 7px; font-size: 11.5px; border-radius: 8px; }
   }
+  /* ── 🛍️ (현N 2026-12-26) 다른 시편 상점 버튼 · 잠긴 곡 보러가기 링크 · 1클릭 키 입장 ── */
+  .shop-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    padding: 5px 8px; border-radius: 10px;
+    border: 1px solid rgba(245, 216, 135, 0.55);
+    background: rgba(235, 198, 108, 0.16);
+    color: #f8dfa0; font-family: inherit; font-size: 10.5px; font-weight: 800; line-height: 1.25;
+    white-space: nowrap; text-decoration: none; cursor: pointer; touch-action: manipulation;
+  }
+  .shop-link:active { transform: scale(0.96); }
+  .toast.has-link { pointer-events: auto; }
+  .toast-link {
+    display: inline-block; margin: 4px 0 1px 2px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(235, 198, 108, 0.26); border: 1px solid rgba(245, 216, 135, 0.7);
+    color: #fff3cf !important; font-weight: 800; font-size: 12px; white-space: nowrap;
+    text-decoration: none !important; cursor: pointer; touch-action: manipulation;
+  }
+  .toast-link:active { transform: scale(0.96); }
+  .auth-paste {
+    width: 100%; height: 42px; margin-top: -2px; padding: 0 12px;
+    border-radius: 12px; border: 1.5px dashed rgba(245, 216, 135, 0.55);
+    background: rgba(235, 198, 108, 0.10); color: #f5d887;
+    font-family: inherit; font-size: 13.5px; font-weight: 800; letter-spacing: 0.01em;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .auth-paste:active { transform: translateY(1px); }
+  @media (orientation: landscape) and (max-height: 520px) {
+    .auth-paste { width: auto; flex: 0 0 auto; height: 38px; margin-top: 0; padding: 0 12px; font-size: 12px; }
+  }
 </style>
 </head>
 <body class="auth-locked">
@@ -2410,6 +2439,7 @@
     <form class="auth-form" id="authForm" autocomplete="off" novalidate>
       <label class="auth-label" for="licenseKeyInput">라이선스 키</label>
       <input class="auth-input" id="licenseKeyInput" name="license_key" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="라이선스 키 입력" maxlength="200" />
+      <button class="auth-paste" id="authPasteBtn" type="button">📋 키 붙여넣기</button>
       <button class="auth-submit" id="authSubmitBtn" type="submit">인증하고 시작하기</button>
     </form>
     <div class="auth-msg" id="authMsg" role="alert" aria-live="polite"></div>
@@ -2545,6 +2575,7 @@
       <button id="appSaveBtn" class="app-save-btn" type="button" aria-label="앱으로 저장">📲 앱 저장</button>
       <button id="cardSendBtn" class="card-send-btn" type="button" aria-label="손글씨 음악 편지 카드로 보내기">💌 카드로 보내기</button>
       <button id="fullscreenBtn" type="button" aria-label="꽉 찬 화면으로 보기" title="그림만 꽉 찬 화면으로 보기"><span class="fs-ico">⛶</span><span class="fs-label"> 꽉 찬 화면</span></button>
+      <a class="shop-link" id="shopMorePsalms" href="https://gracewatercolor.gumroad.com/?section=KK8wgrIAhHlgmi1xr1bYYQ==#KK8wgrIAhHlgmi1xr1bYYQ==" target="_blank" rel="noopener noreferrer" aria-label="다른 시편 보러 가기 (새 탭)">🛍️ 다른 시편</a>
     </div>
   </div>
 </div>
@@ -6056,7 +6087,9 @@
 
   function showToast(msg, opts) {
     opts = opts || {};
-    toastEl.textContent = msg;
+    if (opts.html) toastEl.innerHTML = opts.html;
+    else toastEl.textContent = msg;
+    toastEl.classList.toggle("has-link", !!opts.html);
     toastEl.classList.toggle("wrap", !!opts.wrap);
     toastEl.classList.add("show");
     clearTimeout(showToast._t);
@@ -6318,8 +6351,23 @@
   }
   // 현재 앱(구매한 시편)의 곡인가 — 아니면 🔒 잠금(목록 표시만, 재생 불가)
   function krLibraryIsOwn(it) { return Number(it.psalm) === OWN_PSALM; }
+  // 🛍️ (현N 2026-12-26) 잠긴 타 시편 곡 → 구매 상품 바로가기(미출시 시편은 한글판 섹션으로)
+  const KR_SHOP_SECTION_URL = "https://gracewatercolor.gumroad.com/?section=KK8wgrIAhHlgmi1xr1bYYQ==#KK8wgrIAhHlgmi1xr1bYYQ==";
+  const KR_SHOP_PRODUCTS = { 1: "psalm-1-korean", 23: "psalm-23-korean", 52: "psalm-52-korean", 104: "psalm-104-korean", 128: "psalm-128-korean" };
+  function krShopProductUrl(psalm) {
+    const slug = KR_SHOP_PRODUCTS[Number(psalm)];
+    return slug ? ("https://gracewatercolor.gumroad.com/l/" + slug) : KR_SHOP_SECTION_URL;
+  }
   function krLibraryLockedToast(it) {
-    showToast("🔒 시편 " + ((it && it.psalm) ? it.psalm : "?") + "편을 구매하시면 재생할 수 있어요.");
+    const p = (it && it.psalm) ? String(it.psalm).replace(/[^0-9]/g, "") : "";
+    const url = krShopProductUrl(p);
+    const safeUrl = String(url).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    showToast("", {
+      wrap: true,
+      ms: 6500,
+      html: "🔒 시편 " + (p || "?") + "편을 구매하시면 재생할 수 있어요. " +
+        '<a class="toast-link" href="' + safeUrl + '" target="_blank" rel="noopener noreferrer">보러 가기 →</a>'
+    });
   }
   function krLibraryPsalmForKey(key) {
     const p = krLibraryTrackPsalm[key];
@@ -7188,6 +7236,7 @@
   const authForm = document.getElementById("authForm");
   const licenseInput = document.getElementById("licenseKeyInput");
   const authSubmitBtn = document.getElementById("authSubmitBtn");
+  const authPasteBtn = document.getElementById("authPasteBtn");
   const authMsgEl = document.getElementById("authMsg");
   const authDevicesEl = document.getElementById("authDevices");
   const authRetryBtn = document.getElementById("authRetryBtn");
@@ -7581,6 +7630,7 @@
       authToken = data.token;
       authLsSet(LS_SESSION_TOKEN, authToken);
       authLsSet(LS_DEVICE_ID, authDeviceId);
+      cleanKeyFromUrl();   // 🔑 (현N) 인증 성공 → 주소창의 ?key= 를 지워 공유 시 키 노출 방지
       authDevices = Array.isArray(data.devices) ? data.devices : [];
       authProgress = (data.progress && typeof data.progress === "object") ? data.progress : {};
       if (licenseInput) licenseInput.value = "";
@@ -7686,6 +7736,7 @@
   async function initAuth() {
     authDeviceId = ensureDeviceId();
     if (authForm) authForm.addEventListener("submit", handleActivateSubmit);
+    if (authPasteBtn) authPasteBtn.addEventListener("click", handlePasteClick);
     if (authRetryBtn) authRetryBtn.addEventListener("click", async () => {
       if (authBusy) return;
       setAuthMessage("이전 인증을 확인하고 있어요…", "info");
@@ -7700,9 +7751,47 @@
         flushProgressPatch();
       }
     });
+    // 🔑 (현N 2026-12-26) 1클릭 입장: ?key=XXXX 가 있으면 자동 입력 + 자동 인증
+    const urlKey = getUrlLicenseKey();
     const ok = await checkStoredSession();
-    if (ok) await enterApp();
-    else showAuthGate();
+    if (ok) { cleanKeyFromUrl(); await enterApp(); return; }
+    if (urlKey) {
+      if (licenseInput) licenseInput.value = urlKey.slice(0, 200);
+      await handleActivateSubmit();
+      return;
+    }
+    showAuthGate();
+  }
+
+  // ── 🔑 (현N 2026-12-26) URL ?key= 자동 입장 · 📋 키 붙여넣기 ──────────────
+  function getUrlLicenseKey() {
+    try { return (new URLSearchParams(location.search).get("key") || "").trim(); } catch (e) { return ""; }
+  }
+  function cleanKeyFromUrl() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has("key")) return;
+      u.searchParams.delete("key");
+      const qs = u.searchParams.toString();
+      if (history.replaceState) history.replaceState(null, "", u.pathname + (qs ? "?" + qs : "") + u.hash);
+    } catch (e) {}
+  }
+  async function handlePasteClick() {
+    if (!licenseInput) return;
+    const failText = "입력칸을 길게 눌러 붙여 넣어 주세요.";
+    const emptyText = "클립보드에 복사된 내용이 없어요. 라이선스 키를 복사한 뒤 다시 눌러 주세요.";
+    const okText = "붙여넣었어요. [인증하고 시작하기]를 눌러 주세요.";
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== "function") { setAuthMessage(failText, "info"); return; }
+      const text = await navigator.clipboard.readText();
+      const key = (text || "").trim();
+      if (!key) { setAuthMessage(emptyText, "info"); return; }
+      licenseInput.value = key.slice(0, 200);
+      setAuthMessage(okText, "ok");
+      try { licenseInput.focus(); } catch (e) {}
+    } catch (e) {
+      setAuthMessage(failText, "info");
+    }
   }
 
 

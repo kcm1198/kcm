@@ -5,7 +5,7 @@
 // The cache name is kept separate for the English edition (psalm1-en-gw-auth-v*) so it never
 // collides with the Korean edition cache (psalm1-gw-auth-*).
 const CACHE_PREFIX = "psalm1-en-gw-auth-";
-const CACHE_NAME = CACHE_PREFIX + "v11";
+const CACHE_NAME = CACHE_PREFIX + "v12";
 const CACHE_ASSETS = [
   "./",
   "./index.html",

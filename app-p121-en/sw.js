@@ -5,7 +5,7 @@
 // The cache name is kept separate for this Psalm's English edition (psalm121-en-gw-auth-v*) so it never
 // collides with any other Psalm's cache.
 const CACHE_PREFIX = "psalm121-en-gw-auth-";
-const CACHE_NAME = CACHE_PREFIX + "v8";
+const CACHE_NAME = CACHE_PREFIX + "v9";
 const CACHE_ASSETS = [
   "./",
   "./index.html",

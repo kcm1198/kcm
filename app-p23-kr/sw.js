@@ -3,7 +3,7 @@
 // (온라인일 때는 항상 최신 파일을 받고, 받은 응답으로 캐시를 갱신하므로 업데이트된 파일이 구버전에 갇히지 않는다)
 // 캐시 이름은 인증 연동판 전용(psalm23-kr-gw-auth-v*)으로 분리해 기존 데모 캐시(psalm23-kr-pwa-v*)와 절대 충돌하지 않는다.
 const CACHE_PREFIX = "psalm23-kr-gw-auth-";
-const CACHE_NAME = CACHE_PREFIX + "v12";
+const CACHE_NAME = CACHE_PREFIX + "v13";
 // 프리캐시: 이 앱의 기본 내장 곡(assets/psalm23.mp3, 시편 23편 · 여호와 3:38)까지만 미리 받아 두고(초기 로딩 가볍게),
 // 나머지 내장 곡(assets/psalm23-0N.mp3)과 '시편의 한글판 공통서재' 곡(../audio-kr-library/*.mp3)은
 // 재생할 때 처음 받아 아래 fetch 핸들러가 그때그때 통째(200)로 캐시에 넣는다(다음부터는 오프라인에서도 재생).

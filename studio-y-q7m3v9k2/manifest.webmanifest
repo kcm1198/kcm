@@ -1,0 +1,25 @@
+{
+  "name": "Grace Studio (오프라인)",
+  "short_name": "Grace Studio",
+  "description": "시편 수채화 오프라인 웹 스튜디오 — 전곡 MP4·그림 11폭·효과 17종·전환 10종",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12150f",
+  "theme_color": "#1b1d19",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
